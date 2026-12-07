@@ -226,6 +226,26 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   border-radius: var(--radius); margin-bottom: 10px; overflow: hidden;
 }
 .ex-card.all-done { border-color: rgba(16,185,129,.35); }
+.ex-card.in-ss { border-left: 4px solid var(--ss-color, var(--cyan)); }
+.ex-card.ss-cont { margin-bottom: 4px; }
+.ss-connector {
+  display: flex; align-items: center; gap: 6px; margin: -2px 0 4px 14px;
+  font-size: 10.5px; font-weight: 700; color: var(--ss-color, var(--cyan)); opacity: .88;
+}
+.ss-connector::before {
+  content: ''; width: 2px; height: 12px; background: var(--ss-color, var(--cyan)); border-radius: 2px;
+}
+.mini-tag.ss-tag {
+  color: var(--ss-color, var(--cyan));
+  border-color: var(--ss-color, var(--cyan));
+  background: rgba(6,182,212,.12);
+  cursor: pointer; font-weight: 700;
+}
+.ex-tbtn.ss-active {
+  color: var(--ss-color, var(--cyan));
+  border-color: var(--ss-color, var(--cyan));
+  background: rgba(6,182,212,.14);
+}
 .ex-head {
   padding: 10px 10px 8px; border-bottom: 1px solid rgba(255,255,255,.05);
   display: flex; flex-direction: column; gap: 6px;
@@ -478,7 +498,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
     <div class="topbar-row">
       <div class="brand">
         <span>FitNotes+</span>
-        <span class="brand-badge">v2.1</span>
+        <span class="brand-badge">v2.2</span>
         <button class="sync-pill" onclick="switchTab('settings')" title="Estado de sincronización">
           <span class="sync-dot" id="syncDot"></span>
           <span id="syncText">Local</span>
@@ -613,6 +633,17 @@ const SET_TYPE_INFO = {
   M: { label: 'Myo-rep', short: 'M' },
   F: { label: 'Al Fallo', short: 'F' }
 };
+const SS_LETTERS = ['A','B','C','D','E','F','G','H'];
+const SS_COLORS = {
+  A: '#06b6d4',
+  B: '#a855f7',
+  C: '#f59e0b',
+  D: '#ec4899',
+  E: '#3b82f6',
+  F: '#84cc16',
+  G: '#f97316',
+  H: '#14b8a6'
+};
 
 let state = null;
 let currentTab = 'workout';
@@ -694,6 +725,7 @@ function defaultSettings() {
     soundEnabled: true,
     vibrateEnabled: true,
     groupWarmupStretch: true,
+    supersetRestAtEnd: true,
     driveClientId: '',
     driveAutoSync: true,
     driveFolderName: 'FitNotesPlus',
@@ -1336,12 +1368,27 @@ function renderWorkoutView() {
     if (mobIdx.length) {
       html += renderGroupSection('Movilidad', 'Entrada en calor / Movilidad', mobIdx, blocks);
     }
-    mainIdx.forEach(idx => { html += renderExerciseCard(blocks[idx], idx, blocks.length); });
+    mainIdx.forEach((idx, posInMain) => {
+      const nextIdx = posInMain < mainIdx.length - 1 ? mainIdx[posInMain + 1] : -1;
+      const sameNext = nextIdx >= 0 && blocks[idx].ss && blocks[idx].ss === blocks[nextIdx].ss;
+      html += renderExerciseCard(blocks[idx], idx, blocks.length, sameNext);
+      if (sameNext) {
+        const col = getSupersetColor(blocks[idx].ss);
+        html += `<div class="ss-connector" style="--ss-color:${col}">🔗 En superserie ${esc(blocks[idx].ss)} con el siguiente</div>`;
+      }
+    });
     if (strIdx.length) {
       html += renderGroupSection('Estiramiento', 'Vuelta a la calma / Estiramiento', strIdx, blocks);
     }
   } else {
-    blocks.forEach((b, idx) => { html += renderExerciseCard(b, idx, blocks.length); });
+    blocks.forEach((b, idx) => {
+      const sameNext = idx < blocks.length - 1 && b.ss && b.ss === blocks[idx + 1].ss;
+      html += renderExerciseCard(b, idx, blocks.length, sameNext);
+      if (sameNext) {
+        const col = getSupersetColor(b.ss);
+        html += `<div class="ss-connector" style="--ss-color:${col}">🔗 En superserie ${esc(b.ss)} con el siguiente</div>`;
+      }
+    });
   }
 
   container.innerHTML = html;
@@ -1363,7 +1410,67 @@ function renderGroupSection(key, title, indices, blocks) {
   return out;
 }
 
-function renderExerciseCard(block, bIdx, totalBlocks) {
+
+/* -------------------- Superset Helpers -------------------- */
+function getSupersetColor(ss) {
+  return SS_COLORS[ss] || '#06b6d4';
+}
+function getSupersetKindLabel(size) {
+  if (size <= 2) return 'Superserie';
+  if (size === 3) return 'Triserie';
+  return 'Circuito';
+}
+function getDaySupersetMeta(blocks) {
+  const groups = {};
+  blocks.forEach((b, idx) => {
+    if (b.ss) {
+      if (!groups[b.ss]) groups[b.ss] = [];
+      groups[b.ss].push(idx);
+    }
+  });
+  const byIdx = {};
+  Object.entries(groups).forEach(([ss, idxs]) => {
+    idxs.forEach((bIdx, pos) => {
+      byIdx[bIdx] = {
+        ss,
+        pos,
+        size: idxs.length,
+        idxs,
+        color: getSupersetColor(ss),
+        label: getSupersetKindLabel(idxs.length)
+      };
+    });
+  });
+  return { groups, byIdx };
+}
+function normalizeSupersets(blocks) {
+  if (!blocks || !blocks.length) return;
+  const counts = {};
+  blocks.forEach(b => { if (b.ss) counts[b.ss] = (counts[b.ss] || 0) + 1; });
+  blocks.forEach(b => {
+    if (b.ss && counts[b.ss] < 2) b.ss = null;
+  });
+}
+function nextFreeSupersetLetter(blocks) {
+  const used = new Set((blocks || []).map(b => b.ss).filter(Boolean));
+  for (const L of SS_LETTERS) {
+    if (!used.has(L)) return L;
+  }
+  return 'S' + (used.size + 1);
+}
+function bringSupersetTogether(blocks, ss) {
+  const firstIdx = blocks.findIndex(b => b.ss === ss);
+  if (firstIdx < 0) return;
+  const members = blocks.filter(b => b.ss === ss);
+  const before = blocks.slice(0, firstIdx).filter(b => b.ss !== ss);
+  const after = blocks.slice(firstIdx).filter(b => b.ss !== ss);
+  const reordered = [...before, ...members, ...after];
+  blocks.splice(0, blocks.length, ...reordered);
+}
+
+function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
+  const dayBlocks = state.workouts[currentDate] || [];
+  const ssMeta = getDaySupersetMeta(dayBlocks).byIdx[bIdx] || null;
   const cfg = state.exercises[block.ex] || { name: block.ex, cat: 'Espalda', type: 'wr', bw: false, uni: false, sec: [], rest: 90 };
   const color = CAT_COLORS[cfg.cat] || '#64748b';
   const prev = getPreviousCompleted(block.ex, currentDate);
@@ -1473,7 +1580,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
   }).join('');
 
   return `
-    <div class="ex-card ${allDone ? 'all-done' : ''}">
+    <div class="ex-card ${allDone ? 'all-done' : ''} ${ssMeta ? 'in-ss' : ''} ${sameNextInSS ? 'ss-cont' : ''}" style="${ssMeta ? `--ss-color:${ssMeta.color}` : ''}">
       <div class="ex-head">
         <div class="ex-head-top">
           <div class="ex-title-wrap">
@@ -1482,6 +1589,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
               <span>${esc(block.ex)}</span>
             </div>
             <div class="ex-badges">
+              ${ssMeta ? `<button class="mini-tag ss-tag" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">🔗 ${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>` : ''}
               <span class="mini-tag">${esc(cfg.cat)}</span>
               <button class="mini-tag rest-tag" onclick="openRestEditModal(${jsArg(block.ex)})">⏱ ${formatSec(cfg.rest || 90)}</button>
               ${cfg.bw ? `<span class="mini-tag bw">PC ${bwKg}kg</span>` : ''}
@@ -1491,6 +1599,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
           <div class="ex-tools">
             ${bIdx > 0 ? `<button class="ex-tbtn" onclick="moveBlock(${bIdx},-1)" title="Subir">↑</button>` : ''}
             ${bIdx < totalBlocks - 1 ? `<button class="ex-tbtn" onclick="moveBlock(${bIdx},1)" title="Bajar">↓</button>` : ''}
+            <button class="ex-tbtn ${ssMeta ? 'ss-active' : ''}" style="${ssMeta ? `--ss-color:${ssMeta.color}` : ''}" onclick="openSupersetModal(${bIdx})" title="Superserie / Triserie">🔗</button>
             <button class="ex-tbtn" onclick="openSmartSwapModal(${bIdx})" title="Smart Swap (reemplazar ejercicio)">⇄</button>
             <button class="ex-tbtn" onclick="openExConfigModal(${jsArg(block.ex)})" title="Configurar ejercicio">⚙</button>
             <button class="ex-tbtn" onclick="removeBlock(${bIdx})" title="Quitar del día">✕</button>
@@ -1556,8 +1665,28 @@ function toggleSetDone(bIdx, sIdx) {
   renderWeekStrip();
   renderWorkoutView();
   if (s.done) {
+    const dayBlocks = state.workouts[currentDate] || [];
+    const ssMeta = getDaySupersetMeta(dayBlocks).byIdx[bIdx] || null;
     const cfg = state.exercises[block.ex] || { rest: state.settings.defaultRestSec };
-    startRestTimer(cfg.rest || state.settings.defaultRestSec, block.ex);
+    if (ssMeta && ssMeta.size >= 2 && state.settings.supersetRestAtEnd) {
+      // Find next exercise in the same superset that still has a pending set for this round (or earlier)
+      let nextPendingBlock = null;
+      for (let p = ssMeta.pos + 1; p < ssMeta.size; p++) {
+        const nb = dayBlocks[ssMeta.idxs[p]];
+        if (nb && nb.sets.some((ns, ni) => ni <= sIdx && !ns.done)) {
+          nextPendingBlock = nb;
+          break;
+        }
+      }
+      if (nextPendingBlock) {
+        stopTimer();
+        showToast(`🔗 ${ssMeta.label} ${ssMeta.ss} → pasá a ${nextPendingBlock.ex}`);
+        return;
+      }
+      startRestTimer(cfg.rest || state.settings.defaultRestSec, `${ssMeta.label} ${ssMeta.ss} · Ronda ${sIdx + 1}`);
+    } else {
+      startRestTimer(cfg.rest || state.settings.defaultRestSec, block.ex);
+    }
   }
 }
 function markAllDayDone(val) {
@@ -1590,6 +1719,7 @@ function removeBlock(bIdx) {
   const block = state.workouts[currentDate][bIdx];
   if (!confirm(`¿Quitar "${block.ex}" del ${currentDate}?`)) return;
   state.workouts[currentDate].splice(bIdx, 1);
+  normalizeSupersets(state.workouts[currentDate]);
   if (state.workouts[currentDate].length === 0) delete state.workouts[currentDate];
   invalidatePrevCache();
   persistState();
@@ -1634,7 +1764,10 @@ function openSetDetailModal(bIdx, sIdx) {
 function deleteSet(bIdx, sIdx) {
   const b = state.workouts[currentDate][bIdx];
   b.sets.splice(sIdx, 1);
-  if (!b.sets.length) state.workouts[currentDate].splice(bIdx, 1);
+  if (!b.sets.length) {
+    state.workouts[currentDate].splice(bIdx, 1);
+    normalizeSupersets(state.workouts[currentDate]);
+  }
   if (!state.workouts[currentDate].length) delete state.workouts[currentDate];
   persistState();
   closeModal();
@@ -1724,6 +1857,153 @@ function toggleSecMuscle(exName, m) {
   if (i >= 0) cfg.sec.splice(i, 1); else cfg.sec.push(m);
   persistState();
   openExConfigModal(exName);
+}
+
+/* -------------------- Superset Modal & Actions -------------------- */
+function openSupersetModal(bIdx) {
+  const blocks = state.workouts[currentDate] || [];
+  const block = blocks[bIdx];
+  if (!block) return;
+  const { groups, byIdx } = getDaySupersetMeta(blocks);
+  const cur = byIdx[bIdx] || null;
+  const existingLetters = Object.keys(groups).sort();
+
+  if (cur) {
+    const others = blocks.map((b, i) => ({ b, i })).filter(x => x.b.ss !== cur.ss);
+    openModal(`🔗 ${cur.label} ${cur.ss} (${cur.size} ejercicios)`, `
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
+        Al exportar a CSV o Google Drive se guarda automáticamente en las columnas <code>SupersetGroup</code>, <code>SupersetOrder</code> y <code>SupersetRound</code>.
+      </div>
+      <div style="margin-bottom:10px">
+        ${cur.idxs.map((idx, pos) => `
+          <div class="list-item" style="border-left:3px solid ${cur.color}">
+            <div style="min-width:0">
+              <div style="font-weight:700;font-size:13px">${cur.ss}${pos + 1} · ${esc(blocks[idx].ex)}</div>
+              <div style="font-size:11px;color:var(--muted)">${blocks[idx].sets.length} series</div>
+            </div>
+            <button class="chip-btn red" style="padding:5px 8px;font-size:11px" onclick="unlinkFromSuperset(${idx})">Quitar</button>
+          </div>
+        `).join('')}
+      </div>
+      ${others.length ? `
+        <div class="card" style="padding:10px;background:var(--surface2)">
+          <div style="font-weight:700;font-size:12px;margin-bottom:6px">+ Sumar otro ejercicio del día a ${cur.ss} (triserie/circuito)</div>
+          <div style="max-height:170px;overflow-y:auto">
+            ${others.map(({ b, i }) => `
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.05)">
+                <span style="font-size:12px">${esc(b.ex)} ${b.ss ? `<span class="mini-tag">SS-${esc(b.ss)}</span>` : ''}</span>
+                <button class="chip-btn blue" style="padding:4px 8px;font-size:11px" onclick="addIdxToSuperset(${i},${jsArg(cur.ss)})">+ Sumar</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+      <div style="display:flex;gap:8px;margin-top:10px">
+        <button class="chip-btn red" style="flex:1;justify-content:center;padding:9px" onclick="dissolveSuperset(${jsArg(cur.ss)})">Desarmar ${cur.ss}</button>
+        <button class="chip-btn blue" style="flex:1;justify-content:center;padding:9px" onclick="closeModal()">Listo</button>
+      </div>
+    `);
+    return;
+  }
+
+  // Not yet in a superset
+  const prevB = bIdx > 0 ? blocks[bIdx - 1] : null;
+  const nextB = bIdx < blocks.length - 1 ? blocks[bIdx + 1] : null;
+  const otherChoices = blocks.map((b, i) => ({ b, i })).filter(x => x.i !== bIdx);
+
+  openModal(`🔗 Armar superserie · ${block.ex}`, `
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
+      Elegí con qué ejercicio(s) alternar <strong>${esc(block.ex)}</strong>. Quedan agrupados visualmente y etiquetados en el CSV exportado.
+    </div>
+    <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">
+      ${nextB ? `<button class="chip-btn green" style="justify-content:center;padding:10px" onclick="quickPairSuperset(${bIdx},${bIdx + 1})">🔗 Unir con el siguiente: ${esc(nextB.ex)}</button>` : ''}
+      ${prevB ? `<button class="chip-btn blue" style="justify-content:center;padding:10px" onclick="quickPairSuperset(${bIdx - 1},${bIdx})">🔗 Unir con el anterior: ${esc(prevB.ex)}</button>` : ''}
+    </div>
+    ${existingLetters.length ? `
+      <div style="margin-bottom:12px">
+        <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px">O sumar a una superserie ya creada hoy:</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${existingLetters.map(L => `<button class="chip-btn" style="border-color:${getSupersetColor(L)};color:${getSupersetColor(L)}" onclick="addIdxToSuperset(${bIdx},${jsArg(L)})">+ Sumar a Superserie ${esc(L)}</button>`).join('')}
+        </div>
+      </div>
+    ` : ''}
+    ${otherChoices.length ? `
+      <div class="card" style="padding:10px;background:var(--surface2)">
+        <div style="font-weight:700;font-size:12px;margin-bottom:6px">O elegí cualquier combinación del día (2 o más):</div>
+        <div style="max-height:180px;overflow-y:auto">
+          ${otherChoices.map(({ b, i }) => `
+            <label style="display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer">
+              <input type="checkbox" class="ss-pick-cb" value="${i}" style="width:18px;height:18px" />
+              <span style="font-size:12px;flex:1">${esc(b.ex)}</span>
+              ${b.ss ? `<span class="mini-tag">SS-${esc(b.ss)}</span>` : ''}
+            </label>
+          `).join('')}
+        </div>
+        <button class="chip-btn green" style="width:100%;justify-content:center;padding:9px;margin-top:8px" onclick="createSupersetFromPicker(${bIdx})">Crear superserie con seleccionados</button>
+      </div>
+    ` : '<div class="empty-state">Necesitás al menos 2 ejercicios cargados hoy para armar una superserie.</div>'}
+  `);
+}
+
+function quickPairSuperset(idxA, idxB) {
+  const blocks = state.workouts[currentDate] || [];
+  if (!blocks[idxA] || !blocks[idxB]) return;
+  const targetSS = blocks[idxA].ss || blocks[idxB].ss || nextFreeSupersetLetter(blocks);
+  blocks[idxA].ss = targetSS;
+  blocks[idxB].ss = targetSS;
+  bringSupersetTogether(blocks, targetSS);
+  normalizeSupersets(blocks);
+  persistState();
+  closeModal();
+  renderWorkoutView();
+  showToast(`Superserie ${targetSS} armada 🔗`);
+}
+
+function addIdxToSuperset(idx, ss) {
+  const blocks = state.workouts[currentDate] || [];
+  if (!blocks[idx]) return;
+  blocks[idx].ss = ss;
+  bringSupersetTogether(blocks, ss);
+  normalizeSupersets(blocks);
+  persistState();
+  closeModal();
+  renderWorkoutView();
+  showToast(`Agregado a Superserie ${ss} 🔗`);
+}
+
+function createSupersetFromPicker(anchorIdx) {
+  const blocks = state.workouts[currentDate] || [];
+  const checked = Array.from(document.querySelectorAll('.ss-pick-cb:checked')).map(el => parseInt(el.value, 10));
+  if (!checked.length) { showToast('Marcá al menos otro ejercicio'); return; }
+  const targetSS = nextFreeSupersetLetter(blocks);
+  blocks[anchorIdx].ss = targetSS;
+  checked.forEach(i => { if (blocks[i]) blocks[i].ss = targetSS; });
+  bringSupersetTogether(blocks, targetSS);
+  normalizeSupersets(blocks);
+  persistState();
+  closeModal();
+  renderWorkoutView();
+  showToast(`${getSupersetKindLabel(checked.length + 1)} ${targetSS} creada 🔗`);
+}
+
+function unlinkFromSuperset(idx) {
+  const blocks = state.workouts[currentDate] || [];
+  if (!blocks[idx]) return;
+  blocks[idx].ss = null;
+  normalizeSupersets(blocks);
+  persistState();
+  closeModal();
+  renderWorkoutView();
+  showToast('Ejercicio desvinculado de la superserie');
+}
+
+function dissolveSuperset(ss) {
+  const blocks = state.workouts[currentDate] || [];
+  blocks.forEach(b => { if (b.ss === ss) b.ss = null; });
+  persistState();
+  closeModal();
+  renderWorkoutView();
+  showToast(`Superserie ${ss} desarmada`);
 }
 
 /* -------------------- Smart Swap (#9) -------------------- */
@@ -1859,6 +2139,19 @@ function loadRoutineToDate(rtId, forceLatest) {
   if (arr.length && !confirm('¿Agregar esta plantilla al día actual? (Aceptar = agregar al final)')) return;
 
   let matchedLatestCount = 0;
+  // Remap template superset letters if current day already uses them
+  const usedLetters = new Set(arr.map(b => b.ss).filter(Boolean));
+  const ssRemap = {};
+  r.items.forEach(it => {
+    if (it.ss && !ssRemap[it.ss]) {
+      let cand = it.ss;
+      if (usedLetters.has(cand)) {
+        cand = SS_LETTERS.find(L => !usedLetters.has(L)) || ('S' + (usedLetters.size + 1));
+      }
+      ssRemap[it.ss] = cand;
+      usedLetters.add(cand);
+    }
+  });
   r.items.forEach(it => {
     const targetSetsCount = (it.sets && it.sets.length) ? it.sets.length : (it.count || 3);
     const cfg = state.exercises[it.ex] || { type: 'wr' };
@@ -1898,7 +2191,7 @@ function loadRoutineToDate(rtId, forceLatest) {
         });
       }
     }
-    arr.push({ ex: it.ex, sets: newSets });
+    arr.push({ ex: it.ex, ss: it.ss ? ssRemap[it.ss] : null, sets: newSets });
   });
 
   persistState();
@@ -1920,6 +2213,7 @@ function saveDayAsRoutine() {
     name: name.trim(),
     items: blocks.map(b => ({
       ex: b.ex,
+      ss: b.ss || null,
       sets: b.sets.map(s => ({ w: s.w, r: s.r, rL: s.rL ?? null, rR: s.rR ?? null, d: s.d, t: s.t, com: s.com, st: s.st || 'E' }))
     }))
   });
@@ -1940,6 +2234,7 @@ function openRoutineEditorModal(rtId) {
       name: orig.name,
       items: orig.items.map(it => ({
         ex: it.ex,
+        ss: it.ss || null,
         sets: (it.sets && it.sets.length) ? it.sets.map(s => ({ ...s })) : Array.from({ length: it.count || 3 }, () => ({ w: 0, r: 10 }))
       }))
     };
@@ -1963,12 +2258,13 @@ function renderRoutineEditorModal() {
     </div>
     <div style="margin-bottom:10px">
       ${d.items.map((it, idx) => `
-        <div class="list-item">
+        <div class="list-item" style="${it.ss ? `border-left:3px solid ${getSupersetColor(it.ss)}` : ''}">
           <div style="min-width:0;flex:1">
             <div style="font-weight:700;font-size:13px">${esc(it.ex)}</div>
-            <div style="font-size:11px;color:var(--muted)">${it.sets.length} series</div>
+            <div style="font-size:11px;color:var(--muted)">${it.sets.length} series ${it.ss ? `· <span style="color:${getSupersetColor(it.ss)};font-weight:700">SS-${esc(it.ss)}</span>` : ''}</div>
           </div>
           <div style="display:flex;align-items:center;gap:4px">
+            <button class="ex-tbtn ${it.ss ? 'ss-active' : ''}" style="${it.ss ? `--ss-color:${getSupersetColor(it.ss)}` : ''}" onclick="cycleDraftSuperset(${idx})" title="Asignar / cambiar superserie (A, B, C...)">${it.ss ? esc(it.ss) : '🔗'}</button>
             <button class="ex-tbtn" onclick="changeDraftSets(${idx},-1)" title="Menos series">−</button>
             <span style="min-width:18px;text-align:center;font-weight:700">${it.sets.length}</span>
             <button class="ex-tbtn" onclick="changeDraftSets(${idx},1)" title="Más series">+</button>
@@ -2015,7 +2311,14 @@ function addExToDraft(exName) {
     if (prev && prev.sets[i]) return { w: prev.sets[i].w, r: prev.sets[i].r, d: prev.sets[i].d, t: prev.sets[i].t, com: prev.sets[i].com };
     return { w: cfg.type === 'wr' ? 0 : null, r: (cfg.type === 'wr' || cfg.type === 'r') ? 10 : null, d: null, t: cfg.type === 't' ? '0:00:30' : null, com: '' };
   });
-  editingRoutineDraft.items.push({ ex: exName, sets });
+  editingRoutineDraft.items.push({ ex: exName, ss: null, sets });
+  renderRoutineEditorModal();
+}
+function cycleDraftSuperset(idx) {
+  const it = editingRoutineDraft.items[idx];
+  const opts = [null, 'A', 'B', 'C', 'D', 'E'];
+  const cur = opts.indexOf(it.ss || null);
+  it.ss = opts[(cur + 1) % opts.length];
   renderRoutineEditorModal();
 }
 
@@ -2038,6 +2341,7 @@ function saveRoutineDraft() {
   const name = (editingRoutineDraft.name || '').trim();
   if (!name) { showToast('Poné un nombre a la plantilla'); return; }
   if (!editingRoutineDraft.items.length) { showToast('Sumá al menos un ejercicio'); return; }
+  normalizeSupersets(editingRoutineDraft.items);
   if (editingRoutineDraft.id) {
     const idx = state.routines.findIndex(r => r.id === editingRoutineDraft.id);
     if (idx >= 0) state.routines[idx] = { id: editingRoutineDraft.id, name, items: editingRoutineDraft.items };
@@ -2069,6 +2373,7 @@ function executeCopyDay() {
   const src = state.workouts[currentDate] || [];
   state.workouts[target] = src.map(b => ({
     ex: b.ex,
+    ss: b.ss || null,
     sets: b.sets.map(s => ({ ...s, done: false }))
   }));
   persistState();
@@ -2085,7 +2390,7 @@ function openExerciseHistoryModal(exName) {
   for (const dt of dates) {
     for (const b of state.workouts[dt]) {
       if (b.ex === exName) {
-        entries.push({ dt, sets: b.sets });
+        entries.push({ dt, sets: b.sets, ss: b.ss || null });
       }
     }
     if (entries.length >= 25) break;
@@ -2097,7 +2402,7 @@ function openExerciseHistoryModal(exName) {
     ${entries.map(e => `
       <div class="card" style="padding:9px;margin-bottom:7px">
         <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-          <strong>${e.dt}</strong>
+          <strong>${e.dt} ${e.ss ? `<span class="mini-tag" style="color:${getSupersetColor(e.ss)};border-color:${getSupersetColor(e.ss)}">🔗 SS-${esc(e.ss)}</span>` : ''}</strong>
           <button style="color:var(--blue);font-size:11px;font-weight:700" onclick="closeModal();selectDate('${e.dt}')">Ir al día ›</button>
         </div>
         <div style="font-size:12px;color:var(--muted)">
@@ -2544,7 +2849,7 @@ function renderSettingsView() {
         Base local actual: <strong>${totalSets.toLocaleString()} series</strong> (${doneSets.toLocaleString()} completadas · ${(totalSets-doneSets).toLocaleString()} pendientes) en <strong>${totalDays} días</strong>.
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="chip-btn green" onclick="exportCSV(false)">⬇ Exportar CSV (con Completed)</button>
+        <button class="chip-btn green" onclick="exportCSV(false)">⬇ Exportar CSV (Completed + Superseries)</button>
         <button class="chip-btn blue" onclick="exportBackupJSON()">⬇ Respaldo JSON</button>
         <label class="chip-btn" style="cursor:pointer">
           ⬆ Restaurar JSON
@@ -2596,6 +2901,10 @@ function renderSettingsView() {
         <button class="switch ${s.groupWarmupStretch?'on':''}" onclick="state.settings.groupWarmupStretch=!state.settings.groupWarmupStretch;persistState();renderSettingsView();renderWorkoutView();"></button>
       </div>
       <div class="field-row">
+        <div><div class="field-lbl">Superseries: descansar al final de la ronda</div><div class="field-help">Al marcar ✓ en el 1.° ejercicio te avisa pasar al siguiente; inicia el timer al terminar el último</div></div>
+        <button class="switch ${s.supersetRestAtEnd?'on':''}" onclick="state.settings.supersetRestAtEnd=!state.settings.supersetRestAtEnd;persistState();renderSettingsView();"></button>
+      </div>
+      <div class="field-row">
         <div><div class="field-lbl">Sonido y vibración</div></div>
         <button class="switch ${s.soundEnabled?'on':''}" onclick="state.settings.soundEnabled=!state.settings.soundEnabled;state.settings.vibrateEnabled=state.settings.soundEnabled;persistState(false);renderSettingsView();"></button>
       </div>
@@ -2616,13 +2925,18 @@ function csvEsc(v) {
 
 function buildCSVString() {
   const lines = [
-    'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment,Completed,SetType,Effort,LeftReps,RightReps,Partials,BodyweightAddedKg'
+    'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment,Completed,SetType,Effort,LeftReps,RightReps,Partials,BodyweightAddedKg,SupersetGroup,SupersetOrder,SupersetRound'
   ];
   const bwKg = state.settings.bodyweightKg || 70;
   Object.keys(state.workouts).sort().forEach(dt => {
-    state.workouts[dt].forEach(b => {
+    const dayBlocks = state.workouts[dt] || [];
+    const ssByIdx = getDaySupersetMeta(dayBlocks).byIdx;
+    dayBlocks.forEach((b, bIdx) => {
       const cfg = state.exercises[b.ex] || { cat: '', type: 'wr', bw: false };
-      b.sets.forEach(s => {
+      const ssMeta = ssByIdx[bIdx] || null;
+      const ssGroup = (ssMeta && ssMeta.size >= 2) ? ('SS-' + ssMeta.ss) : '';
+      const ssOrder = (ssMeta && ssMeta.size >= 2) ? `${ssMeta.pos + 1}/${ssMeta.size}` : '';
+      b.sets.forEach((s, sIdx) => {
         const isTimeOnly = cfg.type === 't' || cfg.type === 'dt';
         const w = isTimeOnly ? '' : (s.w != null ? s.w : '0.0');
         const wu = isTimeOnly ? '' : 'kgs';
@@ -2630,6 +2944,7 @@ function buildCSVString() {
         const dist = isTimeOnly ? (s.d != null ? s.d : '0.0') : '';
         const du = isTimeOnly ? 'm' : '';
         const tm = s.t || '';
+        const ssRound = ssGroup ? (sIdx + 1) : '';
         const row = [
           dt, b.ex, cfg.cat, w, wu, reps, dist, du, tm, s.com || '',
           s.done ? 'YES' : 'NO',
@@ -2638,7 +2953,10 @@ function buildCSVString() {
           s.rL != null ? s.rL : '',
           s.rR != null ? s.rR : '',
           s.p != null ? s.p : '',
-          cfg.bw ? bwKg : ''
+          cfg.bw ? bwKg : '',
+          ssGroup,
+          ssOrder,
+          ssRound
         ];
         lines.push(row.map(csvEsc).join(','));
       });
@@ -2660,7 +2978,7 @@ function exportCSV(silent = false) {
   const csv = buildCSVString();
   const stamp = new Date().toISOString().slice(0,16).replace(/[:T]/g,'_');
   downloadFile(`FitNotesPlus_Export_${stamp}.csv`, csv, 'text/csv;charset=utf-8');
-  if (!silent) showToast('CSV exportado con columna Completed (YES/NO) ✓');
+  if (!silent) showToast('CSV exportado (Completed + Superseries) ✓');
 }
 
 function exportBackupJSON() {
