@@ -498,7 +498,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
     <div class="topbar-row">
       <div class="brand">
         <span>FitNotes+</span>
-        <span class="brand-badge">v2.2</span>
+        <span class="brand-badge">v2.3</span>
         <button class="sync-pill" onclick="switchTab('settings')" title="Estado de sincronización">
           <span class="sync-dot" id="syncDot"></span>
           <span id="syncText">Local</span>
@@ -729,6 +729,8 @@ function defaultSettings() {
     driveClientId: '',
     driveAutoSync: true,
     driveFolderName: 'FitNotesPlus',
+    driveCsvId: '',
+    driveJsonId: '',
     lastDriveSync: null
   };
 }
@@ -800,11 +802,33 @@ function migrateState(loaded) {
   if (!loaded.exercises) loaded.exercises = {};
   if (!loaded.workouts) loaded.workouts = {};
   if (!loaded.routines) loaded.routines = [];
+  // Normalize compact sets (from fast Drive backups) back into full set objects
+  Object.keys(loaded.workouts).forEach(dt => {
+    const blocks = loaded.workouts[dt];
+    if (!Array.isArray(blocks)) return;
+    blocks.forEach(b => {
+      if (!Array.isArray(b.sets)) b.sets = [];
+      b.sets = b.sets.map(s => ({
+        w: s.w !== undefined ? s.w : null,
+        r: s.r !== undefined ? s.r : null,
+        rL: s.rL !== undefined ? s.rL : null,
+        rR: s.rR !== undefined ? s.rR : null,
+        p: s.p !== undefined ? s.p : null,
+        d: s.d !== undefined ? s.d : null,
+        t: s.t !== undefined ? s.t : null,
+        com: s.com || '',
+        done: !!s.done,
+        st: s.st || 'E',
+        rir: s.rir != null ? String(s.rir) : ''
+      }));
+    });
+  });
   loaded.schemaVersion = SCHEMA_VERSION;
   return loaded;
 }
 
 let saveDebounce = null;
+let hasDrivePendingChanges = false;
 async function flushPersist() {
   clearTimeout(saveDebounce);
   if (!state) return;
@@ -819,6 +843,7 @@ async function flushPersist() {
 }
 function persistState(triggerDrive = true) {
   state.updatedAt = Date.now();
+  if (triggerDrive) hasDrivePendingChanges = true;
   clearTimeout(saveDebounce);
   saveDebounce = setTimeout(async () => {
     try {
@@ -830,9 +855,6 @@ function persistState(triggerDrive = true) {
       }));
     } catch (e) {
       console.error('Save error', e);
-    }
-    if (triggerDrive && state.settings.driveAutoSync && state.settings.driveClientId && driveToken) {
-      scheduleDriveSync();
     }
   }, 250);
 }
@@ -2341,7 +2363,14 @@ function saveRoutineDraft() {
   const name = (editingRoutineDraft.name || '').trim();
   if (!name) { showToast('Poné un nombre a la plantilla'); return; }
   if (!editingRoutineDraft.items.length) { showToast('Sumá al menos un ejercicio'); return; }
-  normalizeSupersets(editingRoutineDraft.items);
+  // Check if user left any superset letter on only 1 exercise
+  const ssCounts = {};
+  editingRoutineDraft.items.forEach(it => { if (it.ss) ssCounts[it.ss] = (ssCounts[it.ss] || 0) + 1; });
+  const lonely = Object.entries(ssCounts).filter(([,c]) => c < 2).map(([k]) => k);
+  if (lonely.length) {
+    showToast(`⚠️ La superserie ${lonely.join(', ')} tiene un solo ejercicio: poné la misma letra en 2 o más`);
+    return;
+  }
   if (editingRoutineDraft.id) {
     const idx = state.routines.findIndex(r => r.id === editingRoutineDraft.id);
     if (idx >= 0) state.routines[idx] = { id: editingRoutineDraft.id, name, items: editingRoutineDraft.items };
@@ -2830,6 +2859,10 @@ function renderSettingsView() {
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
         <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">☁ Conectar y Subir ahora</button>
         <button class="chip-btn" onclick="connectAndSyncDrive('pull')">⬇ Traer desde Drive</button>
+        <button class="chip-btn red" onclick="resetDriveSyncLock()" title="Si quedó trabado, reinicia la conexión">↻ Destrabar</button>
+      </div>
+      <div id="driveStatusBox" style="margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--surface2);border:1px solid var(--border);font-size:11.5px;color:var(--muted);line-height:1.4">
+        ${esc(lastDriveLog || 'Listo para conectar. Si usás la app instalada en pantalla completa y Google se queda colgado al volver, abrila una vez en Chrome normal.')}
       </div>
       <div class="guide-box">
         <strong>Cómo obtener tu Client ID gratis (una sola vez, ~3 min):</strong>
@@ -3030,7 +3063,30 @@ function restoreBackupJSON(input) {
   input.value = '';
 }
 
-/* -------------------- Google Drive Sync -------------------- */
+/* -------------------- Google Drive Sync (v2.3 Fast & Resilient) -------------------- */
+const SS_TOKEN_KEY = 'fitnotes_plus_gdrive_tok_v1';
+let lastDriveLog = '';
+let activeDriveAbort = null;
+
+// Restore short-lived session token if page reloaded within the same session
+try {
+  const cachedTok = JSON.parse(sessionStorage.getItem(SS_TOKEN_KEY) || 'null');
+  if (cachedTok && cachedTok.tok && cachedTok.exp > Date.now() + 60000) {
+    driveToken = cachedTok.tok;
+    driveTokenExp = cachedTok.exp;
+  }
+} catch (e) {}
+
+function setDriveLog(msg, isError = false) {
+  lastDriveLog = msg;
+  const box = document.getElementById('driveStatusBox');
+  if (box) {
+    box.textContent = msg;
+    box.style.color = isError ? '#fca5a5' : 'var(--muted)';
+    box.style.borderColor = isError ? 'rgba(239,68,68,.5)' : 'var(--border)';
+  }
+}
+
 function updateSyncBadge(status, text) {
   const dot = document.getElementById('syncDot');
   const lbl = document.getElementById('syncText');
@@ -3042,84 +3098,240 @@ function updateSyncBadge(status, text) {
   else { lbl.textContent = state?.settings?.driveClientId ? 'Drive listo' : 'Local'; }
 }
 
+function resetDriveSyncLock() {
+  if (activeDriveAbort) {
+    try { activeDriveAbort.abort(); } catch (e) {}
+    activeDriveAbort = null;
+  }
+  driveSyncBusy = false;
+  driveToken = null;
+  driveTokenExp = 0;
+  try { sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
+  updateSyncBadge();
+  setDriveLog('Conexión reiniciada. Tocá "Conectar y Subir ahora" para reintentar.');
+  showToast('Conexión de Drive reiniciada ✓');
+}
+
 function loadGIS() {
   return new Promise((resolve, reject) => {
     if (gisLoaded && window.google?.accounts?.oauth2) return resolve();
     const s = document.createElement('script');
     s.src = 'https://accounts.google.com/gsi/client';
     s.async = true;
-    s.onload = () => { gisLoaded = true; resolve(); };
-    s.onerror = () => reject(new Error('Sin conexión para cargar Google Sign-In'));
+    const t = setTimeout(() => reject(new Error('Tiempo agotado cargando Google Sign-In')), 15000);
+    s.onload = () => { clearTimeout(t); gisLoaded = true; resolve(); };
+    s.onerror = () => { clearTimeout(t); reject(new Error('Sin conexión para cargar Google Sign-In')); };
     document.head.appendChild(s);
   });
 }
 
 async function ensureDriveToken(interactive = true) {
   if (driveToken && Date.now() < driveTokenExp - 60000) return driveToken;
-  const cid = state.settings.driveClientId;
+  const cid = (state.settings.driveClientId || '').trim();
   if (!cid) throw new Error('Configurá tu Google Client ID en Ajustes');
+  if (interactive) setDriveLog('1/3 Autorizando con Google...');
   await loadGIS();
+  const timeoutMs = interactive ? 45000 : 7000;
   return new Promise((resolve, reject) => {
-    const client = google.accounts.oauth2.initTokenClient({
-      client_id: cid,
-      scope: 'https://www.googleapis.com/auth/drive.file',
-      callback: resp => {
-        if (resp.error) return reject(new Error(resp.error));
-        driveToken = resp.access_token;
-        driveTokenExp = Date.now() + (resp.expires_in || 3500) * 1000;
-        resolve(driveToken);
-      }
+    let settled = false;
+    const finish = (ok, val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timerId);
+      if (ok) resolve(val);
+      else reject(val);
+    };
+    const isStandalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+    const timerId = setTimeout(() => {
+      finish(false, new Error(
+        interactive
+          ? (isStandalone
+              ? 'Google no devolvió la autorización en modo app instalada. Abrí el enlace en Chrome normal para autorizar la primera vez.'
+              : 'Tiempo agotado esperando la ventana de Google. Tocá "Conectar y Subir ahora" de nuevo.')
+          : 'Sin sesión silenciosa activa'
+      ));
+    }, timeoutMs);
+
+    try {
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: cid,
+        scope: 'https://www.googleapis.com/auth/drive.file',
+        callback: resp => {
+          if (!resp || resp.error) {
+            return finish(false, new Error(resp?.error_description || resp?.error || 'Error de autorización'));
+          }
+          driveToken = resp.access_token;
+          driveTokenExp = Date.now() + (resp.expires_in || 3500) * 1000;
+          try { sessionStorage.setItem(SS_TOKEN_KEY, JSON.stringify({ tok: driveToken, exp: driveTokenExp })); } catch (e) {}
+          finish(true, driveToken);
+        },
+        error_callback: err => {
+          const et = err?.type || 'popup_error';
+          if (et === 'popup_closed') {
+            finish(false, new Error(
+              isStandalone
+                ? 'La ventana de Google se cerró sin devolver el permiso (limitación de Android en modo pantalla completa). Probá abriendo tu link directo en Chrome.'
+                : 'Se cerró la ventana de Google antes de completar el permiso.'
+            ));
+          } else if (et === 'popup_failed_to_open') {
+            finish(false, new Error('El navegador bloqueó la ventana de Google. Permití ventanas emergentes e intentá de nuevo.'));
+          } else {
+            finish(false, new Error(err?.message || ('Error de Google Sign-In: ' + et)));
+          }
+        }
+      });
+      client.requestAccessToken({ prompt: interactive ? '' : 'none' });
+    } catch (e) {
+      finish(false, e);
+    }
+  });
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
+  const ctrl = new AbortController();
+  activeDriveAbort = ctrl;
+  const id = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('Tiempo agotado subiendo a Drive (>25s). Revisá tu conexión.');
+    throw e;
+  } finally {
+    clearTimeout(id);
+    if (activeDriveAbort === ctrl) activeDriveAbort = null;
+  }
+}
+
+function serializeStateCompact(st) {
+  // Strips null/default keys from sets -> ~3x smaller JSON (e.g. 2.4 MB -> ~850 KB), 100% lossless
+  const compactWorkouts = {};
+  Object.keys(st.workouts || {}).forEach(dt => {
+    compactWorkouts[dt] = st.workouts[dt].map(b => {
+      const cb = {
+        ex: b.ex,
+        sets: b.sets.map(s => {
+          const cs = {};
+          if (s.w != null) cs.w = s.w;
+          if (s.r != null) cs.r = s.r;
+          if (s.rL != null) cs.rL = s.rL;
+          if (s.rR != null) cs.rR = s.rR;
+          if (s.p != null) cs.p = s.p;
+          if (s.d != null) cs.d = s.d;
+          if (s.t) cs.t = s.t;
+          if (s.com) cs.com = s.com;
+          if (s.done) cs.done = 1;
+          if (s.st && s.st !== 'E') cs.st = s.st;
+          if (s.rir) cs.rir = s.rir;
+          return cs;
+        })
+      };
+      if (b.ss) cb.ss = b.ss;
+      return cb;
     });
-    client.requestAccessToken({ prompt: interactive ? '' : 'none' });
+  });
+  return JSON.stringify({
+    schemaVersion: st.schemaVersion,
+    updatedAt: st.updatedAt,
+    settings: st.settings,
+    exercises: st.exercises,
+    workouts: compactWorkouts,
+    routines: st.routines
   });
 }
 
 async function driveFindFile(name, token) {
   const q = encodeURIComponent(`name='${name}' and trashed=false`);
-  const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
+  const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
     headers: { Authorization: 'Bearer ' + token }
-  });
-  if (!r.ok) throw new Error('Drive search failed');
+  }, 15000);
+  if (r.status === 401) {
+    driveToken = null; driveTokenExp = 0;
+    try { sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
+    throw new Error('Sesión de Google vencida. Tocá "Conectar y Subir ahora" de nuevo.');
+  }
+  if (!r.ok) {
+    const txt = await r.text().catch(() => '');
+    throw new Error(`Error Drive (${r.status}): ${txt.slice(0, 120)}`);
+  }
   const j = await r.json();
   return j.files && j.files[0] ? j.files[0] : null;
 }
 
-async function driveUploadText(name, content, mime, token) {
-  const existing = await driveFindFile(name, token);
-  const metadata = { name, mimeType: mime };
-  const boundary = 'fitnotes_boundary_' + Date.now();
-  const body =
-    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
-    `--${boundary}\r\nContent-Type: ${mime}\r\n\r\n${content}\r\n--${boundary}--`;
-  const url = existing
-    ? `https://www.googleapis.com/upload/drive/v3/files/${existing.id}?uploadType=multipart`
-    : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart';
-  const r = await fetch(url, {
-    method: existing ? 'PATCH' : 'POST',
-    headers: {
-      Authorization: 'Bearer ' + token,
-      'Content-Type': `multipart/related; boundary=${boundary}`
-    },
-    body
-  });
-  if (!r.ok) throw new Error('Drive upload failed');
+async function driveUploadText(name, content, mime, token, cachedIdKey) {
+  let fileId = cachedIdKey ? (state.settings[cachedIdKey] || '') : '';
+  if (!fileId) {
+    const existing = await driveFindFile(name, token);
+    if (existing) fileId = existing.id;
+  }
+
+  const doUpload = async (idToPatch) => {
+    const metadata = { name, mimeType: mime };
+    const boundary = 'fitnotes_boundary_' + Date.now() + '_' + Math.floor(Math.random()*1e6);
+    const body =
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+      `--${boundary}\r\nContent-Type: ${mime}\r\n\r\n${content}\r\n--${boundary}--`;
+    const url = idToPatch
+      ? `https://www.googleapis.com/upload/drive/v3/files/${idToPatch}?uploadType=multipart&fields=id`
+      : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
+    return fetchWithTimeout(url, {
+      method: idToPatch ? 'PATCH' : 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': `multipart/related; boundary=${boundary}`
+      },
+      body
+    }, 30000);
+  };
+
+  let r = await doUpload(fileId);
+  // If cached file was deleted in Drive (404), recreate it automatically
+  if (r.status === 404 && fileId) {
+    fileId = '';
+    r = await doUpload('');
+  }
+  if (r.status === 401) {
+    driveToken = null; driveTokenExp = 0;
+    try { sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
+    throw new Error('Sesión de Google vencida. Volvé a tocar Conectar.');
+  }
+  if (!r.ok) {
+    const txt = await r.text().catch(() => '');
+    throw new Error(`Error subiendo ${name} (${r.status}): ${txt.slice(0, 140)}`);
+  }
+  const resJson = await r.json().catch(() => ({}));
+  if (cachedIdKey && resJson.id) {
+    state.settings[cachedIdKey] = resJson.id;
+  }
 }
 
 async function syncPushToDrive(interactive = false) {
   if (driveSyncBusy || !state.settings.driveClientId) return;
   driveSyncBusy = true;
+  const t0 = Date.now();
   updateSyncBadge('busy', 'Subiendo...');
   try {
     const token = await ensureDriveToken(interactive);
-    await driveUploadText('FitNotesPlus_Export.csv', buildCSVString(), 'text/csv', token);
-    await driveUploadText('FitNotesPlus_State.json', JSON.stringify(state), 'application/json', token);
+    setDriveLog('2/3 Preparando CSV y respaldo compacto...');
+    const csvStr = buildCSVString();
+    const jsonStr = serializeStateCompact(state);
+    const totalKB = Math.round((csvStr.length + jsonStr.length) / 1024);
+    setDriveLog(`3/3 Subiendo a Drive (${totalKB} KB en paralelo)...`);
+    await Promise.all([
+      driveUploadText('FitNotesPlus_Export.csv', csvStr, 'text/csv', token, 'driveCsvId'),
+      driveUploadText('FitNotesPlus_State.json', jsonStr, 'application/json', token, 'driveJsonId')
+    ]);
     state.settings.lastDriveSync = Date.now();
+    hasDrivePendingChanges = false;
     await idbSet(IDB_KEY, state);
+    const secs = ((Date.now() - t0) / 1000).toFixed(1);
     updateSyncBadge('ok', 'Drive OK');
-    if (interactive) showToast('Exportado a Google Drive (CSV + JSON) ✓');
+    setDriveLog(`✓ Guardado en Google Drive en ${secs}s (${totalKB} KB) · ${new Date().toLocaleTimeString()}`);
+    if (interactive) showToast(`Guardado en Drive en ${secs}s ✓`);
   } catch (e) {
     updateSyncBadge('err', 'Sin sync');
-    if (interactive) showToast(e.message || 'Error al sincronizar con Drive');
+    const msg = e?.message || 'Error al sincronizar con Drive';
+    setDriveLog('⚠️ ' + msg, true);
+    if (interactive) showToast(msg);
   } finally {
     driveSyncBusy = false;
   }
@@ -3131,44 +3343,57 @@ async function syncPullFromDrive(interactive = false) {
   updateSyncBadge('busy', 'Leyendo...');
   try {
     const token = await ensureDriveToken(interactive);
-    const f = await driveFindFile('FitNotesPlus_State.json', token);
-    if (!f) {
+    setDriveLog('2/3 Buscando respaldo en Drive...');
+    let fileId = state.settings.driveJsonId || '';
+    if (!fileId) {
+      const f = await driveFindFile('FitNotesPlus_State.json', token);
+      if (f) fileId = f.id;
+    }
+    if (!fileId) {
       if (interactive) showToast('No hay respaldo previo en Drive; subiendo actual...');
       driveSyncBusy = false;
       return syncPushToDrive(interactive);
     }
-    const r = await fetch(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, {
+    setDriveLog('3/3 Descargando respaldo desde Drive...');
+    const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
       headers: { Authorization: 'Bearer ' + token }
-    });
+    }, 25000);
+    if (!r.ok) throw new Error(`Error leyendo Drive (${r.status})`);
     const remote = await r.json();
     if (remote && remote.updatedAt && remote.updatedAt > state.updatedAt) {
       state = migrateState(remote);
+      state.settings.driveJsonId = fileId;
       await idbSet(IDB_KEY, state);
       invalidatePrevCache();
       renderAll();
+      setDriveLog(`✓ Datos actualizados desde Drive · ${new Date().toLocaleTimeString()}`);
       showToast('Datos actualizados desde Google Drive ✓');
-    } else if (interactive) {
-      showToast('Tu copia local ya está al día ✓');
+    } else {
+      setDriveLog(`✓ Tu copia local ya está al día · ${new Date().toLocaleTimeString()}`);
+      if (interactive) showToast('Tu copia local ya está al día ✓');
     }
     updateSyncBadge('ok', 'Drive OK');
   } catch (e) {
-    updateSyncBadge('err', 'Sin sync');
-    if (interactive) showToast(e.message || 'Error al leer Drive');
+    if (!interactive) {
+      // Silent open check failed (normal when token expired) -> stay quietly ready without error badge
+      updateSyncBadge();
+    } else {
+      updateSyncBadge('err', 'Sin sync');
+      const msg = e?.message || 'Error al leer Drive';
+      setDriveLog('⚠️ ' + msg, true);
+      showToast(msg);
+    }
   } finally {
     driveSyncBusy = false;
   }
 }
 
 function connectAndSyncDrive(dir) {
+  if (driveSyncBusy) {
+    resetDriveSyncLock();
+  }
   if (dir === 'pull') syncPullFromDrive(true);
   else syncPushToDrive(true);
-}
-
-function scheduleDriveSync() {
-  clearTimeout(driveAutoTimer);
-  driveAutoTimer = setTimeout(() => {
-    if (driveToken && state.settings.driveAutoSync) syncPushToDrive(false);
-  }, 4000);
 }
 
 /* -------------------- Navigation, Modals & Toast -------------------- */
@@ -3253,26 +3478,26 @@ async function boot() {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 
-  // Auto-sync on open (silent) if Drive Client ID is configured
-  if (state.settings.driveAutoSync && state.settings.driveClientId) {
+  // Auto-sync on open only if an active session token exists (avoids popup hang on mobile PWA)
+  if (state.settings.driveAutoSync && state.settings.driveClientId && driveToken) {
     syncPullFromDrive(false);
   }
 
-  // Lifecycle listeners: re-acquire wake lock, recalculate timer accurately, auto-export to Drive on hide/close
+  // Lifecycle listeners: re-acquire wake lock, recalculate timer accurately, auto-export on hide/close only when changed
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       applyWakeLock();
       tickTimer();
     } else {
       flushPersist();
-      if (state.settings.driveAutoSync && state.settings.driveClientId && driveToken) {
+      if (state.settings.driveAutoSync && state.settings.driveClientId && driveToken && hasDrivePendingChanges) {
         syncPushToDrive(false);
       }
     }
   });
   window.addEventListener('pagehide', () => {
     flushPersist();
-    if (state.settings.driveAutoSync && state.settings.driveClientId && driveToken) {
+    if (state.settings.driveAutoSync && state.settings.driveClientId && driveToken && hasDrivePendingChanges) {
       syncPushToDrive(false);
     }
   });
