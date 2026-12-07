@@ -563,7 +563,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
     <div class="topbar-row">
       <div class="brand">
         <span>FitNotes+</span>
-        <span class="brand-badge">v2.6</span>
+        <button class="brand-badge" onclick="openChangelogModal()" title="Ver historial de cambios (Changelog)">v2.7</button>
         <button class="sync-pill" onclick="switchTab('settings')" title="Estado de sincronización">
           <span class="sync-dot" id="syncDot"></span>
           <span id="syncText">Local</span>
@@ -723,7 +723,7 @@ const METRIC_DEFS = [
   ['spd', 'Velocidad (km/h)']
 ];
 let collapsedGroups = { warmup: false, main: false, cooldown: false, sport: false };
-let collapsedBlocks = {};
+// Completed blocks auto-collapse by default unless block._expanded is toggled true
 let pendingScrollBlockIdx = null;
 const _debounceTimers = {};
 function debounceFn(key, fn, wait = 280) {
@@ -1547,7 +1547,7 @@ function finishTimedExerciseSet() {
     const blk = state.workouts[timer.date][bIdx];
     blk.sets[sIdx].done = true;
     if (blk.sets.every(x => x.done)) {
-      collapsedBlocks[`${timer.date}_${bIdx}`] = true;
+      blk._expanded = false;
     }
     invalidatePrevCache();
     persistState();
@@ -1875,10 +1875,7 @@ function renderWorkoutView() {
   if (!blocks.length && Object.keys(state.workouts).length === 0) {
     html += `
       <div class="card" style="border-color:rgba(16,185,129,.45);background:linear-gradient(180deg,#091a14 0%,var(--surface) 100%)">
-        <div style="font-size:15px;font-weight:800;margin-bottom:6px;">👋 Bienvenido a FitNotes+</div>
-        <div style="font-size:12px;color:var(--muted);line-height:1.45;margin-bottom:12px;">
-          Tus ejercicios, plantillas e historial se guardan <strong>solo en tu celular</strong>. Si tenés un archivo de respaldo (<code>.json</code>), cargalo acá en un toque; si empezás de cero, agregá ejercicios en cualquiera de las 4 secciones de abajo.
-        </div>
+        <div style="font-size:14px;font-weight:800;margin-bottom:8px;">FitNotes+ · Datos locales</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <label class="chip-btn green" style="cursor:pointer;padding:9px 12px">
             ⬆ Cargar mi historial (.json)
@@ -1921,8 +1918,8 @@ function renderWorkoutView() {
     <div class="day-summary bottom-summary">
       <div class="ds-row">
         <div>
-          <div class="ds-title">${totalSets ? `${doneSets} / ${totalSets} series completadas (${pct}%)` : 'Sin ejercicios cargados hoy'}</div>
-          <div class="ds-sub">${totalSets ? (doneSets === totalSets ? '¡Sesión completa! ✓' : `${totalSets - doneSets} pendientes · Al exportar CSV se diferencian`) : 'Sumá ejercicios en las secciones de arriba o llamá una plantilla'}</div>
+          <div class="ds-title">${totalSets ? `${doneSets} / ${totalSets} series (${pct}%)` : 'Sin ejercicios hoy'}</div>
+          ${totalSets ? `<div class="ds-sub">${doneSets === totalSets ? 'Sesión completa ✓' : `${totalSets - doneSets} pendientes`}</div>` : ''}
         </div>
         <div style="display:flex;align-items:center;gap:6px">
           <button class="help-q-btn" onclick="openSeriesHelpModal()" title="Guía de W · E · D · M · F y RIR">?</button>
@@ -1975,7 +1972,7 @@ function renderPhaseSection(pKey, indices, blocks) {
   `;
   if (!isCol) {
     if (!indices.length) {
-      out += `<div class="phase-empty">Sin ejercicios en ${pm.label.toLowerCase()} · Tocá <strong>+ Agregar</strong> para sumar acá</div>`;
+      out += `<div class="phase-empty">Sin ejercicios</div>`;
     } else {
       indices.forEach((idx, posInPhase) => {
         const nextIdx = posInPhase < indices.length - 1 ? indices[posInPhase + 1] : -1;
@@ -1999,10 +1996,7 @@ function openPhasePickerModal(bIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
   if (!block) return;
   const cur = getBlockPhase(block);
-  openModal(`Mover sección · ${block.ex}`, `
-    <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
-      Elegí en qué parte del entrenamiento de hoy querés ubicar <strong>${esc(block.ex)}</strong>:
-    </div>
+  openModal(`Sección · ${block.ex}`, `
     <div style="display:flex;flex-direction:column;gap:8px">
       ${PHASE_LIST.map(p => {
         const pm = PHASE_META[p];
@@ -2118,8 +2112,9 @@ function bringSupersetTogether(blocks, ss) {
 }
 
 function toggleBlockCollapse(bIdx) {
-  const key = `${currentDate}_${bIdx}`;
-  collapsedBlocks[key] = !collapsedBlocks[key];
+  const block = (state.workouts[currentDate] || [])[bIdx];
+  if (!block) return;
+  block._expanded = !block._expanded;
   renderWorkoutView();
 }
 
@@ -2131,8 +2126,7 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
   const color = CAT_COLORS[cfg.cat] || '#64748b';
   const prev = getPreviousCompleted(block.ex, currentDate);
   const allDone = block.sets.length > 0 && block.sets.every(s => s.done);
-  const collapseKey = `${currentDate}_${bIdx}`;
-  const isCollapsed = allDone && !!collapsedBlocks[collapseKey];
+  const isCollapsed = allDone && !block._expanded;
   const bwKg = state.settings.bodyweightKg || 70;
   const effMode = state.settings.effortMode || 'RIR';
   const wu = getExWeightShort(cfg);
@@ -2441,12 +2435,11 @@ function toggleSetDone(bIdx, sIdx) {
   invalidatePrevCache();
   persistState();
 
-  const collapseKey = `${currentDate}_${bIdx}`;
   const allNowDone = block.sets.length > 0 && block.sets.every(x => x.done);
   if (s.done && allNowDone) {
-    collapsedBlocks[collapseKey] = true;
+    block._expanded = false;
   } else if (!s.done) {
-    collapsedBlocks[collapseKey] = false;
+    block._expanded = true;
   }
 
   // Superset auto-jump: NEVER jump if this set is a warm-up ('W') or inside Entrada en calor ('warmup')
@@ -2483,7 +2476,10 @@ function toggleSetDone(bIdx, sIdx) {
   renderWorkoutView();
 }
 function markAllDayDone(val) {
-  (state.workouts[currentDate] || []).forEach(b => b.sets.forEach(s => { s.done = val; }));
+  (state.workouts[currentDate] || []).forEach(b => {
+    b._expanded = !val;
+    b.sets.forEach(s => { s.done = val; });
+  });
   invalidatePrevCache();
   persistState();
   renderAll();
@@ -2496,7 +2492,7 @@ function addSetToBlock(bIdx) {
     ? { ...last, done: false }
     : { w: 0, r: 10, rL: null, rR: null, p: null, d: null, t: null, com: '', done: false, st: 'E', rir: '' };
   block.sets.push(clone);
-  collapsedBlocks[`${currentDate}_${bIdx}`] = false;
+  block._expanded = true;
   persistState();
   renderWeekStrip();
   renderWorkoutView();
@@ -2589,7 +2585,7 @@ function openSetDetailModal(bIdx, sIdx) {
       </div>
     </div>
     <div class="field-row">
-      <div><div class="field-lbl">Repeticiones parciales (+p)</div><div class="field-help">Opcional al final de la serie</div></div>
+      <div class="field-lbl">Parciales (+p)</div>
       <input type="number" class="num-in sm" value="${s.p ?? ''}" placeholder="0" onchange="state.workouts['${currentDate}'][${bIdx}].sets[${sIdx}].p=this.value?parseInt(this.value,10):null;persistState();renderWorkoutView();" />
     </div>
     <div style="margin-top:10px">
@@ -2620,10 +2616,7 @@ function openRestEditModal(bIdx) {
   if (!block) return;
   const curRest = getBlockRestSec(block);
   const presets = [30, 45, 60, 75, 90, 120, 150, 180, 240];
-  openModal(`⏱ Descanso hoy · ${block.ex}`, `
-    <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
-      Este cambio aplica <strong>solo a ${esc(block.ex)} en la sesión de hoy (${currentDate})</strong>. No modifica otros días ni el descanso base del ejercicio.
-    </div>
+  openModal(`⏱ Descanso (solo hoy) · ${block.ex}`, `
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
       ${presets.map(s => `<button class="chip-btn ${curRest===s?'green':'blue'}" onclick="setDayBlockRest(${bIdx},${s})">${formatSec(s)}</button>`).join('')}
     </div>
@@ -2725,17 +2718,16 @@ function renderExerciseFormModal() {
       </select>
     </div>
     <div class="field-row">
-      <div>
-        <div class="field-lbl">Sección por defecto</div>
-        <div class="field-help">Dónde se ubica al agregarlo</div>
-      </div>
+      <div class="field-lbl">Sección por defecto</div>
       <select onchange="_exFormDraft.defaultPhase=this.value;renderExerciseFormModal();">
         ${PHASE_LIST.map(p => `<option value="${p}" ${d.defaultPhase===p?'selected':''}>${PHASE_META[p].icon} ${PHASE_META[p].label}</option>`).join('')}
       </select>
     </div>
     <div style="padding:9px 0;border-bottom:1px solid rgba(255,255,255,.05)">
-      <div class="field-lbl">Métricas a registrar (tildá todas las que quieras combinar)</div>
-      <div class="field-help">Podés combinar libremente, por ej. Peso + Tiempo + Repeticiones</div>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div class="field-lbl">Métricas a registrar</div>
+        <button class="help-q-btn" onclick="openSeriesHelpModal()" title="Ayuda sobre tiempos y métricas">?</button>
+      </div>
       <div class="metric-grid">
         ${METRIC_DEFS.map(([k, lbl]) => `
           <label class="metric-chk ${m[k] ? 'on' : ''}">
@@ -2754,7 +2746,7 @@ function renderExerciseFormModal() {
         </select>
       </div>
       <div class="field-row">
-        <div><div class="field-lbl">Peso corporal (${state.settings.bodyweightKg} kg)</div><div class="field-help">Lastre suma PC; Asistencia resta ayuda</div></div>
+        <div class="field-lbl">Peso corporal (${state.settings.bodyweightKg} kg)</div>
         <select onchange="_exFormDraft.bwMode=this.value;">
           <option value="none" ${d.bwMode==='none'?'selected':''}>No aplica</option>
           <option value="weighted" ${d.bwMode==='weighted'?'selected':''}>+ Lastre (PC + carga)</option>
@@ -2764,7 +2756,7 @@ function renderExerciseFormModal() {
     ` : ''}
     ${m.r ? `
       <div class="field-row">
-        <div><div class="field-lbl">Unilateral (Izq / Der)</div><div class="field-help">Campos separados I y D en cada serie</div></div>
+        <div class="field-lbl">Unilateral (Izq / Der)</div>
         <button class="switch ${d.uni?'on':''}" onclick="_exFormDraft.uni=!_exFormDraft.uni;renderExerciseFormModal();"></button>
       </div>
     ` : ''}
@@ -2779,7 +2771,7 @@ function renderExerciseFormModal() {
     ` : ''}
     ${m.t ? `
       <div class="field-row">
-        <div><div class="field-lbl">Duración inicial por defecto</div><div class="field-help">Ej: 2 = 2m · 0,02 = 2s · 2:00:00 = 2h</div></div>
+        <div class="field-lbl">Duración inicial</div>
         <input type="text" style="width:95px;text-align:center" value="${esc(d.defaultDuration)}" placeholder="0:30" oninput="_exFormDraft.defaultDuration=this.value" />
       </div>
     ` : ''}
@@ -2788,7 +2780,7 @@ function renderExerciseFormModal() {
       <input type="number" class="num-in" value="${d.rest}" onchange="_exFormDraft.rest=Math.max(5,+this.value||90);" />
     </div>
     <div class="field-row">
-      <div><div class="field-lbl">Meta de reps / duración</div><div class="field-help">Opcional, ej: 8-12 o 45''</div></div>
+      <div class="field-lbl">Meta (ej: 8-12)</div>
       <input type="text" style="width:110px;text-align:center" value="${esc(d.repRange)}" placeholder="8-12" oninput="_exFormDraft.repRange=this.value" />
     </div>
     <div style="margin-top:8px">
@@ -2895,10 +2887,7 @@ function openSupersetModal(bIdx) {
 
   if (cur) {
     const others = blocks.map((b, i) => ({ b, i })).filter(x => x.b.ss !== cur.ss);
-    openModal(`🔗 ${cur.label} ${cur.ss} (${cur.size} ejercicios)`, `
-      <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
-        Al exportar a CSV o Google Drive se guarda automáticamente en las columnas <code>SupersetGroup</code>, <code>SupersetOrder</code> y <code>SupersetRound</code>.
-      </div>
+    openModal(`🔗 ${cur.label} ${cur.ss} (${cur.size})`, `
       <div style="margin-bottom:10px">
         ${cur.idxs.map((idx, pos) => `
           <div class="list-item" style="border-left:3px solid ${cur.color}">
@@ -2936,10 +2925,7 @@ function openSupersetModal(bIdx) {
   const nextB = bIdx < blocks.length - 1 ? blocks[bIdx + 1] : null;
   const otherChoices = blocks.map((b, i) => ({ b, i })).filter(x => x.i !== bIdx);
 
-  openModal(`🔗 Armar superserie · ${block.ex}`, `
-    <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
-      Elegí con qué ejercicio(s) alternar <strong>${esc(block.ex)}</strong>. Quedan agrupados visualmente y etiquetados en el CSV exportado.
-    </div>
+  openModal(`🔗 Superserie · ${block.ex}`, `
     <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px">
       ${nextB ? `<button class="chip-btn green" style="justify-content:center;padding:10px" onclick="quickPairSuperset(${bIdx},${bIdx + 1})">🔗 Unir con el siguiente: ${esc(nextB.ex)}</button>` : ''}
       ${prevB ? `<button class="chip-btn blue" style="justify-content:center;padding:10px" onclick="quickPairSuperset(${bIdx - 1},${bIdx})">🔗 Unir con el anterior: ${esc(prevB.ex)}</button>` : ''}
@@ -3040,10 +3026,7 @@ function openSmartSwapModal(bIdx) {
     .map(e => ({ e, prev: getPreviousCompleted(e.name, currentDate) }))
     .sort((a, b) => (b.prev ? b.prev.date : '').localeCompare(a.prev ? a.prev.date : ''));
 
-  openModal(`⇄ Smart Swap · ${block.ex}`, `
-    <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
-      Alternativas reales de tu catálogo en <strong>${esc(cfg.cat)}</strong> ordenadas por uso reciente. Mantiene el volumen muscular y precarga tu último registro:
-    </div>
+  openModal(`⇄ Reemplazar · ${block.ex}`, `
     <input type="text" id="swapSearchIn" style="width:100%;margin-bottom:10px" placeholder="Filtrar alternativa..." oninput="debounceFn('swapEx',()=>filterSwapList(this.value),260)" />
     <div id="swapList">
       ${candidates.slice(0, 35).map(({e, prev}) => `
@@ -3088,9 +3071,8 @@ function openAddExerciseModal(targetPhase = 'main') {
   window._addExPhase = PHASE_META[targetPhase] ? targetPhase : 'main';
   window._addExCat = 'Todas';
   const cats = ['Todas', ...Object.keys(CAT_COLORS)];
-  openModal('+ Agregar ejercicio al día', `
+  openModal('+ Agregar ejercicio', `
     <div style="margin-bottom:10px">
-      <div style="font-size:11px;color:var(--muted);margin-bottom:5px;font-weight:700">¿En qué parte del entrenamiento va?</div>
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px" id="addExPhaseTabs">
         ${PHASE_LIST.map(p => {
           const pm = PHASE_META[p];
@@ -3100,7 +3082,7 @@ function openAddExerciseModal(targetPhase = 'main') {
       </div>
     </div>
     <button class="chip-btn green" style="width:100%;justify-content:center;padding:9px;margin-bottom:10px" onclick="openExerciseFormModal(null, window._addExPhase, document.getElementById('addExSearch')?.value || '')">
-      + Crear ejercicio nuevo (casillas de métricas)
+      + Crear ejercicio nuevo
     </button>
     <input type="text" id="addExSearch" style="width:100%;margin-bottom:8px" placeholder="Buscar entre tus ${Object.keys(state.exercises).length} ejercicios..." oninput="debounceFn('addEx', renderAddExList, 260)" />
     <div style="display:flex;gap:5px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px">
@@ -3185,10 +3167,7 @@ let routineUseLatest = true;
 function openLoadRoutineModal() {
   openModal('📋 Llamar plantilla en ' + currentDate, `
     <div class="field-row" style="padding-top:0;margin-bottom:10px">
-      <div>
-        <div class="field-lbl">Usar últimos pesos y reps</div>
-        <div class="field-help">Toma automáticamente lo último completado de cada ejercicio</div>
-      </div>
+      <div class="field-lbl">Precargar últimos pesos y reps</div>
       <button class="switch ${routineUseLatest?'on':''}" onclick="routineUseLatest=!routineUseLatest;openLoadRoutineModal();"></button>
     </div>
     ${state.routines.map(r => `
@@ -3330,10 +3309,7 @@ function openUpdateTemplateModal() {
   const linkedId = state.dayMeta?.[currentDate]?.routineId || null;
   const linkedRt = linkedId ? state.routines.find(r => r.id === linkedId) : null;
 
-  openModal('↻ Actualizar plantilla con el día de hoy', `
-    <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
-      Guarda los ejercicios, el orden, las secciones, superseries, tiempos de descanso y cantidad de series tal como quedaron hoy.
-    </div>
+  openModal('↻ Actualizar plantilla', `
     ${linkedRt ? `
       <button class="chip-btn green" style="width:100%;justify-content:center;padding:11px;margin-bottom:12px" onclick="executeUpdateTemplate(${jsArg(linkedRt.id)})">
         ↻ Sobrescribir "${esc(linkedRt.name)}" (plantilla activa hoy)
@@ -3402,9 +3378,7 @@ function renderRoutineEditorModal() {
       <input type="text" id="rtEditName" style="width:100%" value="${esc(d.name)}" placeholder="Ej: Día 1 · Empuje + Piernas"
         oninput="editingRoutineDraft.name=this.value" />
     </div>
-    <div style="font-size:11px;color:var(--muted);margin-bottom:10px">
-      Definí los ejercicios, sección, superseries, descanso y cantidad de series. Al llamar la plantilla, completará tus últimos pesos y reps.
-    </div>
+
     <div style="margin-bottom:10px">
       ${d.items.map((it, idx) => `
         <div class="list-item" style="${it.ss ? `border-left:3px solid ${getSupersetColor(it.ss)}` : ''}">
@@ -3535,9 +3509,7 @@ function openCopyDayModal() {
       <div class="field-lbl">Fecha destino</div>
       <input type="date" id="copyTargetDate" value="${nextWeek}" />
     </div>
-    <div style="font-size:12px;color:var(--muted);margin:8px 0 12px">
-      Todas las series copiadas quedarán como <strong>pendientes (sin completar)</strong> listas para ejecutar.
-    </div>
+
     <button class="chip-btn green" style="width:100%;justify-content:center;padding:10px" onclick="executeCopyDay()">Copiar rutina</button>
   `);
 }
@@ -3996,11 +3968,8 @@ function renderAnalyticsView() {
 
     body = `
       <div class="card" style="border-color:rgba(59,130,246,.4)">
-        <div class="card-title">🧠 Diagnóstico y Progresión (6 semanas)</div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
-          Analiza tus series completadas vs pendientes, estancamientos, asimetrías y fatiga cruzada con escalada/natación.
-        </div>
-        <button class="chip-btn blue" style="width:100%;justify-content:center;padding:10px" onclick="copyDiagnosticSummary()">📋 Copiar resumen para diagnóstico (pegar en chat)</button>
+        <div class="card-title">🧠 Diagnóstico (6 semanas)</div>
+        <button class="chip-btn blue" style="width:100%;justify-content:center;padding:10px" onclick="copyDiagnosticSummary()">📋 Copiar resumen para diagnóstico</button>
       </div>
 
       <div class="card">
@@ -4140,9 +4109,7 @@ function renderLibraryView() {
             ${(state.workouts[currentDate]||[]).length ? `<button class="chip-btn amber" onclick="saveDayAsRoutine()">★ De hoy</button>` : ''}
           </div>
         </div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
-          Al tocar <strong>Llamar</strong>, la plantilla se carga en <strong>${currentDate}</strong> tomando automáticamente tus <strong>últimos pesos y repeticiones completados</strong> de cada ejercicio (todo pendiente para tildar).
-        </div>
+
         ${state.routines.map((r, i) => `
           <div class="list-item">
             <div style="min-width:0;flex:1">
@@ -4235,45 +4202,40 @@ function renderSettingsView() {
 
   el.innerHTML = `
     <div class="card">
-      <div class="card-title">☁ Sincronización Automática con Google Drive</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
-        Al abrir o salir de la app exporta automáticamente tu historial completo (<strong>FitNotesPlus_Export.csv</strong> con columna <code>Completed</code> + <strong>FitNotesPlus_State.json</strong> para no perder nada entre versiones ni dispositivos).
+      <div class="card-title">
+        <span>☁ Google Drive</span>
+        <button class="help-q-btn" onclick="openDriveGuideModal()" title="¿Cómo configurar Google Drive?">?</button>
       </div>
       <div class="field-row">
-        <div><div class="field-lbl">Sincronizar al abrir y cerrar</div><div class="field-help">Último sync: ${s.lastDriveSync ? new Date(s.lastDriveSync).toLocaleString() : 'Nunca'}</div></div>
+        <div><div class="field-lbl">Sincronización automática</div><div class="field-help">Último: ${s.lastDriveSync ? new Date(s.lastDriveSync).toLocaleString() : 'Nunca'}</div></div>
         <button class="switch ${s.driveAutoSync?'on':''}" onclick="state.settings.driveAutoSync=!state.settings.driveAutoSync;persistState(false);renderSettingsView();"></button>
       </div>
       <div style="margin-top:8px">
-        <div class="field-lbl" style="margin-bottom:4px">Cuenta de Gmail predeterminada (evita elegir cuenta)</div>
+        <div class="field-lbl" style="margin-bottom:4px">Gmail predeterminado</div>
         <input type="email" style="width:100%;font-size:12px" value="${esc(s.driveEmail||'')}" placeholder="tuemail@gmail.com"
           oninput="state.settings.driveEmail=this.value.trim();persistState(false);"
           onchange="state.settings.driveEmail=this.value.trim();persistState(false);" />
       </div>
       <div style="margin-top:8px">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
-          <div class="field-lbl">Google OAuth Client ID</div>
-          <button class="help-q-btn" onclick="openDriveGuideModal()" title="¿Cómo conseguir tu Client ID?">?</button>
-        </div>
+        <div class="field-lbl" style="margin-bottom:4px">Google OAuth Client ID</div>
         <input type="text" style="width:100%;font-size:12px" value="${esc(s.driveClientId||'')}" placeholder="xxxxx.apps.googleusercontent.com"
           onchange="state.settings.driveClientId=this.value.trim();persistState(false);updateSyncBadge();" />
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
-        <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">☁ Conectar y Subir ahora</button>
-        <button class="chip-btn" onclick="connectAndSyncDrive('pull')">⬇ Traer desde Drive</button>
-        <button class="chip-btn red" onclick="resetDriveSyncLock()" title="Si quedó trabado, reinicia la conexión">↻ Destrabar</button>
+        <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">☁ Subir ahora</button>
+        <button class="chip-btn" onclick="connectAndSyncDrive('pull')">⬇ Traer</button>
+        <button class="chip-btn red" onclick="resetDriveSyncLock()">↻ Destrabar</button>
       </div>
-      <div id="driveStatusBox" style="margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--surface2);border:1px solid var(--border);font-size:11.5px;color:var(--muted);line-height:1.4">
-        ${esc(lastDriveLog || 'Listo para sincronizar con Google Drive.')}
-      </div>
+      ${lastDriveLog ? `<div id="driveStatusBox" style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:11px;color:var(--muted)">${esc(lastDriveLog)}</div>` : '<div id="driveStatusBox" style="display:none"></div>'}
     </div>
 
     <div class="card">
-      <div class="card-title">💾 Exportación y Respaldo Nativo</div>
+      <div class="card-title">💾 Respaldo Local</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
-        Base local actual: <strong>${totalSets.toLocaleString()} series</strong> (${doneSets.toLocaleString()} completadas · ${(totalSets-doneSets).toLocaleString()} pendientes) en <strong>${totalDays} días</strong>.
+        <strong>${totalSets.toLocaleString()} series</strong> (${doneSets.toLocaleString()} ✓) · <strong>${totalDays} días</strong>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="chip-btn green" onclick="exportCSV(false)">⬇ Exportar CSV (Completed + Superseries)</button>
+        <button class="chip-btn green" onclick="exportCSV(false)">⬇ Exportar CSV</button>
         <button class="chip-btn blue" onclick="exportBackupJSON()">⬇ Respaldo JSON</button>
         <label class="chip-btn" style="cursor:pointer">
           ⬆ Restaurar JSON
@@ -4283,71 +4245,147 @@ function renderSettingsView() {
     </div>
 
     <div class="card">
-      <div class="card-title">🔋 Pantalla Activa y Ahorro OLED</div>
+      <div class="card-title">🔋 Pantalla y Ahorro OLED</div>
       <div class="field-row">
-        <div><div class="field-lbl">Mantener pantalla encendida</div><div class="field-help">Usa Screen Wake Lock mientras entrenás</div></div>
+        <div class="field-lbl">Mantener pantalla encendida</div>
         <button class="switch ${s.wakeLockEnabled?'on':''}" onclick="toggleWakeLock();renderSettingsView();"></button>
       </div>
       <div class="field-row">
-        <div><div class="field-lbl">Atenuación OLED (${Math.round(s.oledDimOpacity*100)}%)</div><div class="field-help">Oscurece píxeles para reducir consumo de batería</div></div>
+        <div class="field-lbl">Atenuación OLED (${Math.round(s.oledDimOpacity*100)}%)</div>
         <input type="range" min="0" max="0.72" step="0.04" value="${s.oledDimOpacity}" style="width:120px"
           oninput="state.settings.oledDimOpacity=+this.value;applyWakeLock();persistState(false);" />
       </div>
       <div class="field-row">
-        <div><div class="field-lbl">Modo Reposo OLED</div><div class="field-help">95% pantalla negra con timer grande</div></div>
-        <button class="chip-btn" onclick="enterOledSleep()">☾ Activar ahora</button>
+        <div class="field-lbl">Modo Reposo OLED</div>
+        <button class="chip-btn" onclick="enterOledSleep()">☾ Activar</button>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-title">🏋️ Entrenamiento y Temporizador</div>
+      <div class="card-title">
+        <span>🏋️ Entrenamiento y Timers</span>
+        <button class="help-q-btn" onclick="openSeriesHelpModal()" title="Guía de series y RIR">?</button>
+      </div>
       <div class="field-row">
-        <div><div class="field-lbl">Peso corporal (kg)</div><div class="field-help">Se suma en dominadas, fondos y ejercicios colgados</div></div>
+        <div class="field-lbl">Peso corporal (kg)</div>
         <input type="number" step="0.1" class="num-in" value="${s.bodyweightKg}" onchange="state.settings.bodyweightKg=+this.value||70;persistState();renderWorkoutView();" />
       </div>
       <div class="field-row">
-        <div><div class="field-lbl">Escala de esfuerzo</div><div class="field-help">RIR (0–4+) o RPE (6–10)</div></div>
+        <div class="field-lbl">Escala de esfuerzo</div>
         <select onchange="state.settings.effortMode=this.value;persistState();renderWorkoutView();">
           <option value="RIR" ${s.effortMode==='RIR'?'selected':''}>RIR</option>
           <option value="RPE" ${s.effortMode==='RPE'?'selected':''}>RPE</option>
         </select>
       </div>
       <div class="field-row">
-        <div><div class="field-lbl">Descanso por defecto (seg)</div></div>
+        <div class="field-lbl">Descanso por defecto (seg)</div>
         <input type="number" class="num-in" value="${s.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);persistState();" />
       </div>
       <div class="field-row">
-        <div><div class="field-lbl">Margen alerta "Me colgué" (seg)</div></div>
+        <div class="field-lbl">Margen alerta exceso (seg)</div>
         <input type="number" class="num-in" value="${s.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);persistState();" />
       </div>
       <div class="field-row">
-        <div><div class="field-lbl">Dividir en 4 secciones (Calor / Entreno / Calma / Esc-Nat)</div><div class="field-help">Separa Entrada en calor, Entrenamiento, Vuelta a la calma y Escalada/Natación</div></div>
+        <div class="field-lbl">Dividir en 4 secciones</div>
         <button class="switch ${s.groupWarmupStretch?'on':''}" onclick="state.settings.groupWarmupStretch=!state.settings.groupWarmupStretch;persistState();renderSettingsView();renderWorkoutView();"></button>
       </div>
       <div class="field-row">
-        <div><div class="field-lbl">Superseries: descansar al final de la ronda</div><div class="field-help">Al marcar ✓ en el 1.° ejercicio te avisa pasar al siguiente; inicia el timer al terminar el último</div></div>
+        <div class="field-lbl">Superseries: descansar al final</div>
         <button class="switch ${s.supersetRestAtEnd?'on':''}" onclick="state.settings.supersetRestAtEnd=!state.settings.supersetRestAtEnd;persistState();renderSettingsView();"></button>
       </div>
       <div class="field-row">
-        <div><div class="field-lbl">Timer activo en 2.º plano</div><div class="field-help">Mantiene el aviso al abrir otra app mientras descansás</div></div>
+        <div class="field-lbl">Timer activo en 2.º plano</div>
         <button class="switch ${s.bgTimerKeepalive?'on':''}" onclick="state.settings.bgTimerKeepalive=!state.settings.bgTimerKeepalive;persistState(false);renderSettingsView();"></button>
       </div>
       <div class="field-row">
-        <div><div class="field-lbl">Encadenar descanso tras timer de ejercicio</div><div class="field-help">Inicia el descanso al terminar un ejercicio por tiempo</div></div>
+        <div class="field-lbl">Encadenar descanso tras timer ej.</div>
         <button class="switch ${s.chainRestAfterExTimer?'on':''}" onclick="state.settings.chainRestAfterExTimer=!state.settings.chainRestAfterExTimer;persistState(false);renderSettingsView();"></button>
       </div>
       <div class="field-row">
-        <div><div class="field-lbl">Sonido y vibración</div></div>
+        <div class="field-lbl">Sonido y vibración</div>
         <button class="switch ${s.soundEnabled?'on':''}" onclick="state.settings.soundEnabled=!state.settings.soundEnabled;state.settings.vibrateEnabled=state.settings.soundEnabled;persistState(false);renderSettingsView();"></button>
       </div>
       <div class="field-row">
-        <div><div class="field-lbl">Notificaciones en segundo plano</div></div>
-        <button class="chip-btn blue" onclick="requestNotifPerm()">Solicitar permiso</button>
+        <div class="field-lbl">Notificaciones</div>
+        <button class="chip-btn blue" onclick="requestNotifPerm()">Activar</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>📜 Historial de versiones</span>
+        <button class="chip-btn" onclick="openChangelogModal()">Ver v2.7</button>
       </div>
     </div>
   `;
 }
 
+function openChangelogModal() {
+  const releases = [
+    {
+      v: 'v2.7',
+      items: [
+        'Colapso automático permanente: todo ejercicio con sus series completadas queda plegado automáticamente (al tildar la última serie, usar ✓ Todo, recargar o abrir cualquier día); tocándolo se despliega.',
+        'Interfaz más limpia: eliminación de textos explicativos innecesarios, concentrando las aclaraciones en botones ? puntuales.',
+        'Changelog integrado dentro de la aplicación (tocando la etiqueta de versión o desde Ajustes).'
+      ]
+    },
+    {
+      v: 'v2.6',
+      items: [
+        '4.ª sección del día para Escalada y Natación (2 h por defecto en escalada, 1 h en natación, con grado/bloques/estilo y ritmo /100m).',
+        'Métricas configurables con casillas tildables (Peso, Repeticiones, Tiempo, Distancia, Pendiente %, Velocidad km/h) combinables libremente.',
+        'Timer contextual ubicado justo arriba del ejercicio activo, descanso manual y timer manos libres para ejercicios por tiempo con sonido estilo FitNotes.',
+        'Salto automático en superseries y triseries (excluido en series W o Entrada en calor).',
+        'Descanso independiente por ejercicio y día, botón ↻ Actualizar plantilla, escritura rápida de tiempo (2 = 2m, 0.02 = 2s), 7 días L–D visibles sin deslizar y pestaña Diagnóstico.'
+      ]
+    },
+    {
+      v: 'v2.5',
+      items: [
+        'Movimiento libre de ejercicios entre Entrada en calor, Entrenamiento y Vuelta a la calma.',
+        'Refuerzo del temporizador en segundo plano y guía de Google Client ID movida a botón ?.'
+      ]
+    },
+    {
+      v: 'v2.4',
+      items: [
+        'Apertura siempre en la fecha de hoy con botón Hoy, cuenta de Gmail predeterminada para Drive y bloques desplegados por defecto.'
+      ]
+    },
+    {
+      v: 'v2.3',
+      items: [
+        'Sincronización rápida con Google Drive en paralelo, respaldo JSON compacto y manejo resiliente de ventana OAuth.'
+      ]
+    },
+    {
+      v: 'v2.2',
+      items: [
+        'Soporte completo para superseries y triseries en pantalla, plantillas y columnas del CSV.'
+      ]
+    },
+    {
+      v: 'v2.1',
+      items: [
+        'Base PWA offline-first en IndexedDB con modo ahorro OLED, volumen fraccional semanal, Smart Swap y exportación CSV con columna Completed.'
+      ]
+    }
+  ];
+
+  openModal('📜 Changelog · FitNotes+', `
+    <div style="display:flex;flex-direction:column;gap:8px">
+      ${releases.map((r, i) => `
+        <div class="card" style="padding:10px;margin-bottom:0;${i===0?'border-color:rgba(16,185,129,.45)':''}">
+          <div style="font-weight:800;font-size:13.5px;color:${i===0?'var(--green)':'var(--text)'};margin-bottom:5px">${r.v}</div>
+          <ul style="margin:0;padding-left:17px;font-size:12px;color:var(--muted);line-height:1.45">
+            ${r.items.map(it => `<li style="margin-bottom:3px">${esc(it)}</li>`).join('')}
+          </ul>
+        </div>
+      `).join('')}
+    </div>
+  `);
+}
 
 function openDriveGuideModal() {
   openModal('? Cómo obtener tu Google Client ID (gratis)', `
@@ -4501,6 +4539,7 @@ function setDriveLog(msg, isError = false) {
   lastDriveLog = msg;
   const box = document.getElementById('driveStatusBox');
   if (box) {
+    box.style.display = msg ? 'block' : 'none';
     box.textContent = msg;
     box.style.color = isError ? '#fca5a5' : 'var(--muted)';
     box.style.borderColor = isError ? 'rgba(239,68,68,.5)' : 'var(--border)';

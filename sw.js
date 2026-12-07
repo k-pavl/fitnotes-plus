@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fitnotes-plus-v2-6-clean';
+const CACHE_NAME = 'fitnotes-plus-v2-7-clean';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 let swReadyTimer = null;
