@@ -248,6 +248,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   background: rgba(59,130,246,.16); border: 1px solid rgba(59,130,246,.45);
   color: #93c5fd; font-size: 11.5px; font-weight: 700; white-space: nowrap;
 }
+.help-q-btn {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--surface3); border: 1px solid var(--border);
+  color: #93c5fd; font-size: 12px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.help-q-btn:active { background: var(--blue); color: #fff; }
 
 /* Exercise Card */
 .ex-card {
@@ -527,7 +535,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
     <div class="topbar-row">
       <div class="brand">
         <span>FitNotes+</span>
-        <span class="brand-badge">v2.4</span>
+        <span class="brand-badge">v2.5</span>
         <button class="sync-pill" onclick="switchTab('settings')" title="Estado de sincronización">
           <span class="sync-dot" id="syncDot"></span>
           <span id="syncText">Local</span>
@@ -770,6 +778,7 @@ function defaultSettings() {
     oledDimOpacity: 0.22,
     soundEnabled: true,
     vibrateEnabled: true,
+    bgTimerKeepalive: true,
     groupWarmupStretch: true,
     supersetRestAtEnd: true,
     driveClientId: '',
@@ -1156,22 +1165,108 @@ function updateOledSleepDisplay() {
   nxt.textContent = nextTxt || '¡Sesión del día completada!';
 }
 
-/* -------------------- Rest Timer & Overtime Alarm -------------------- */
+/* -------------------- Rest Timer & Overtime Alarm (v2.5 Background Keepalive + SW) -------------------- */
 let audioCtx = null;
-function playBeep(kind) {
-  if (!state.settings.soundEnabled) return;
+let keepaliveAudio = null;
+let keepaliveBlobUrl = null;
+
+function unlockAudioCtx() {
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) {}
+}
+
+function getKeepaliveAudio() {
+  if (keepaliveAudio) return keepaliveAudio;
+  try {
+    // 1-second valid 8-bit 8kHz mono silent WAV (0x80 = zero amplitude)
+    const sampleRate = 8000;
+    const numSamples = sampleRate;
+    const buf = new ArrayBuffer(44 + numSamples);
+    const view = new DataView(buf);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + numSamples, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true); // PCM
+    view.setUint16(22, 1, true); // mono
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate, true);
+    view.setUint16(32, 1, true);
+    view.setUint16(34, 8, true);
+    writeStr(36, 'data');
+    view.setUint32(40, numSamples, true);
+    new Uint8Array(buf, 44).fill(128);
+    keepaliveBlobUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+    keepaliveAudio = new Audio(keepaliveBlobUrl);
+    keepaliveAudio.loop = true;
+    keepaliveAudio.volume = 0.01;
+    keepaliveAudio.preload = 'auto';
+  } catch (e) {
+    keepaliveAudio = null;
+  }
+  return keepaliveAudio;
+}
+
+function startBgKeepalive(exName, targetSec) {
+  if (!state?.settings?.bgTimerKeepalive) return;
+  try {
+    const a = getKeepaliveAudio();
+    if (a) {
+      const p = a.play();
+      if (p && p.catch) p.catch(() => {});
+    }
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: `Descanso ${formatSec(targetSec)}`,
+        artist: exName || 'FitNotes+',
+        album: 'FitNotes+ Timer activo'
+      });
+      navigator.mediaSession.playbackState = 'playing';
+      try {
+        navigator.mediaSession.setActionHandler('pause', () => startNextSetFromTimer());
+        navigator.mediaSession.setActionHandler('stop', () => stopTimer());
+      } catch (e) {}
+    }
+  } catch (e) {}
+}
+
+function stopBgKeepalive() {
+  try {
+    if (keepaliveAudio) {
+      keepaliveAudio.pause();
+      keepaliveAudio.currentTime = 0;
+    }
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.playbackState = 'none';
+    }
+  } catch (e) {}
+}
+
+function postTimerToSW(action, payload = {}) {
+  try {
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({ type: action, ...payload });
+    }
+  } catch (e) {}
+}
+
+function playBeep(kind) {
+  if (!state.settings.soundEnabled) return;
+  try {
+    unlockAudioCtx();
     const now = audioCtx.currentTime;
-    const freqs = kind === 'overtime' ? [880, 660, 880] : [587, 880];
+    const freqs = kind === 'overtime' ? [880, 660, 880, 660] : [587, 880];
     freqs.forEach((f, i) => {
       const osc = audioCtx.createOscillator();
       const g = audioCtx.createGain();
       osc.type = kind === 'overtime' ? 'sawtooth' : 'sine';
       osc.frequency.value = f;
       g.gain.setValueAtTime(0.001, now + i*0.16);
-      g.gain.exponentialRampToValueAtTime(kind === 'overtime' ? 0.16 : 0.12, now + i*0.16 + 0.02);
+      g.gain.exponentialRampToValueAtTime(kind === 'overtime' ? 0.22 : 0.16, now + i*0.16 + 0.02);
       g.gain.exponentialRampToValueAtTime(0.001, now + i*0.16 + 0.14);
       osc.connect(g); g.connect(audioCtx.destination);
       osc.start(now + i*0.16); osc.stop(now + i*0.16 + 0.15);
@@ -1185,28 +1280,43 @@ function vibrate(pattern) {
   }
 }
 
-async function sendSystemNotification(title, body) {
+async function sendSystemNotification(title, body, urgent = false) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   try {
-    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+    const opts = {
+      body,
+      tag: urgent ? 'fitnotes-overtime' : 'fitnotes-timer',
+      renotify: true,
+      requireInteraction: urgent,
+      vibrate: urgent ? [300, 120, 300, 120, 450] : [180, 90, 180]
+    };
+    if (navigator.serviceWorker) {
       const reg = await navigator.serviceWorker.getRegistration();
       if (reg && reg.showNotification) {
-        reg.showNotification(title, { body, tag: 'fitnotes-timer', renotify: true, vibrate: [250, 120, 250] });
+        await reg.showNotification(title, opts);
         return;
       }
     }
-    new Notification(title, { body, tag: 'fitnotes-timer' });
+    new Notification(title, opts);
   } catch (e) {}
 }
 
 function startRestTimer(sec, exName) {
+  unlockAudioCtx();
   timer.mode = 'rest';
   timer.startTs = Date.now();
-  timer.targetSec = Math.max(10, Number(sec) || state.settings.defaultRestSec);
+  timer.targetSec = Math.max(5, Number(sec) || state.settings.defaultRestSec);
   timer.exerciseName = exName || '';
   timer.readyAlerted = false;
   timer.overtimeAlerted = false;
   timer.lastBeepTs = 0;
+  startBgKeepalive(timer.exerciseName, timer.targetSec);
+  postTimerToSW('SCHEDULE_REST', {
+    readyAt: timer.startTs + timer.targetSec * 1000,
+    overtimeAt: timer.startTs + (timer.targetSec + (state.settings.overtimeGraceSec || 30)) * 1000,
+    exerciseName: timer.exerciseName,
+    targetSec: timer.targetSec
+  });
   ensureTimerLoop();
   tickTimer();
 }
@@ -1216,6 +1326,8 @@ function startNextSetFromTimer() {
   timer.startTs = Date.now();
   timer.readyAlerted = false;
   timer.overtimeAlerted = false;
+  stopBgKeepalive();
+  postTimerToSW('CANCEL_REST');
   ensureTimerLoop();
   tickTimer();
   showToast('Serie en curso · Tocá ✓ al terminarla');
@@ -1223,6 +1335,8 @@ function startNextSetFromTimer() {
 
 function stopTimer() {
   timer.mode = 'idle';
+  stopBgKeepalive();
+  postTimerToSW('CANCEL_REST');
   if (timer.intervalId) { clearInterval(timer.intervalId); timer.intervalId = null; }
   document.getElementById('timerBanner').classList.remove('show','ready','overtime','active-set');
   document.getElementById('btnTimerOpen').classList.remove('active','warn');
@@ -1231,7 +1345,13 @@ function stopTimer() {
 
 function adjustTimer(delta) {
   if (timer.mode !== 'rest') return;
-  timer.targetSec = Math.max(10, timer.targetSec + delta);
+  timer.targetSec = Math.max(5, timer.targetSec + delta);
+  postTimerToSW('SCHEDULE_REST', {
+    readyAt: timer.startTs + timer.targetSec * 1000,
+    overtimeAt: timer.startTs + (timer.targetSec + (state.settings.overtimeGraceSec || 30)) * 1000,
+    exerciseName: timer.exerciseName,
+    targetSec: timer.targetSec
+  });
   tickTimer();
 }
 
@@ -1277,6 +1397,11 @@ function tickTimer() {
     bar.style.width = pct + '%';
     actBtn.onclick = () => startNextSetFromTimer();
 
+    // Auto-release keepalive after 12 minutes of overtime so battery is never drained if forgotten
+    if (elapsed > timer.targetSec + grace + 720) {
+      stopBgKeepalive();
+    }
+
     if (elapsed >= timer.targetSec + grace) {
       banner.classList.add('overtime');
       btnIcon.classList.add('warn');
@@ -1291,11 +1416,14 @@ function tickTimer() {
         timer.lastBeepTs = Date.now();
         playBeep('overtime');
         vibrate([250, 120, 250, 120, 400]);
-        sendSystemNotification('⚠️ ¡Te colgaste en el descanso!', `${timer.exerciseName || 'Entrenamiento'}: llevás +${formatSec(over)} de más.`);
+        sendSystemNotification('⚠️ ¡Te colgaste en el descanso!', `${timer.exerciseName || 'Entrenamiento'}: llevás +${formatSec(over)} de más.`, true);
       } else if (Date.now() - timer.lastBeepTs > 20000) {
         timer.lastBeepTs = Date.now();
         playBeep('overtime');
         vibrate([200, 100, 200]);
+        if (document.visibilityState !== 'visible') {
+          sendSystemNotification('⚠️ Seguís pasado de descanso', `${timer.exerciseName || 'Entrenamiento'}: +${formatSec(over)} sobre tu objetivo.`, true);
+        }
       }
     } else if (rem <= 0) {
       banner.classList.add('ready');
@@ -1309,7 +1437,7 @@ function tickTimer() {
         timer.readyAlerted = true;
         playBeep('ready');
         vibrate([150, 80, 150]);
-        sendSystemNotification('✓ Descanso cumplido', `Listo para la siguiente serie de ${timer.exerciseName || 'tu rutina'}.`);
+        sendSystemNotification('✓ Descanso cumplido', `Listo para la siguiente serie de ${timer.exerciseName || 'tu rutina'}.`, false);
       }
     } else {
       btnIcon.classList.add('active');
@@ -1323,14 +1451,24 @@ function tickTimer() {
   updateOledSleepDisplay();
 }
 
+function testBackgroundTimer5s() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission().catch(() => {});
+  }
+  startRestTimer(5, 'Prueba de aviso');
+  closeModal();
+  showToast('Prueba 5s iniciada · Cambiá ahora a otra app para comprobar');
+}
+
 function openTimerModal() {
   const presets = [30, 45, 60, 90, 120, 150, 180];
-  openModal('⏱ Temporizador y Alerta de Descanso', `
+  const notifStatus = !('Notification' in window) ? 'No soportado' : (Notification.permission === 'granted' ? 'Activadas ✓' : 'Pendientes');
+  openModal('⏱ Temporizador y Alerta en 2.º plano', `
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
       ${presets.map(s => `<button class="chip-btn blue" onclick="startRestTimer(${s},'Manual');closeModal();">${formatSec(s)}</button>`).join('')}
     </div>
     <div class="field-row">
-      <div><div class="field-lbl">Descanso por defecto</div><div class="field-help">Para ejercicios nuevos</div></div>
+      <div><div class="field-lbl">Descanso por defecto (seg)</div><div class="field-help">Para ejercicios nuevos</div></div>
       <input type="number" class="num-in" value="${state.settings.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);persistState(false);" />
     </div>
     <div class="field-row">
@@ -1338,8 +1476,15 @@ function openTimerModal() {
       <input type="number" class="num-in" value="${state.settings.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);persistState(false);" />
     </div>
     <div class="field-row">
-      <div><div class="field-lbl">Notificaciones en segundo plano</div><div class="field-help">Avisa en la barra del celular si estás en otra app</div></div>
-      <button class="chip-btn green" onclick="requestNotifPerm()">Activar aviso</button>
+      <div><div class="field-lbl">Mantener timer vivo en 2.º plano</div><div class="field-help">Evita que Chrome congele el descanso al abrir otra app (se apaga solo al terminar)</div></div>
+      <button class="switch ${state.settings.bgTimerKeepalive?'on':''}" onclick="state.settings.bgTimerKeepalive=!state.settings.bgTimerKeepalive;persistState(false);openTimerModal();"></button>
+    </div>
+    <div class="field-row">
+      <div><div class="field-lbl">Notificaciones (${notifStatus})</div><div class="field-help">Muestra el aviso en la barra superior si estás en otra app</div></div>
+      <button class="chip-btn green" onclick="requestNotifPerm()">Activar</button>
+    </div>
+    <div style="margin-top:10px">
+      <button class="chip-btn amber" style="width:100%;justify-content:center;padding:9px" onclick="testBackgroundTimer5s()">🔔 Probar aviso en 5 seg (y pasá a otra app)</button>
     </div>
   `);
 }
@@ -1767,7 +1912,7 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
               <span>${esc(block.ex)}</span>
             </div>
             <div class="ex-badges">
-              <button class="mini-tag phase-tag" style="color:${pm.color};border-color:${pm.color}" onclick="openPhasePickerModal(${bIdx})" title="Cambiar sección (Calor / Entreno / Calma)">${pm.icon} ${pm.short}</button>
+              <button class="mini-tag phase-tag" style="color:${pm.color};border-color:${pm.color}" onclick="openPhasePickerModal(${bIdx})" title="Tocá para mover entre Entrada en calor, Entrenamiento o Vuelta a la calma">${pm.icon} ${pm.short} ▾</button>
               ${ssMeta ? `<button class="mini-tag ss-tag" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">🔗 ${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>` : ''}
               <span class="mini-tag">${esc(cfg.cat)}</span>
               <button class="mini-tag rest-tag" onclick="openRestEditModal(${jsArg(block.ex)})">⏱ ${formatSec(cfg.rest || 90)}</button>
@@ -1778,8 +1923,8 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
             </div>
           </div>
           <div class="ex-tools">
-            ${bIdx > 0 ? `<button class="ex-tbtn" onclick="moveBlock(${bIdx},-1)" title="Subir">↑</button>` : ''}
-            ${bIdx < totalBlocks - 1 ? `<button class="ex-tbtn" onclick="moveBlock(${bIdx},1)" title="Bajar">↓</button>` : ''}
+            ${(!state.settings.groupWarmupStretch ? bIdx > 0 : (blockPhase !== 'warmup' || dayBlocks.findIndex(b => getBlockPhase(b)==='warmup') !== bIdx)) ? `<button class="ex-tbtn" onclick="moveBlock(${bIdx},-1)" title="Subir (o pasar a sección anterior)">↑</button>` : ''}
+            ${(!state.settings.groupWarmupStretch ? bIdx < totalBlocks - 1 : (blockPhase !== 'cooldown' || dayBlocks.map(b => getBlockPhase(b)).lastIndexOf('cooldown') !== bIdx)) ? `<button class="ex-tbtn" onclick="moveBlock(${bIdx},1)" title="Bajar (o pasar a sección siguiente)">↓</button>` : ''}
             <button class="ex-tbtn ${ssMeta ? 'ss-active' : ''}" style="${ssMeta ? `--ss-color:${ssMeta.color}` : ''}" onclick="openSupersetModal(${bIdx})" title="Superserie / Triserie">🔗</button>
             <button class="ex-tbtn" onclick="openSmartSwapModal(${bIdx})" title="Smart Swap (reemplazar ejercicio)">⇄</button>
             <button class="ex-tbtn" onclick="openExConfigModal(${jsArg(block.ex)})" title="Editar / configurar ejercicio">⚙</button>
@@ -1898,9 +2043,56 @@ function addSetToBlock(bIdx) {
 }
 function moveBlock(bIdx, dir) {
   const arr = state.workouts[currentDate];
-  const target = bIdx + dir;
-  if (target < 0 || target >= arr.length) return;
-  [arr[bIdx], arr[target]] = [arr[target], arr[bIdx]];
+  if (!arr || !arr[bIdx]) return;
+  if (!state.settings.groupWarmupStretch) {
+    const target = bIdx + dir;
+    if (target < 0 || target >= arr.length) return;
+    [arr[bIdx], arr[target]] = [arr[target], arr[bIdx]];
+    persistState();
+    renderWorkoutView();
+    return;
+  }
+
+  // Phase-aware movement: reorder within phase, and cross cleanly into prev/next phase at edges!
+  const curPhase = getBlockPhase(arr[bIdx]);
+  const sameIdxs = [];
+  arr.forEach((b, i) => { if (getBlockPhase(b) === curPhase) sameIdxs.push(i); });
+  const posInPhase = sameIdxs.indexOf(bIdx);
+
+  if (dir < 0) {
+    if (posInPhase > 0) {
+      const swapIdx = sameIdxs[posInPhase - 1];
+      [arr[bIdx], arr[swapIdx]] = [arr[swapIdx], arr[bIdx]];
+    } else {
+      const pIdx = PHASE_LIST.indexOf(curPhase);
+      if (pIdx <= 0) return;
+      const newPhase = PHASE_LIST[pIdx - 1];
+      const [moved] = arr.splice(bIdx, 1);
+      moved.phase = newPhase;
+      // Place at end of target phase
+      let insertAt = -1;
+      arr.forEach((b, i) => { if (getBlockPhase(b) === newPhase) insertAt = i; });
+      if (insertAt >= 0) arr.splice(insertAt + 1, 0, moved);
+      else arr.unshift(moved);
+      showToast(`Movido a ${PHASE_META[newPhase].icon} ${PHASE_META[newPhase].label}`);
+    }
+  } else {
+    if (posInPhase < sameIdxs.length - 1) {
+      const swapIdx = sameIdxs[posInPhase + 1];
+      [arr[bIdx], arr[swapIdx]] = [arr[swapIdx], arr[bIdx]];
+    } else {
+      const pIdx = PHASE_LIST.indexOf(curPhase);
+      if (pIdx >= PHASE_LIST.length - 1) return;
+      const newPhase = PHASE_LIST[pIdx + 1];
+      const [moved] = arr.splice(bIdx, 1);
+      moved.phase = newPhase;
+      // Place at start of target phase
+      const firstInTarget = arr.findIndex(b => getBlockPhase(b) === newPhase);
+      if (firstInTarget >= 0) arr.splice(firstInTarget, 0, moved);
+      else arr.push(moved);
+      showToast(`Movido a ${PHASE_META[newPhase].icon} ${PHASE_META[newPhase].label}`);
+    }
+  }
   persistState();
   renderWorkoutView();
 }
@@ -2624,6 +2816,7 @@ function renderRoutineEditorModal() {
             <div style="font-size:11px;color:var(--muted)">${it.sets.length} series ${it.ss ? `· <span style="color:${getSupersetColor(it.ss)};font-weight:700">SS-${esc(it.ss)}</span>` : ''}</div>
           </div>
           <div style="display:flex;align-items:center;gap:4px">
+            <button class="ex-tbtn" style="color:${PHASE_META[getBlockPhase(it)].color};border-color:${PHASE_META[getBlockPhase(it)].color}" onclick="cycleDraftPhase(${idx})" title="Cambiar sección (Calor / Entreno / Calma)">${PHASE_META[getBlockPhase(it)].icon}</button>
             <button class="ex-tbtn ${it.ss ? 'ss-active' : ''}" style="${it.ss ? `--ss-color:${getSupersetColor(it.ss)}` : ''}" onclick="cycleDraftSuperset(${idx})" title="Asignar / cambiar superserie (A, B, C...)">${it.ss ? esc(it.ss) : '🔗'}</button>
             <button class="ex-tbtn" onclick="changeDraftSets(${idx},-1)" title="Menos series">−</button>
             <span style="min-width:18px;text-align:center;font-weight:700">${it.sets.length}</span>
@@ -2672,6 +2865,13 @@ function addExToDraft(exName) {
     return { w: cfg.type === 'wr' ? 0 : null, r: (cfg.type === 'wr' || cfg.type === 'r') ? 10 : null, d: null, t: cfg.type === 't' ? '0:00:30' : null, com: '' };
   });
   editingRoutineDraft.items.push({ ex: exName, ss: null, sets });
+  renderRoutineEditorModal();
+}
+function cycleDraftPhase(idx) {
+  const it = editingRoutineDraft.items[idx];
+  const cur = getBlockPhase(it);
+  const next = PHASE_LIST[(PHASE_LIST.indexOf(cur) + 1) % PHASE_LIST.length];
+  it.phase = next;
   renderRoutineEditorModal();
 }
 function cycleDraftSuperset(idx) {
@@ -3158,7 +3358,10 @@ function renderSettingsView() {
           onchange="state.settings.driveEmail=this.value.trim();persistState(false);" />
       </div>
       <div style="margin-top:8px">
-        <div class="field-lbl" style="margin-bottom:4px">Google OAuth Client ID</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+          <div class="field-lbl">Google OAuth Client ID</div>
+          <button class="help-q-btn" onclick="openDriveGuideModal()" title="¿Cómo conseguir tu Client ID?">?</button>
+        </div>
         <input type="text" style="width:100%;font-size:12px" value="${esc(s.driveClientId||'')}" placeholder="xxxxx.apps.googleusercontent.com"
           onchange="state.settings.driveClientId=this.value.trim();persistState(false);updateSyncBadge();" />
       </div>
@@ -3168,17 +3371,7 @@ function renderSettingsView() {
         <button class="chip-btn red" onclick="resetDriveSyncLock()" title="Si quedó trabado, reinicia la conexión">↻ Destrabar</button>
       </div>
       <div id="driveStatusBox" style="margin-top:8px;padding:8px 10px;border-radius:9px;background:var(--surface2);border:1px solid var(--border);font-size:11.5px;color:var(--muted);line-height:1.4">
-        ${esc(lastDriveLog || 'Listo para conectar. Si usás la app instalada en pantalla completa y Google se queda colgado al volver, abrila una vez en Chrome normal.')}
-      </div>
-      <div class="guide-box">
-        <strong>Cómo obtener tu Client ID gratis (una sola vez, ~3 min):</strong>
-        <ol>
-          <li>Entrá a <code>console.cloud.google.com</code> → creá un proyecto (ej. <em>FitNotesPlus</em>).</li>
-          <li>En <strong>APIs y servicios → Biblioteca</strong>, activá <strong>Google Drive API</strong>.</li>
-          <li>En <strong>Pantalla de consentimiento OAuth</strong>, elegí <em>Externo</em> y agregá tu Gmail en <em>Usuarios de prueba</em>.</li>
-          <li>En <strong>Credenciales → Crear ID de cliente OAuth → Aplicación web</strong>, agregá tu URL fija (ej. <code>https://tuusuario.github.io</code>) en <em>Orígenes autorizados de JavaScript</em>.</li>
-          <li>Pegá el Client ID arriba y tocá <strong>Conectar y Subir ahora</strong>.</li>
-        </ol>
+        ${esc(lastDriveLog || 'Listo para sincronizar con Google Drive.')}
       </div>
     </div>
 
@@ -3244,6 +3437,10 @@ function renderSettingsView() {
         <button class="switch ${s.supersetRestAtEnd?'on':''}" onclick="state.settings.supersetRestAtEnd=!state.settings.supersetRestAtEnd;persistState();renderSettingsView();"></button>
       </div>
       <div class="field-row">
+        <div><div class="field-lbl">Timer activo en 2.º plano</div><div class="field-help">Mantiene el aviso al abrir otra app mientras descansás</div></div>
+        <button class="switch ${s.bgTimerKeepalive?'on':''}" onclick="state.settings.bgTimerKeepalive=!state.settings.bgTimerKeepalive;persistState(false);renderSettingsView();"></button>
+      </div>
+      <div class="field-row">
         <div><div class="field-lbl">Sonido y vibración</div></div>
         <button class="switch ${s.soundEnabled?'on':''}" onclick="state.settings.soundEnabled=!state.settings.soundEnabled;state.settings.vibrateEnabled=state.settings.soundEnabled;persistState(false);renderSettingsView();"></button>
       </div>
@@ -3253,6 +3450,23 @@ function renderSettingsView() {
       </div>
     </div>
   `;
+}
+
+
+function openDriveGuideModal() {
+  openModal('? Cómo obtener tu Google Client ID (gratis)', `
+    <div style="font-size:12.5px;color:var(--muted);line-height:1.5">
+      <p style="margin-top:0">Este código se configura una sola vez en tu cuenta de Google Cloud (plan gratuito, sin tarjeta) y te permite guardar <strong>FitNotesPlus_Export.csv</strong> y <strong>FitNotesPlus_State.json</strong> en tu propio Drive.</p>
+      <ol style="padding-left:18px;margin:8px 0">
+        <li style="margin-bottom:6px">Entrá a <code>console.cloud.google.com</code> → creá un proyecto (ej. <em>FitNotesPlus</em>).</li>
+        <li style="margin-bottom:6px">En <strong>APIs &amp; Services → Library</strong>, buscá y activá <strong>Google Drive API</strong>.</li>
+        <li style="margin-bottom:6px">En <strong>OAuth consent screen → Audience</strong>, elegí <em>External</em> y tocá <strong>Publish app</strong> (o agregá tu Gmail en <em>Test users</em>).</li>
+        <li style="margin-bottom:6px">En <strong>Clients / Credentials → Create OAuth client ID → Web application</strong>, agregá en <em>Authorized JavaScript origins</em> solo la base de tu enlace (ej. <code>https://tuusuario.github.io</code>, sin barra final).</li>
+        <li style="margin-bottom:6px">Copiá el <strong>Client ID</strong> (termina en <code>.apps.googleusercontent.com</code>), pegalo en Ajustes junto con tu Gmail predeterminado y tocá <strong>Conectar y Subir ahora</strong>.</li>
+      </ol>
+      <button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px;margin-top:8px" onclick="closeModal()">Entendido</button>
+    </div>
+  `);
 }
 
 /* -------------------- CSV Export (with Completed: YES/NO) & JSON Backup -------------------- */
