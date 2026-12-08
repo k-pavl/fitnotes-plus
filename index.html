@@ -664,6 +664,120 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   .phase-cards-grid .ss-connector { grid-column: 1 / -1; }
 }
 
+
+/* ==================== v2.9 Styles ==================== */
+.session-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  margin-top: 7px; padding: 6px 9px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--border);
+  font-size: 12px;
+}
+.session-bar.running { border-color: rgba(16,185,129,.45); background: #071913; }
+.session-bar.warn { border-color: rgba(245,158,11,.6); background: #1f1606; }
+.session-bar.over { border-color: rgba(239,68,68,.65); background: #220a0d; }
+.session-bar.done { border-color: rgba(59,130,246,.45); background: #091322; }
+.session-bar.locked { border-color: rgba(148,163,184,.35); background: #10131a; }
+.sb-left { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+.sb-clock { font-weight: 800; font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
+.sb-meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sb-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+.sb-btn {
+  padding: 5px 9px; border-radius: 8px; font-size: 11.5px; font-weight: 700;
+  background: var(--surface2); border: 1px solid var(--border); color: var(--text); white-space: nowrap;
+}
+.sb-btn.start { background: var(--green); border-color: var(--green); color: #022c22; }
+.sb-btn.finish { background: rgba(239,68,68,.18); border-color: rgba(239,68,68,.55); color: #fca5a5; }
+.sb-btn.unlock { background: rgba(59,130,246,.2); border-color: rgba(59,130,246,.55); color: #93c5fd; }
+
+/* Sticky Auto-Rest Timer Bar right below Session Bar (Amber countdown -> Red ascending overtime) */
+#restTimerSlot { margin-top: 7px; display: none; }
+.rest-bar {
+  padding: 8px 10px; border-radius: 11px;
+  background: #231804; border: 1.5px solid var(--amber);
+  box-shadow: 0 4px 14px rgba(0,0,0,.45);
+}
+.rest-bar .rb-clock { color: #fbbf24; }
+.rest-bar .rb-bar { background: var(--amber); }
+.rest-bar.overtime {
+  background: #28080c; border-color: var(--red);
+  animation: overtimePulse 1.15s infinite;
+}
+.rest-bar.overtime .rb-clock { color: #f87171; }
+.rest-bar.overtime .rb-bar { background: var(--red); }
+.rest-bar.exercise-mode { background: #071b22; border-color: var(--cyan); }
+.rest-bar.exercise-mode .rb-clock { color: #22d3ee; }
+.rest-bar.exercise-mode .rb-bar { background: var(--cyan); }
+.rest-bar.prep-mode { background: #231804; border-color: var(--amber); }
+.rest-bar.prep-mode .rb-clock { color: #fbbf24; }
+.rest-bar.prep-mode .rb-bar { background: var(--amber); }
+.rb-top { display: flex; align-items: center; gap: 8px; }
+.rb-clock { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; min-width: 66px; }
+.rb-info { flex: 1; min-width: 0; }
+.rb-title { font-size: 11.5px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb-sub { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb-prog { height: 3px; background: rgba(255,255,255,.1); border-radius: 99px; margin: 6px 0; overflow: hidden; }
+.rb-bar { height: 100%; transition: width .25s linear; }
+.rb-actions { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; }
+.rb-btn {
+  padding: 5px 8px; border-radius: 8px; font-size: 11px; font-weight: 700;
+  background: rgba(255,255,255,.08); color: var(--text); white-space: nowrap;
+}
+.rb-btn.go { flex: 1; text-align: center; background: var(--green); color: #022c22; font-size: 12px; font-weight: 800; }
+.rb-btn.go-urgent { flex: 1; text-align: center; background: var(--red); color: #fff; font-size: 12px; font-weight: 800; }
+
+/* Independent Turn Bar on Otras Actividades (sport) cards */
+.sport-turn-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 5px 8px; border-radius: 8px;
+  background: rgba(56,189,248,.08); border: 1px solid rgba(56,189,248,.28);
+  font-size: 11.5px;
+}
+.sport-turn-bar.running { background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.45); }
+
+/* Past-Day Read-Only Protection */
+.workout-locked .lock-guard { pointer-events: none; opacity: 0.68; }
+
+/* PR Badge */
+.pr-badge {
+  display: inline-flex; align-items: center; gap: 2px;
+  font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 5px;
+  background: rgba(245,158,11,.2); border: 1px solid rgba(245,158,11,.55);
+  color: #fde68a;
+}
+
+/* Calendar Empty Circle (planned/incomplete exercise) vs Filled Circle (at least 1 complete exercise) */
+.cal-dot.empty {
+  background: var(--surface2) !important;
+  border: 1.6px solid var(--dot-col, #888);
+  width: 6px; height: 6px;
+}
+
+/* Quick +/- Stepper Floating Bar on Weight/Reps Focus */
+#quickStepperBar {
+  position: fixed; left: 50%; bottom: calc(64px + var(--safe-b));
+  transform: translateX(-50%); z-index: 120;
+  width: min(96vw, 500px); display: none;
+  align-items: center; justify-content: space-between; gap: 4px;
+  padding: 6px 8px; border-radius: 12px;
+  background: rgba(17,22,31,.97); backdrop-filter: blur(10px);
+  border: 1px solid rgba(59,130,246,.55);
+  box-shadow: 0 8px 26px rgba(0,0,0,.75);
+}
+#quickStepperBar.open { display: flex; }
+.qs-btn {
+  flex: 1; height: 34px; border-radius: 8px;
+  background: var(--surface2); border: 1px solid var(--border);
+  color: var(--text); font-size: 12px; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.qs-btn:active { background: var(--blue); color: #fff; }
+.qs-btn.pos { border-color: rgba(16,185,129,.45); color: #6ee7b7; }
+.qs-btn.neg { border-color: rgba(239,68,68,.38); color: #fca5a5; }
+.qs-close {
+  width: 30px; height: 34px; border-radius: 8px; background: var(--surface3);
+  color: var(--muted); font-size: 13px; font-weight: 800; flex-shrink: 0;
+}
+
 </style>
 </head>
 <body>
@@ -705,20 +819,16 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
     <div class="topbar-row">
       <div class="brand">
         <span>FitNotes+</span>
-        <button class="brand-badge" onclick="openChangelogModal()" title="Ver historial de cambios">v2.8</button>
+        <button class="brand-badge" onclick="openChangelogModal()" title="Ver historial de cambios">v2.9</button>
         <button class="sync-pill" id="syncPillBtn" onclick="onSyncPillClick()" title="Sincronizar con Google Drive">
           <span class="sync-dot" id="syncDot"></span>
           <span id="syncText">Local</span>
-        </button>
-        <button class="session-pill" id="sessionClockPill" onclick="openSessionClockModal()" title="Duración de la sesión / Tope horario">
-          <span id="sessionClockTxt">00:00</span>
         </button>
       </div>
       <div class="top-actions">
         <button class="icon-btn" id="btnWake" onclick="toggleWakeLock()" title="Pantalla activa + ahorro OLED">☀</button>
         <button class="icon-btn" id="btnSleep" onclick="enterOledSleep()" title="Modo Reposo OLED">☾</button>
         <button class="icon-btn" id="btnTimerOpen" onclick="openTimerModal()" title="Temporizador de descanso y tope de sesión">⏱</button>
-        <button class="icon-btn" onclick="exportCSV(false)" title="Exportar CSV">⬇</button>
       </div>
     </div>
 
@@ -731,11 +841,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
         <button class="today-jump-btn" id="btnTodayJump" style="display:none" onclick="selectDate(todayISO())">Hoy</button>
         <button class="date-nav-btn" onclick="shiftDate(1)">›</button>
       </div>
+      <div id="sessionBarSlot"></div>
+      <div id="restTimerSlot"></div>
     </div>
   </header>
-
-  <!-- Fallback Timer Slot (when started manually without a specific exercise card) -->
-  <div id="topTimerSlot" style="padding:8px 12px 0;display:none"></div>
 
   <!-- VIEW 1: SESSION -->
   <section id="view-workout" class="view active"></section>
@@ -789,6 +898,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   </div>
 </div>
 
+<div id="quickStepperBar"></div>
 <div id="toast"></div>
 
 <!-- Clean starter catalog (no personal data; everything is stored locally on each device) -->
@@ -836,10 +946,14 @@ const SET_TYPE_INFO = {
   F: { label: 'Al Fallo', short: 'F', desc: 'Serie llevada hasta no poder completar otra repetición con buena técnica.' }
 };
 const SKIP_REASONS = [
-  { key: 'tiempo',   label: '⏱ Tiempo' },
-  { key: 'fatiga',   label: '😮‍💨 Fatiga' },
-  { key: 'molestia', label: '🩹 Molestia' }
+  { key: 'tiempo',     label: '⏱ Tiempo' },
+  { key: 'fatiga',     label: '😮‍💨 Fatiga' },
+  { key: 'molestia',   label: '🩹 Molestia' },
+  { key: 'imprevisto', label: '🚪 Imprevisto' }
 ];
+let unlockedPastDates = {};
+let lastUndoSnapshot = null;
+let activeStepperCtx = null;
 const SS_LETTERS = ['A','B','C','D','E','F','G','H'];
 const SS_COLORS = {
   A: '#06b6d4',
@@ -901,6 +1015,7 @@ let timer = {
   exTargetSec: 30,
   exRightSec: 0,
   isUniTimer: false,
+  isWarmupRest: false,
   chainRestSec: 0,
   prepLastBeep: -1,
   overtimeAlerted: false,
@@ -1106,7 +1221,9 @@ function migrateState(loaded) {
         com: s.com || '',
         done: !!s.done,
         st: s.st || 'E',
-        rir: s.rir != null ? String(s.rir) : ''
+        rir: s.rir != null ? String(s.rir) : '',
+        effScale: s.effScale || (s.rir !== '' && s.rir != null ? (parseFloat(s.rir) >= 6 ? 'RPE' : 'RIR') : ''),
+        pr: s.pr || ''
       }));
     });
   });
@@ -1357,31 +1474,130 @@ function shouldShowRir(block, cfg) {
   if (['Cardio', 'Movilidad', 'Estiramiento', 'Escalada', 'Natación'].includes(c)) return false;
   return true;
 }
+function formatClockHHMM(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function parseHHMMOnDate(iso, hhmm) {
+  if (!hhmm || !/^\d{1,2}:\d{2}$/.test(hhmm.trim())) return null;
+  const [h, m] = hhmm.trim().split(':').map(Number);
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null;
+  const d = parseISO(iso || todayISO());
+  d.setHours(h, m, 0, 0);
+  return d.getTime();
+}
+function isCurrentDateLocked() {
+  return currentDate < todayISO() && !unlockedPastDates[currentDate];
+}
+function togglePastDateUnlock() {
+  if (unlockedPastDates[currentDate]) {
+    delete unlockedPastDates[currentDate];
+    hideQuickStepper();
+    showToast('Día pasado bloqueado 🔒');
+  } else {
+    unlockedPastDates[currentDate] = true;
+    showToast('Edición habilitada para este día 🔓');
+  }
+  renderWeekStrip();
+  renderWorkoutView();
+}
+function getSetEffortScale(s) {
+  if (!s || s.rir === '' || s.rir == null) return '';
+  if (s.effScale === 'RIR' || s.effScale === 'RPE') return s.effScale;
+  const n = parseFloat(s.rir);
+  if (!isNaN(n) && n >= 6) return 'RPE';
+  return 'RIR';
+}
 function isReadyToProgress(block, cfg, prev) {
   if (!prev || !prev.sets || !prev.sets.length) return false;
   if (!shouldShowRir(block, cfg)) return false;
   const work = prev.sets.filter(s => (s.st || 'E') !== 'W');
   if (!work.length) return false;
-  const effMode = state?.settings?.effortMode || 'RIR';
-  let lastRirStr = '';
-  work.forEach(s => { if (s.rir !== '' && s.rir != null) lastRirStr = String(s.rir); });
+  let lastRirStr = '', lastScale = '';
+  work.forEach(s => {
+    if (s.rir !== '' && s.rir != null) {
+      lastRirStr = String(s.rir);
+      lastScale = getSetEffortScale(s) || (state?.settings?.effortMode || 'RIR');
+    }
+  });
   if (!lastRirStr) return false;
   const numR = parseFloat(lastRirStr);
   if (isNaN(numR)) return false;
 
-  // Check if repRange target was met with RIR >= 2 (or RPE <= 8)
   const rr = (cfg?.repRange || '').trim();
   if (rr) {
     const nums = rr.match(/\d+/g);
     if (nums && nums.length) {
       const topTarget = parseInt(nums[nums.length - 1], 10);
       const lastReps = Number(work[work.length - 1].r) || 0;
-      const comfy = effMode === 'RIR' ? numR >= 2 : numR <= 8;
+      const comfy = lastScale === 'RIR' ? numR >= 2 : numR <= 8;
       if (lastReps >= topTarget && comfy) return true;
     }
   }
-  // Even without repRange, RIR >= 3 (or RPE <= 7) signals readiness to increase load
-  return effMode === 'RIR' ? numR >= 3 : numR <= 7;
+  return lastScale === 'RIR' ? numR >= 3 : numR <= 7;
+}
+function evaluateSetPR(exName, s, targetDate) {
+  if (!s || !s.done || (s.st || 'E') === 'W') return '';
+  const cfg = state.exercises[exName];
+  if (!cfg) return '';
+  const m = getExMetrics(cfg);
+  const bwMode = getExBwMode(cfg);
+  const curBw = getBodyweightForDate(targetDate);
+
+  let priorSessions = 0;
+  let bestE1rm = 0, bestLoad = 0, bestReps = 0, bestSec = 0, bestRepsAtLoad = 0;
+
+  const calcLoad = (setObj, bw) => {
+    const rawW = Number(setObj.w) || 0;
+    if (bwMode === 'weighted') return bw + rawW;
+    if (bwMode === 'assisted') return Math.max(0, bw - rawW);
+    return rawW;
+  };
+  const curLoad = m.w ? calcLoad(s, curBw) : 0;
+  const curReps = Number(s.r) || 0;
+  const curSec = m.t ? parseTimeToSec(cfg.uni ? (s.tL || s.t) : s.t) : 0;
+
+  Object.keys(state.workouts).forEach(dt => {
+    if (dt >= targetDate) return;
+    const bw = getBodyweightForDate(dt);
+    let foundDay = false;
+    (state.workouts[dt] || []).forEach(b => {
+      if (b.ex !== exName) return;
+      b.sets.forEach(ps => {
+        if (!ps.done || (ps.st || 'E') === 'W') return;
+        foundDay = true;
+        if (m.w) {
+          const pl = calcLoad(ps, bw);
+          const pr = Number(ps.r) || 0;
+          const e1 = pr > 0 ? pl * (1 + pr / 30) : pl;
+          if (e1 > bestE1rm) bestE1rm = e1;
+          if (pl > bestLoad) bestLoad = pl;
+          if (pl >= curLoad - 0.01 && pr > bestRepsAtLoad) bestRepsAtLoad = pr;
+        } else if (m.r) {
+          const pr = Number(ps.r) || 0;
+          if (pr > bestReps) bestReps = pr;
+        } else if (m.t) {
+          const psec = parseTimeToSec(cfg.uni ? (ps.tL || ps.t) : ps.t);
+          if (psec > bestSec) bestSec = psec;
+        }
+      });
+    });
+    if (foundDay) priorSessions++;
+  });
+
+  if (priorSessions < 1) return '';
+  if (m.w) {
+    const curE1rm = curReps > 0 ? curLoad * (1 + curReps / 30) : curLoad;
+    if (curLoad > bestLoad + 0.01 && bestLoad > 0) return 'Carga';
+    if (curE1rm > bestE1rm * 1.005 && bestE1rm > 0) return '1RM';
+    if (curReps > bestRepsAtLoad && bestRepsAtLoad > 0) return 'Reps';
+  } else if (m.r) {
+    if (curReps > bestReps && bestReps > 0) return 'Reps';
+  } else if (m.t) {
+    if (curSec > bestSec && bestSec > 0) return 'Tiempo';
+  }
+  return '';
 }
 function getExBwMode(cfg) {
   if (!cfg) return 'none';
@@ -1520,18 +1736,13 @@ function updateOledSleepDisplay() {
   } else if (timer.mode === 'rest') {
     const elapsed = (Date.now() - timer.startTs) / 1000;
     const rem = timer.targetSec - elapsed;
-    const grace = state.settings.overtimeGraceSec;
-    if (elapsed >= timer.targetSec + grace) {
+    if (rem <= 0) {
       el.classList.add('overtime');
-      clk.textContent = '+' + formatSec(elapsed - timer.targetSec);
-      st.textContent = '¡TE COLGASTE! Volvé a la serie';
-    } else if (rem <= 0) {
-      el.classList.add('ready');
       clk.textContent = '+' + formatSec(Math.abs(rem));
-      st.textContent = 'Fin del descanso · Listo para seguir';
+      st.textContent = 'Fin del descanso · Pasado de tiempo';
     } else {
       clk.textContent = formatSec(rem);
-      st.textContent = `Descansando · ${timer.exerciseName || ''}`;
+      st.textContent = `${timer.isWarmupRest ? 'Descanso aprox. (½)' : 'Descansando'} · ${timer.exerciseName || ''}`;
     }
   } else if (timer.mode === 'active') {
     const elapsed = (Date.now() - timer.startTs) / 1000;
@@ -1634,7 +1845,7 @@ async function sendSystemNotification(title, body, urgent = false) {
   } catch (e) {}
 }
 
-function startRestTimer(sec, exName, blockIdx = null) {
+function startRestTimer(sec, exName, blockIdx = null, isWarmupRest = false) {
   unlockAudioCtx();
   timer.mode = 'rest';
   timer.startTs = Date.now();
@@ -1644,6 +1855,7 @@ function startRestTimer(sec, exName, blockIdx = null) {
   timer.setIdx = null;
   timer.date = currentDate;
   timer.isUniTimer = false;
+  timer.isWarmupRest = !!isWarmupRest;
   timer.readyAlerted = false;
   timer.overtimeAlerted = false;
   timer.lastBeepTs = 0;
@@ -1654,7 +1866,6 @@ function startRestTimer(sec, exName, blockIdx = null) {
     targetSec: timer.targetSec
   });
   ensureTimerLoop();
-  renderAll();
   tickTimer();
 }
 
@@ -1681,6 +1892,7 @@ function startExerciseTimer(bIdx) {
   timer.exTargetSec = durL;
   timer.exRightSec = durR;
   timer.isUniTimer = isUni;
+  timer.isWarmupRest = false;
   timer.chainRestSec = getBlockRestSec(block);
   timer.prepLastBeep = -1;
   timer.readyAlerted = false;
@@ -1688,7 +1900,6 @@ function startExerciseTimer(bIdx) {
 
   postTimerToSW('CANCEL_REST');
   ensureTimerLoop();
-  renderAll();
   tickTimer();
 }
 
@@ -1729,20 +1940,29 @@ function finishTimedExerciseSet() {
   const bIdx = timer.blockIdx;
   const sIdx = timer.setIdx;
   const exName = timer.exerciseName;
-  const restSec = timer.chainRestSec || state.settings.defaultRestSec || 90;
+  const baseRestSec = timer.chainRestSec || state.settings.defaultRestSec || 90;
 
   playBeep('ex_done');
   vibrate([200, 90, 200, 90, 320]);
   sendSystemNotification('✓ Serie por tiempo completada', `${exName || 'Ejercicio'} finalizado.`, false);
 
   let shouldChainRest = !!state.settings.chainRestAfterExTimer;
+  let isW = false;
   if (timer.date && bIdx != null && sIdx != null && state.workouts[timer.date]?.[bIdx]?.sets?.[sIdx]) {
     const dayBlocks = state.workouts[timer.date];
     const blk = dayBlocks[bIdx];
-    blk.sets[sIdx].done = true;
-    startSessionClockIfNeeded(timer.date);
+    const stObj = blk.sets[sIdx];
+    stObj.done = true;
+    isW = (stObj.st || 'E') === 'W';
+    const ph = getBlockPhase(blk);
+    if (ph === 'sport') startSportTurnIfNeeded(blk, timer.date);
+    else startSessionClockIfNeeded(timer.date);
+    if (ph !== 'main') shouldChainRest = false;
+    if (ph === 'main' && !isW) {
+      const prHit = evaluateSetPR(blk.ex, stObj, timer.date);
+      if (prHit) stObj.pr = prHit;
+    }
     if (blk.sets.every(x => x.done)) blk._expanded = false;
-    // In supersets, only chain rest if this is the last exercise of the superset
     const ssMeta = getDaySupersetMeta(dayBlocks).byIdx[bIdx] || null;
     if (ssMeta && ssMeta.size >= 2 && ssMeta.pos < ssMeta.size - 1) shouldChainRest = false;
     invalidatePrevCache();
@@ -1750,7 +1970,9 @@ function finishTimedExerciseSet() {
   }
 
   if (shouldChainRest) {
-    startRestTimer(restSec, exName, bIdx);
+    const restSec = isW ? Math.max(10, Math.round(baseRestSec / 2)) : baseRestSec;
+    startRestTimer(restSec, exName, bIdx, isW);
+    renderAll();
     showToast(`✓ Serie completada · Descanso ${formatSec(restSec)}`);
   } else {
     stopTimer();
@@ -1760,30 +1982,24 @@ function finishTimedExerciseSet() {
 }
 
 function startNextSetFromTimer() {
-  timer.mode = 'active';
-  timer.startTs = Date.now();
-  timer.readyAlerted = false;
-  timer.overtimeAlerted = false;
-  postTimerToSW('CANCEL_REST');
-  ensureTimerLoop();
-  renderAll();
-  tickTimer();
-  showToast('Serie en curso · Tocá ✓ al terminar');
+  // User explicitly signals they started the next set -> cleanly stops rest timer so it never turns red
+  stopTimer();
+  showToast('▶ Serie en curso');
 }
 
 function stopTimer() {
-  const wasInline = timer.blockIdx != null;
   timer.mode = 'idle';
   timer.blockIdx = null;
   timer.setIdx = null;
   timer.isUniTimer = false;
+  timer.isWarmupRest = false;
   postTimerToSW('CANCEL_REST');
   if (timer.intervalId) { clearInterval(timer.intervalId); timer.intervalId = null; }
-  const topSlot = document.getElementById('topTimerSlot');
-  if (topSlot) { topSlot.style.display = 'none'; topSlot.innerHTML = ''; }
-  document.getElementById('btnTimerOpen').classList.remove('active','warn');
+  const slot = document.getElementById('restTimerSlot');
+  if (slot) { slot.style.display = 'none'; slot.innerHTML = ''; }
+  const btn = document.getElementById('btnTimerOpen');
+  if (btn) btn.classList.remove('active','warn');
   updateOledSleepDisplay();
-  if (wasInline && currentTab === 'workout') renderWorkoutView();
 }
 
 function adjustTimer(delta) {
@@ -1802,28 +2018,27 @@ function adjustTimer(delta) {
 
 function ensureTimerLoop() {
   if (!timer.intervalId) {
-    timer.intervalId = setInterval(tickTimer, 350);
+    timer.intervalId = setInterval(tickTimer, 300);
   }
 }
 
-function renderInlineTimerHtml() {
-  if (timer.mode === 'idle') return '';
+function renderRestBarHtml() {
   return `
-    <div id="timerBanner" class="inline-timer">
-      <div class="tb-top">
-        <div class="tb-clock" id="tbClock">00:00</div>
-        <div class="tb-meta">
-          <div class="tb-label" id="tbLabel">Temporizador</div>
-          <div class="tb-sub" id="tbSub"></div>
+    <div id="restTimerBar" class="rest-bar">
+      <div class="rb-top">
+        <div class="rb-clock" id="rbClock">00:00</div>
+        <div class="rb-info">
+          <div class="rb-title" id="rbTitle">Descanso</div>
+          <div class="rb-sub" id="rbSub"></div>
         </div>
-        <button class="icon-btn" onclick="stopTimer()" title="Cerrar timer">✕</button>
+        <button class="rb-btn" onclick="stopTimer()" title="Cerrar">✕</button>
       </div>
-      <div class="tb-progress"><div class="tb-bar" id="tbBar" style="width:0%"></div></div>
-      <div class="tb-actions" id="tbActions">
-        <button class="tb-btn" onclick="adjustTimer(-15)">-15s</button>
-        <button class="tb-btn" onclick="adjustTimer(15)">+15s</button>
-        <button class="tb-btn" onclick="enterOledSleep()">☾ OLED</button>
-        <button class="tb-btn primary" id="tbActionBtn" onclick="startNextSetFromTimer()">▶ Empezar serie</button>
+      <div class="rb-prog"><div class="rb-bar" id="rbBar" style="width:0%"></div></div>
+      <div class="rb-actions">
+        <button class="rb-btn" onclick="adjustTimer(-15)">−15s</button>
+        <button class="rb-btn" onclick="adjustTimer(15)">+15s</button>
+        <button class="rb-btn" onclick="enterOledSleep()" title="Modo Reposo OLED">☾</button>
+        <button class="rb-btn go" id="rbGoBtn" onclick="startNextSetFromTimer()">▶ Arranqué serie</button>
       </div>
     </div>
   `;
@@ -1831,47 +2046,47 @@ function renderInlineTimerHtml() {
 
 function tickTimer() {
   const btnIcon = document.getElementById('btnTimerOpen');
-  const topSlot = document.getElementById('topTimerSlot');
+  const slot = document.getElementById('restTimerSlot');
   if (timer.mode === 'idle') {
-    if (topSlot) topSlot.style.display = 'none';
+    if (slot) { slot.style.display = 'none'; slot.innerHTML = ''; }
+    if (btnIcon) btnIcon.classList.remove('active','warn');
     return;
   }
 
-  let banner = document.getElementById('timerBanner');
-  if (!banner && topSlot) {
-    topSlot.style.display = 'block';
-    topSlot.innerHTML = renderInlineTimerHtml();
-    banner = document.getElementById('timerBanner');
-  } else if (banner && topSlot && banner.parentElement !== topSlot) {
-    topSlot.style.display = 'none';
+  if (slot) {
+    slot.style.display = 'block';
+    if (!document.getElementById('restTimerBar')) {
+      slot.innerHTML = renderRestBarHtml();
+    }
   }
-  if (!banner) return;
+  const barCard = document.getElementById('restTimerBar');
+  if (!barCard) return;
 
-  banner.classList.remove('ready','overtime','active-set','prep-set');
-  btnIcon.classList.remove('active','warn');
+  barCard.classList.remove('overtime','exercise-mode','prep-mode');
+  if (btnIcon) btnIcon.classList.remove('active','warn');
 
-  const clk = document.getElementById('tbClock');
-  const lbl = document.getElementById('tbLabel');
-  const sub = document.getElementById('tbSub');
-  const bar = document.getElementById('tbBar');
-  const actBtn = document.getElementById('tbActionBtn');
+  const clk = document.getElementById('rbClock');
+  const title = document.getElementById('rbTitle');
+  const sub = document.getElementById('rbSub');
+  const bar = document.getElementById('rbBar');
+  const goBtn = document.getElementById('rbGoBtn');
 
   const elapsed = (Date.now() - timer.startTs) / 1000;
 
   if (timer.mode === 'prep' || timer.mode === 'switch_side') {
     const rem = Math.max(0, timer.targetSec - elapsed);
     const ceilRem = Math.ceil(rem);
-    banner.classList.add('prep-set');
-    btnIcon.classList.add('warn');
+    barCard.classList.add('prep-mode');
+    if (btnIcon) btnIcon.classList.add('warn');
     clk.textContent = formatSec(ceilRem);
-    lbl.textContent = timer.mode === 'switch_side'
+    title.textContent = timer.mode === 'switch_side'
       ? '⇄ Cambiá al lado Derecho...'
-      : `⏳ Preparate${timer.isUniTimer ? ' (Lado Izquierdo)' : ''}...`;
-    sub.textContent = `${timer.exerciseName} · Serie ${(timer.setIdx ?? 0) + 1} (${formatSec(timer.mode === 'switch_side' ? timer.exRightSec : timer.exTargetSec)})`;
+      : `⏳ Preparate${timer.isUniTimer ? ' (Lado Izq)' : ''}...`;
+    sub.textContent = `${timer.exerciseName} · Serie ${(timer.setIdx ?? 0) + 1}`;
     bar.style.width = Math.min(100, (elapsed / timer.targetSec) * 100) + '%';
-    actBtn.className = 'tb-btn primary';
-    actBtn.textContent = '▶ Arrancar ya';
-    actBtn.onclick = () => skipExercisePrep();
+    goBtn.className = 'rb-btn go';
+    goBtn.textContent = '▶ Arrancar ya';
+    goBtn.onclick = () => skipExercisePrep();
     if (ceilRem <= 3 && ceilRem >= 1 && timer.prepLastBeep !== ceilRem) {
       timer.prepLastBeep = ceilRem;
       playBeep('tick');
@@ -1883,16 +2098,16 @@ function tickTimer() {
     }
   } else if (timer.mode === 'exercise' || timer.mode === 'exercise_r') {
     const rem = Math.max(0, timer.targetSec - elapsed);
-    banner.classList.add('active-set');
-    btnIcon.classList.add('active');
+    barCard.classList.add('exercise-mode');
+    if (btnIcon) btnIcon.classList.add('active');
     clk.textContent = formatSec(Math.ceil(rem));
     const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'Lado Izquierdo' : 'Lado Derecho') : 'Ejercicio en curso';
-    lbl.textContent = `🔥 ${sideLbl}`;
-    sub.textContent = `${timer.exerciseName}${timer.mode === 'exercise' && timer.isUniTimer ? ' · Luego 5s para cambiar de lado' : ''}`;
+    title.textContent = `🔥 ${sideLbl}`;
+    sub.textContent = timer.exerciseName;
     bar.style.width = Math.min(100, (elapsed / timer.targetSec) * 100) + '%';
-    actBtn.className = 'tb-btn primary';
-    actBtn.textContent = (timer.mode === 'exercise' && timer.isUniTimer) ? '⇄ Pasar a Der' : '✓ Terminar';
-    actBtn.onclick = () => {
+    goBtn.className = 'rb-btn go';
+    goBtn.textContent = (timer.mode === 'exercise' && timer.isUniTimer) ? '⇄ Pasar a Der' : '✓ Terminar';
+    goBtn.onclick = () => {
       if (timer.mode === 'exercise' && timer.isUniTimer) beginSwitchSidePrep();
       else finishTimedExerciseSet();
     };
@@ -1901,64 +2116,50 @@ function tickTimer() {
       else finishTimedExerciseSet();
       return;
     }
-  } else if (timer.mode === 'active') {
-    banner.classList.add('active-set');
-    btnIcon.classList.add('active');
-    clk.textContent = formatSec(elapsed);
-    lbl.textContent = 'Serie en curso';
-    sub.textContent = timer.exerciseName || '';
-    bar.style.width = '100%';
-    actBtn.className = 'tb-btn primary';
-    actBtn.textContent = '⏱ Iniciar descanso';
-    actBtn.onclick = () => startRestTimer(timer.targetSec, timer.exerciseName, timer.blockIdx);
   } else {
+    // REST MODE: Amber descending -> chime at 00:00 -> RED ascending (+00:01...) when overtime!
     const rem = timer.targetSec - elapsed;
-    const grace = state.settings.overtimeGraceSec;
+    const grace = state.settings.overtimeGraceSec || 30;
     const pct = Math.min(100, (elapsed / timer.targetSec) * 100);
     bar.style.width = pct + '%';
-    actBtn.onclick = () => startNextSetFromTimer();
+    goBtn.onclick = () => startNextSetFromTimer();
 
-    if (elapsed >= timer.targetSec + grace) {
-      banner.classList.add('overtime');
-      btnIcon.classList.add('warn');
-      const over = elapsed - timer.targetSec;
+    if (rem <= 0) {
+      const over = Math.abs(rem);
+      barCard.classList.add('overtime');
+      if (btnIcon) btnIcon.classList.add('warn');
       clk.textContent = '+' + formatSec(over);
-      lbl.textContent = '⚠️ ¡Te colgaste con el celular!';
-      sub.textContent = `${timer.exerciseName} · +${formatSec(over)} sobre ${formatSec(timer.targetSec)}`;
-      actBtn.className = 'tb-btn danger';
-      actBtn.textContent = '▶ Empezar serie YA';
-      if (!timer.overtimeAlerted) {
-        timer.overtimeAlerted = true;
-        timer.lastBeepTs = Date.now();
-        playBeep('overtime');
-        vibrate([250, 120, 250, 120, 400]);
-        sendSystemNotification('⚠️ ¡Te colgaste en el descanso!', `${timer.exerciseName || 'Sesión'}: +${formatSec(over)} de más.`, true);
-      } else if (Date.now() - timer.lastBeepTs > 20000) {
-        timer.lastBeepTs = Date.now();
-        playBeep('overtime');
-        vibrate([200, 100, 200]);
-      }
-    } else if (rem <= 0) {
-      banner.classList.add('ready');
-      btnIcon.classList.add('active');
-      clk.textContent = '+' + formatSec(Math.abs(rem));
-      lbl.textContent = '✓ Fin del descanso';
-      sub.textContent = `${timer.exerciseName} · Alerta en ${Math.max(0, Math.ceil(timer.targetSec + grace - elapsed))}s`;
-      actBtn.className = 'tb-btn primary';
-      actBtn.textContent = '▶ Empezar serie';
+      title.textContent = elapsed >= timer.targetSec + grace ? '⚠️ ¡Pasado de descanso!' : '✓ Fin del descanso';
+      sub.textContent = `${timer.exerciseName || 'Serie'} · Objetivo ${formatSec(timer.targetSec)}`;
+      goBtn.className = 'rb-btn go-urgent';
+      goBtn.textContent = '▶ Arranqué serie';
+
       if (!timer.readyAlerted) {
         timer.readyAlerted = true;
         playBeep('ready');
-        vibrate([150, 80, 150]);
+        vibrate([180, 80, 180]);
         sendSystemNotification('✓ Fin del descanso', `Listo para seguir con ${timer.exerciseName || 'tu sesión'}.`, false);
       }
+      if (elapsed >= timer.targetSec + grace) {
+        if (!timer.overtimeAlerted) {
+          timer.overtimeAlerted = true;
+          timer.lastBeepTs = Date.now();
+          playBeep('overtime');
+          vibrate([250, 120, 250, 120, 400]);
+          sendSystemNotification('⚠️ ¡Te pasaste del descanso!', `${timer.exerciseName || 'Sesión'}: +${formatSec(over)} de más.`, true);
+        } else if (Date.now() - timer.lastBeepTs > 20000) {
+          timer.lastBeepTs = Date.now();
+          playBeep('overtime');
+          vibrate([200, 100, 200]);
+        }
+      }
     } else {
-      btnIcon.classList.add('active');
-      clk.textContent = formatSec(rem);
-      lbl.textContent = 'Descansando';
-      sub.textContent = `${timer.exerciseName || 'Serie'} · Objetivo ${formatSec(timer.targetSec)}`;
-      actBtn.className = 'tb-btn primary';
-      actBtn.textContent = '▶ Empezar serie';
+      if (btnIcon) btnIcon.classList.add('active');
+      clk.textContent = formatSec(Math.ceil(rem));
+      title.textContent = timer.isWarmupRest ? '⏱ Descanso aprox. (½)' : '⏱ Descanso';
+      sub.textContent = `${timer.exerciseName || 'Serie'} · ${formatSec(timer.targetSec)}`;
+      goBtn.className = 'rb-btn go';
+      goBtn.textContent = '▶ Arranqué serie';
     }
   }
   updateOledSleepDisplay();
@@ -1968,19 +2169,19 @@ function openTimerModal() {
   const presets = [30, 45, 60, 90, 120, 150, 180];
   openModal('⏱ Temporizador', `
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
-      ${presets.map(s => `<button class="chip-btn blue" onclick="startRestTimer(${s},'Manual',null);closeModal();">${formatSec(s)}</button>`).join('')}
+      ${presets.map(s => `<button class="chip-btn blue" onclick="startRestTimer(${s},'Manual',null,false);closeModal();">${formatSec(s)}</button>`).join('')}
     </div>
     <div class="field-row">
       <div class="field-lbl">Descanso por defecto (seg)</div>
       <input type="number" class="num-in" value="${state.settings.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);persistState(false);" />
     </div>
     <div class="field-row">
-      <div class="field-lbl">Margen alerta exceso (seg)</div>
+      <div class="field-lbl">Aviso extra al pasarse (seg)</div>
       <input type="number" class="num-in" value="${state.settings.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);persistState(false);" />
     </div>
     <div class="field-row">
       <div class="field-lbl">Tope de sesión (min, 0 = sin tope)</div>
-      <input type="number" class="num-in" value="${state.settings.sessionLimitMin || 0}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);persistState(false);tickSessionClock();" />
+      <input type="number" class="num-in" value="${state.settings.sessionLimitMin || 0}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';persistState(false);renderSessionBar();" />
     </div>
     <div class="field-row">
       <div class="field-lbl">Encadenar descanso tras timer ej.</div>
@@ -1988,7 +2189,7 @@ function openTimerModal() {
     </div>
     <div style="display:flex;gap:8px;margin-top:10px">
       <button class="chip-btn green" style="flex:1;justify-content:center;padding:9px" onclick="closeModal();switchTab('timer');">Abrir Timer de Intervalos</button>
-      <button class="chip-btn" style="padding:9px 12px" onclick="openSessionClockModal()">Reloj sesión</button>
+      <button class="chip-btn" style="padding:9px 12px" onclick="openEditSessionTimesModal('${currentDate}')">Horarios sesión</button>
     </div>
   `);
 }
@@ -1999,78 +2200,476 @@ async function requestNotifPerm() {
   showToast(res === 'granted' ? 'Notificaciones activadas ✓' : 'Permiso no concedido');
 }
 
-/* -------------------- Session Duration Clock (v2.8) -------------------- */
+/* -------------------- Main Session Start / End / Guided Closing & Independent Sport Turns (v2.9) -------------------- */
 let sessionClockInterval = null;
 let sessionWarnedDate = '';
 
+function ensureDayMeta(iso) {
+  if (!state.dayMeta) state.dayMeta = {};
+  if (!state.dayMeta[iso]) state.dayMeta[iso] = {};
+  return state.dayMeta[iso];
+}
+
+function startSessionExplicit(iso = currentDate) {
+  const dm = ensureDayMeta(iso);
+  dm.sessionStartTs = Date.now();
+  delete dm.sessionEndTs;
+  delete dm.sessionPausedAt;
+  persistState();
+  renderSessionBar();
+  showToast(`▶ Sesión iniciada (${formatClockHHMM(dm.sessionStartTs)})`);
+}
+
 function startSessionClockIfNeeded(iso) {
   if (!state || iso !== todayISO()) return;
-  if (!state.dayMeta) state.dayMeta = {};
-  const dm = state.dayMeta[iso] || {};
+  const dm = ensureDayMeta(iso);
   if (!dm.sessionStartTs) {
     dm.sessionStartTs = Date.now();
-    state.dayMeta[iso] = dm;
-    persistState(false);
-    tickSessionClock();
+    delete dm.sessionEndTs;
+    delete dm.sessionPausedAt;
+    persistState();
+    renderSessionBar();
+  }
+}
+
+function reopenSession(iso = currentDate) {
+  const dm = ensureDayMeta(iso);
+  delete dm.sessionEndTs;
+  if (!dm.sessionStartTs) dm.sessionStartTs = Date.now();
+  persistState();
+  renderSessionBar();
+  showToast('Sesión reabierta ▶');
+}
+
+function startSportTurn(bIdx) {
+  const blk = (state.workouts[currentDate] || [])[bIdx];
+  if (!blk) return;
+  blk.startTs = Date.now();
+  delete blk.endTs;
+  persistState();
+  renderWorkoutView();
+  showToast(`▶ ${blk.ex} iniciado (${formatClockHHMM(blk.startTs)})`);
+}
+
+function startSportTurnIfNeeded(blk, iso) {
+  if (!blk || iso !== todayISO()) return;
+  if (!blk.startTs) {
+    blk.startTs = Date.now();
+    delete blk.endTs;
+  }
+}
+
+function finishSportTurn(bIdx) {
+  const blk = (state.workouts[currentDate] || [])[bIdx];
+  if (!blk) return;
+  if (!blk.startTs) blk.startTs = Date.now();
+  blk.endTs = Date.now();
+  // Mark sets done if none were marked yet so duration & activity count cleanly
+  const anyDone = blk.sets.some(s => s.done);
+  if (!anyDone && blk.sets.length) {
+    blk.sets.forEach(s => { s.done = true; });
+    blk._expanded = false;
+  }
+  const durMin = Math.max(1, Math.round((blk.endTs - blk.startTs) / 60000));
+  if (blk.sets.length === 1 && getExMetrics(state.exercises[blk.ex]).t && !anyDone) {
+    blk.sets[0].t = secToFitNotesTime(durMin * 60);
+  }
+  invalidatePrevCache();
+  persistState();
+  renderAll();
+  showToast(`✓ ${blk.ex}: ${formatClockHHMM(blk.startTs)} – ${formatClockHHMM(blk.endTs)} (${durMin} min)`);
+}
+
+function openEditSportTimesModal(bIdx) {
+  const blk = (state.workouts[currentDate] || [])[bIdx];
+  if (!blk) return;
+  const sVal = blk.startTs ? formatClockHHMM(blk.startTs) : '';
+  const eVal = blk.endTs ? formatClockHHMM(blk.endTs) : '';
+  openModal(`✎ Horario · ${blk.ex}`, `
+    <div class="field-row">
+      <div class="field-lbl">Hora de inicio</div>
+      <input type="time" id="spStartIn" value="${sVal}" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">Hora de fin</div>
+      <input type="time" id="spEndIn" value="${eVal}" />
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="chip-btn red" onclick="delete state.workouts['${currentDate}'][${bIdx}].startTs;delete state.workouts['${currentDate}'][${bIdx}].endTs;persistState();closeModal();renderWorkoutView();">Borrar</button>
+      <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="saveSportTimes(${bIdx})">Guardar horario ✓</button>
+    </div>
+  `);
+}
+
+function saveSportTimes(bIdx) {
+  const blk = (state.workouts[currentDate] || [])[bIdx];
+  if (!blk) return;
+  const sv = document.getElementById('spStartIn')?.value || '';
+  const ev = document.getElementById('spEndIn')?.value || '';
+  const sTs = parseHHMMOnDate(currentDate, sv);
+  let eTs = parseHHMMOnDate(currentDate, ev);
+  if (sTs && eTs && eTs < sTs) eTs += 86400000; // crossed midnight
+  if (sTs) blk.startTs = sTs; else delete blk.startTs;
+  if (eTs) blk.endTs = eTs; else delete blk.endTs;
+  persistState();
+  closeModal();
+  renderWorkoutView();
+  showToast('Horario actualizado ✓');
+}
+
+function openEditSessionTimesModal(iso = currentDate) {
+  const dm = state.dayMeta?.[iso] || {};
+  const sVal = dm.sessionStartTs ? formatClockHHMM(dm.sessionStartTs) : '';
+  const eVal = dm.sessionEndTs ? formatClockHHMM(dm.sessionEndTs) : '';
+  const lim = Number(state.settings.sessionLimitMin) || 0;
+  openModal('⏱ Horarios de la sesión', `
+    <div class="field-row">
+      <div class="field-lbl">Hora de inicio</div>
+      <input type="time" id="sessStartIn" value="${sVal}" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">Hora de fin</div>
+      <input type="time" id="sessEndIn" value="${eVal}" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">Tope horario (min · aviso 10m antes)</div>
+      <input type="number" class="num-in" value="${lim}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';persistState(false);renderSessionBar();" />
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      ${dm.sessionStartTs ? `<button class="chip-btn red" onclick="const d=state.dayMeta['${iso}'];if(d){delete d.sessionStartTs;delete d.sessionEndTs;delete d.sessionPausedAt;}persistState();closeModal();renderSessionBar();showToast('Horario borrado');">Reiniciar</button>` : ''}
+      <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="saveSessionTimes('${iso}')">Guardar ✓</button>
+    </div>
+  `);
+}
+
+function saveSessionTimes(iso) {
+  const dm = ensureDayMeta(iso);
+  const sv = document.getElementById('sessStartIn')?.value || '';
+  const ev = document.getElementById('sessEndIn')?.value || '';
+  const sTs = parseHHMMOnDate(iso, sv);
+  let eTs = parseHHMMOnDate(iso, ev);
+  if (sTs && eTs && eTs < sTs) eTs += 86400000;
+  if (sTs) dm.sessionStartTs = sTs; else delete dm.sessionStartTs;
+  if (eTs) dm.sessionEndTs = eTs; else delete dm.sessionEndTs;
+  delete dm.sessionPausedAt;
+  persistState();
+  closeModal();
+  renderSessionBar();
+  showToast('Horario de sesión guardado ✓');
+}
+
+/* ---- Guided Session Closing (checks ONLY main session: warmup, main, cooldown; excludes sport) ---- */
+let _closeDraft = null;
+
+function openFinishSessionModal(iso = currentDate) {
+  const blocks = state.workouts[iso] || [];
+  const pendingIdxs = [];
+  blocks.forEach((b, i) => {
+    if (getBlockPhase(b) === 'sport') return; // Sport turns are tracked independently!
+    if (b.sets.some(s => !s.done)) pendingIdxs.push(i);
+  });
+
+  if (!pendingIdxs.length) {
+    finalizeSessionNow(iso);
+    return;
+  }
+
+  _closeDraft = {
+    iso,
+    items: pendingIdxs.map(bIdx => ({
+      bIdx,
+      ex: blocks[bIdx].ex,
+      doneCount: blocks[bIdx].sets.filter(s => s.done).length,
+      totalCount: blocks[bIdx].sets.length,
+      action: blocks[bIdx].skipReason ? 'reason' : 'none', // 'done' | 'reason' | 'none'
+      reason: blocks[bIdx].skipReason || ''
+    }))
+  };
+  renderFinishSessionModal();
+}
+
+function renderFinishSessionModal() {
+  const d = _closeDraft;
+  if (!d) return;
+  openModal('⏹ Finalizar sesión · Pendientes', `
+    <div style="margin-bottom:10px">
+      <button class="chip-btn amber" style="width:100%;justify-content:center;padding:9px" onclick="applyImprevistoToAllPending()">
+        🚪 Tuve un imprevisto (aplicar a todos los pendientes)
+      </button>
+    </div>
+    <div style="max-height:46dvh;overflow-y:auto;margin-bottom:12px">
+      ${d.items.map((it, idx) => `
+        <div class="card" style="padding:9px;background:var(--surface2);margin-bottom:7px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">
+            <div style="font-weight:700;font-size:13px">${esc(it.ex)}</div>
+            <span class="mini-tag">${it.doneCount}/${it.totalCount} ✓</span>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button class="chip-btn ${it.action==='done'?'green':''}" style="padding:5px 8px;font-size:11px" onclick="_closeDraft.items[${idx}].action='done';_closeDraft.items[${idx}].reason='';renderFinishSessionModal();">✓ Lo terminé</button>
+            ${SKIP_REASONS.map(r => `
+              <button class="chip-btn ${it.action==='reason'&&it.reason===r.key?'amber':''}" style="padding:5px 8px;font-size:11px"
+                onclick="_closeDraft.items[${idx}].action='reason';_closeDraft.items[${idx}].reason='${r.key}';renderFinishSessionModal();">${r.label}</button>
+            `).join('')}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Seguir entrenando</button>
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="commitFinishSessionModal()">Finalizar sesión ✓</button>
+    </div>
+  `);
+}
+
+function applyImprevistoToAllPending() {
+  if (!_closeDraft) return;
+  _closeDraft.items.forEach(it => {
+    if (it.action !== 'done') {
+      it.action = 'reason';
+      it.reason = 'imprevisto';
+    }
+  });
+  commitFinishSessionModal();
+}
+
+function commitFinishSessionModal() {
+  const d = _closeDraft;
+  if (!d) return;
+  const blocks = state.workouts[d.iso] || [];
+  d.items.forEach(it => {
+    const blk = blocks[it.bIdx];
+    if (!blk) return;
+    if (it.action === 'done') {
+      blk.sets.forEach(s => {
+        if (!s.done) {
+          s.done = true;
+          if (getBlockPhase(blk) === 'main' && (s.st || 'E') !== 'W') {
+            const prHit = evaluateSetPR(blk.ex, s, d.iso);
+            if (prHit) s.pr = prHit;
+          }
+        }
+      });
+      blk._expanded = false;
+      delete blk.skipReason;
+    } else if (it.action === 'reason' && it.reason) {
+      blk.skipReason = it.reason;
+    }
+  });
+  _closeDraft = null;
+  finalizeSessionNow(d.iso);
+}
+
+function finalizeSessionNow(iso) {
+  const dm = ensureDayMeta(iso);
+  if (!dm.sessionStartTs) dm.sessionStartTs = Date.now();
+  dm.sessionEndTs = Date.now();
+  delete dm.sessionPausedAt;
+  if (timer.mode === 'rest') stopTimer();
+  invalidatePrevCache();
+  persistState();
+  renderAll();
+  openSessionSummaryModal(iso);
+}
+
+function openSessionSummaryModal(iso = currentDate) {
+  const dm = state.dayMeta?.[iso] || {};
+  const blocks = (state.workouts[iso] || []).filter(b => getBlockPhase(b) !== 'sport');
+  let tot = 0, done = 0;
+  const prs = [];
+  const skipped = [];
+  blocks.forEach(b => {
+    let bDone = 0;
+    b.sets.forEach(s => {
+      tot++;
+      if (s.done) {
+        done++; bDone++;
+        if (s.pr) prs.push(`${b.ex} (${s.pr})`);
+      }
+    });
+    if (bDone < b.sets.length) {
+      const rm = SKIP_REASONS.find(r => r.key === b.skipReason);
+      skipped.push(`${b.ex}${rm ? ' · ' + rm.label : ''}`);
+    }
+  });
+  const startTxt = dm.sessionStartTs ? formatClockHHMM(dm.sessionStartTs) : '—';
+  const endTxt = dm.sessionEndTs ? formatClockHHMM(dm.sessionEndTs) : '—';
+  const durMin = (dm.sessionStartTs && dm.sessionEndTs) ? Math.max(1, Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000)) : null;
+  const hasDrive = !!state.settings.driveClientId;
+
+  openModal('✓ Resumen de la sesión', `
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;text-align:center">
+      <div style="background:var(--surface2);padding:9px 4px;border-radius:10px">
+        <div style="font-size:10px;color:var(--muted)">Horario</div>
+        <div style="font-weight:800;font-size:12.5px;color:var(--blue)">${startTxt} – ${endTxt}</div>
+      </div>
+      <div style="background:var(--surface2);padding:9px 4px;border-radius:10px">
+        <div style="font-size:10px;color:var(--muted)">Duración</div>
+        <div style="font-weight:800;font-size:13px">${durMin != null ? durMin + ' min' : '—'}</div>
+      </div>
+      <div style="background:var(--surface2);padding:9px 4px;border-radius:10px">
+        <div style="font-size:10px;color:var(--muted)">Series</div>
+        <div style="font-weight:800;font-size:13px;color:var(--green)">${done}/${tot}</div>
+      </div>
+    </div>
+    ${prs.length ? `
+      <div class="card" style="padding:9px;background:var(--amber-bg);border-color:rgba(245,158,11,.45);margin-bottom:8px">
+        <div style="font-weight:800;font-size:12px;color:#fde68a;margin-bottom:3px">🏆 Récords personales hoy (${prs.length})</div>
+        <div style="font-size:12px;color:var(--text)">${[...new Set(prs)].map(p => esc(p)).join(' · ')}</div>
+      </div>
+    ` : ''}
+    ${skipped.length ? `
+      <div class="card" style="padding:9px;background:var(--surface2);margin-bottom:10px">
+        <div style="font-weight:700;font-size:11.5px;color:var(--muted);margin-bottom:3px">Quedaron pendientes:</div>
+        <div style="font-size:12px;color:var(--muted)">${skipped.map(s => `• ${esc(s)}`).join('<br/>')}</div>
+      </div>
+    ` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="chip-btn" style="padding:10px 12px" onclick="openEditSessionTimesModal('${iso}')">✎ Horario</button>
+      ${hasDrive
+        ? `<button class="chip-btn blue" style="flex:1;justify-content:center;padding:10px" onclick="closeModal();connectAndSyncDrive('push');">☁ Subir a Drive</button>`
+        : `<button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Listo ✓</button>`}
+    </div>
+  `);
+}
+
+function renderSessionBar() {
+  const slot = document.getElementById('sessionBarSlot');
+  if (!slot || !state) return;
+  const iso = currentDate;
+  const dm = state.dayMeta?.[iso] || {};
+  const isPast = iso < todayISO();
+  const isLocked = isCurrentDateLocked();
+
+  if (isPast && isLocked) {
+    const timeRange = (dm.sessionStartTs && dm.sessionEndTs)
+      ? `${formatClockHHMM(dm.sessionStartTs)}–${formatClockHHMM(dm.sessionEndTs)}`
+      : (dm.sessionStartTs ? `Inicio ${formatClockHHMM(dm.sessionStartTs)}` : '');
+    slot.innerHTML = `
+      <div class="session-bar locked">
+        <div class="sb-left">
+          <span class="sb-clock">🔒 Solo lectura</span>
+          ${timeRange ? `<span class="sb-meta">${timeRange}</span>` : ''}
+        </div>
+        <div class="sb-actions">
+          <button class="sb-btn unlock" onclick="togglePastDateUnlock()">🔓 Editar</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (isPast && !isLocked) {
+    const timeRange = (dm.sessionStartTs && dm.sessionEndTs)
+      ? `${formatClockHHMM(dm.sessionStartTs)} – ${formatClockHHMM(dm.sessionEndTs)}`
+      : (dm.sessionStartTs ? `Inicio ${formatClockHHMM(dm.sessionStartTs)}` : 'Sin horario');
+    slot.innerHTML = `
+      <div class="session-bar done">
+        <div class="sb-left">
+          <span class="sb-clock" style="color:#93c5fd">🔓 Editando</span>
+          <button class="sb-meta" style="text-decoration:underline" onclick="openEditSessionTimesModal('${iso}')">${timeRange}</button>
+        </div>
+        <div class="sb-actions">
+          <button class="sb-btn" onclick="openEditSessionTimesModal('${iso}')">✎ Hora</button>
+          <button class="sb-btn" onclick="togglePastDateUnlock()">🔒 Bloquear</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  // Today or future
+  if (!dm.sessionStartTs) {
+    slot.innerHTML = `
+      <div class="session-bar">
+        <div class="sb-left">
+          <span class="sb-meta">Sesión sin iniciar</span>
+        </div>
+        <div class="sb-actions">
+          <button class="sb-btn start" onclick="startSessionExplicit('${iso}')">▶ Empezar sesión</button>
+        </div>
+      </div>
+    `;
+  } else if (!dm.sessionEndTs) {
+    const sec = Math.max(0, Math.floor((Date.now() - dm.sessionStartTs) / 1000));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    const elTxt = h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    const limitMin = Number(state.settings.sessionLimitMin) || 0;
+    let cls = 'running';
+    if (limitMin > 0) {
+      const remSec = limitMin * 60 - sec;
+      if (remSec <= 0) cls = 'over';
+      else if (remSec <= 600) cls = 'warn';
+    }
+    slot.innerHTML = `
+      <div class="session-bar ${cls}" id="activeSessionBar">
+        <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar hora de inicio o tope">
+          <span class="sb-clock" id="liveSessionClock">⏱ ${elTxt}</span>
+          <span class="sb-meta">Inicio ${formatClockHHMM(dm.sessionStartTs)}${limitMin ? ` · Tope ${limitMin}m` : ''}</span>
+        </button>
+        <div class="sb-actions">
+          <button class="sb-btn finish" onclick="openFinishSessionModal('${iso}')">⏹ Finalizar</button>
+        </div>
+      </div>
+    `;
+  } else {
+    const durMin = Math.max(1, Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000));
+    slot.innerHTML = `
+      <div class="session-bar done">
+        <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar horarios">
+          <span class="sb-clock" style="color:var(--green)">✓ ${formatClockHHMM(dm.sessionStartTs)}–${formatClockHHMM(dm.sessionEndTs)}</span>
+          <span class="sb-meta">${durMin} min</span>
+        </button>
+        <div class="sb-actions">
+          <button class="sb-btn" onclick="openSessionSummaryModal('${iso}')">Resumen</button>
+          <button class="sb-btn" onclick="reopenSession('${iso}')" title="Reabrir sesión">↻</button>
+        </div>
+      </div>
+    `;
   }
 }
 
 function tickSessionClock() {
-  const pill = document.getElementById('sessionClockPill');
-  const txt = document.getElementById('sessionClockTxt');
-  if (!pill || !txt || !state) return;
-  const iso = todayISO();
+  if (!state) return;
+  const iso = currentDate;
   const dm = state.dayMeta?.[iso];
-  if (!dm || !dm.sessionStartTs) {
-    pill.classList.remove('active', 'warn', 'over');
-    return;
-  }
-  const endTs = dm.sessionPausedAt || Date.now();
-  const sec = Math.max(0, Math.floor((endTs - dm.sessionStartTs) / 1000));
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
-  txt.textContent = (dm.sessionPausedAt ? '⏸ ' : '⏱ ') + (h > 0 ? `${h}:${String(m).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`);
-  pill.classList.add('active');
-  pill.classList.remove('warn', 'over');
-
-  const limitMin = Number(state.settings.sessionLimitMin) || 0;
-  if (limitMin > 0 && !dm.sessionPausedAt) {
-    const remSec = limitMin * 60 - sec;
-    if (remSec <= 0) {
-      pill.classList.add('over');
-    } else if (remSec <= 600) {
-      pill.classList.add('warn');
-      if (sessionWarnedDate !== `${iso}_${limitMin}`) {
-        sessionWarnedDate = `${iso}_${limitMin}`;
-        playBeep('ready');
-        vibrate([160, 80, 160]);
-        showToast(`⏱ Faltan ${Math.ceil(remSec / 60)} min para tu tope de ${limitMin} min`);
+  if (dm && dm.sessionStartTs && !dm.sessionEndTs && iso >= todayISO()) {
+    const sec = Math.max(0, Math.floor((Date.now() - dm.sessionStartTs) / 1000));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    const elTxt = h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    const clk = document.getElementById('liveSessionClock');
+    if (clk) clk.textContent = '⏱ ' + elTxt;
+    const bar = document.getElementById('activeSessionBar');
+    const limitMin = Number(state.settings.sessionLimitMin) || 0;
+    if (bar && limitMin > 0) {
+      const remSec = limitMin * 60 - sec;
+      bar.classList.remove('running','warn','over');
+      if (remSec <= 0) {
+        bar.classList.add('over');
+      } else if (remSec <= 600) {
+        bar.classList.add('warn');
+        if (sessionWarnedDate !== `${iso}_${limitMin}`) {
+          sessionWarnedDate = `${iso}_${limitMin}`;
+          playBeep('ready');
+          vibrate([160, 80, 160]);
+          showToast(`⏱ Faltan ${Math.ceil(remSec / 60)} min para tu tope de ${limitMin} min`);
+        }
+      } else {
+        bar.classList.add('running');
       }
     }
   }
-}
-
-function openSessionClockModal() {
-  const iso = todayISO();
-  const dm = state.dayMeta?.[iso] || {};
-  const lim = Number(state.settings.sessionLimitMin) || 0;
-  const isRunning = !!(dm.sessionStartTs && !dm.sessionPausedAt);
-  openModal('⏱ Reloj de sesión', `
-    <div class="field-row">
-      <div class="field-lbl">Tope horario (min · aviso 10 min antes)</div>
-      <input type="number" class="num-in" value="${lim}" placeholder="0" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';persistState(false);tickSessionClock();" />
-    </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px">
-      ${[0, 45, 50, 60, 75, 90].map(v => `<button class="chip-btn ${lim===v?'green':'blue'}" onclick="state.settings.sessionLimitMin=${v};sessionWarnedDate='';persistState(false);tickSessionClock();openSessionClockModal();">${v===0?'Sin tope':v+' min'}</button>`).join('')}
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      ${!dm.sessionStartTs ? `<button class="chip-btn green" style="flex:1;justify-content:center;padding:9px" onclick="if(!state.dayMeta)state.dayMeta={};state.dayMeta['${iso}']={...(state.dayMeta['${iso}']||{}),sessionStartTs:Date.now(),sessionPausedAt:null};persistState(false);tickSessionClock();closeModal();">▶ Iniciar ahora</button>` : ''}
-      ${isRunning ? `<button class="chip-btn amber" style="flex:1;justify-content:center;padding:9px" onclick="state.dayMeta['${iso}'].sessionPausedAt=Date.now();persistState(false);tickSessionClock();closeModal();">⏸ Pausar</button>` : ''}
-      ${dm.sessionStartTs && dm.sessionPausedAt ? `<button class="chip-btn green" style="flex:1;justify-content:center;padding:9px" onclick="const d=state.dayMeta['${iso}'];d.sessionStartTs+=(Date.now()-d.sessionPausedAt);d.sessionPausedAt=null;persistState(false);tickSessionClock();closeModal();">▶ Reanudar</button>` : ''}
-      ${dm.sessionStartTs ? `<button class="chip-btn red" style="padding:9px 12px" onclick="delete state.dayMeta['${iso}'].sessionStartTs;delete state.dayMeta['${iso}'].sessionPausedAt;persistState(false);tickSessionClock();closeModal();">Reiniciar</button>` : ''}
-    </div>
-  `);
+  // Also tick any active independent sport turns on screen
+  const blocks = state.workouts[iso] || [];
+  blocks.forEach((b, idx) => {
+    if (b.startTs && !b.endTs) {
+      const spEl = document.getElementById('sportClock_' + idx);
+      if (spEl) {
+        const sec = Math.max(0, Math.floor((Date.now() - b.startTs) / 1000));
+        const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+        spEl.textContent = '⏱ ' + (h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`);
+      }
+    }
+  });
 }
 
 /* -------------------- VIEW 2: FULLSCREEN OLED INTERVAL TIMER (TABATA) & FREE STOPWATCH -------------------- */
@@ -2347,24 +2946,24 @@ function ivOpenOverlay() {
   fs.classList.add('active');
   document.getElementById('ivFsName').textContent = ivRun.name;
   const isSw = ivRun.kind === 'stopwatch';
-  document.getElementById('ivFsPrevBtn').style.display = isSw ? 'none' : 'inline-flex';
-  document.getElementById('ivFsNextBtn').style.display = isSw ? 'none' : 'inline-flex';
-  document.getElementById('ivFsLaps').style.display = isSw ? 'block' : 'none';
-  if (isSw) {
-    document.getElementById('ivFsControls').innerHTML = `
+  const lapsEl = document.getElementById('ivFsLaps');
+  if (lapsEl) {
+    lapsEl.style.display = isSw ? 'block' : 'none';
+    if (!isSw) lapsEl.innerHTML = '';
+  }
+  document.getElementById('ivFsControls').innerHTML = isSw
+    ? `
       <button class="iv-ctrl-btn" onclick="ivAddStopwatchLap()">🏁 Vuelta</button>
       <button class="iv-ctrl-btn primary" id="ivFsPauseBtn" onclick="ivTogglePause()">⏸ Pausar</button>
       <button class="iv-ctrl-btn" onclick="ivResetStopwatch()">↻ Cero</button>
       <button class="iv-ctrl-btn danger" onclick="ivStopFullscreen()">✕ Salir</button>
-    `;
-  } else {
-    document.getElementById('ivFsControls').innerHTML = `
+    `
+    : `
       <button class="iv-ctrl-btn" id="ivFsPrevBtn" onclick="ivStepPhase(-1)">‹</button>
       <button class="iv-ctrl-btn primary" id="ivFsPauseBtn" onclick="ivTogglePause()">⏸ Pausar</button>
       <button class="iv-ctrl-btn" id="ivFsNextBtn" onclick="ivStepPhase(1)">›</button>
       <button class="iv-ctrl-btn danger" onclick="ivStopFullscreen()">✕ Salir</button>
     `;
-  }
   ivAcquireWakeLock();
   ivTick();
 }
@@ -2503,6 +3102,7 @@ function ivTick() {
 
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function shiftDate(delta) {
+  hideQuickStepper();
   currentDate = addDaysISO(currentDate, delta);
   const d = parseISO(currentDate);
   calYear = d.getFullYear(); calMonth = d.getMonth();
@@ -2510,6 +3110,7 @@ function shiftDate(delta) {
 }
 
 function selectDate(iso) {
+  hideQuickStepper();
   currentDate = iso;
   const d = parseISO(iso);
   calYear = d.getFullYear(); calMonth = d.getMonth();
@@ -2521,11 +3122,14 @@ function renderWeekStrip() {
   document.getElementById('dateLabel').textContent = formatDateLong(currentDate);
   const tj = document.getElementById('btnTodayJump');
   if (tj) tj.style.display = (currentDate === todayISO()) ? 'none' : 'inline-flex';
+  renderSessionBar();
   tickSessionClock();
 }
 
 function renderWorkoutView() {
   const container = document.getElementById('view-workout');
+  const locked = isCurrentDateLocked();
+  container.classList.toggle('workout-locked', locked);
   const blocks = state.workouts[currentDate] || [];
   let totalSets = 0, doneSets = 0;
   blocks.forEach(b => b.sets.forEach(s => { totalSets++; if (s.done) doneSets++; }));
@@ -2554,7 +3158,6 @@ function renderWorkoutView() {
       byPhase[getBlockPhase(b)].push(idx);
     });
     PHASE_LIST.forEach(pKey => {
-      // Hide 4th section ("Otras actividades") completely when empty
       if (pKey === 'sport' && !byPhase.sport.length) return;
       html += renderPhaseSection(pKey, byPhase[pKey], blocks);
     });
@@ -2562,9 +3165,6 @@ function renderWorkoutView() {
     html += '<div class="phase-cards-grid">';
     blocks.forEach((b, idx) => {
       const sameNext = idx < blocks.length - 1 && b.ss && b.ss === blocks[idx + 1].ss;
-      if (timer.mode !== 'idle' && timer.date === currentDate && timer.blockIdx === idx) {
-        html += renderInlineTimerHtml();
-      }
       html += renderExerciseCard(b, idx, blocks.length, sameNext);
       if (sameNext) {
         const col = getSupersetColor(b.ss);
@@ -2574,7 +3174,6 @@ function renderWorkoutView() {
     html += '</div>';
   }
 
-  // Bottom summary & unified action bar (no "✓ Todo" button; ordered by frequency of use)
   const linkedRtId = state.dayMeta?.[currentDate]?.routineId;
   const linkedRt = linkedRtId ? state.routines.find(r => r.id === linkedRtId) : null;
 
@@ -2585,10 +3184,9 @@ function renderWorkoutView() {
           <div class="ds-title">${totalSets ? `${doneSets} / ${totalSets} series (${pct}%)` : 'Sin ejercicios hoy'}</div>
           ${totalSets ? `<div class="ds-sub">${doneSets === totalSets ? 'Sesión completa ✓' : `${totalSets - doneSets} pendientes`}</div>` : ''}
         </div>
-        <button class="help-q-btn" onclick="openSeriesHelpModal()" title="Guía de W · E · D · M · F y RIR">?</button>
       </div>
       ${totalSets ? `<div class="ds-prog"><div class="ds-prog-fill" style="width:${pct}%"></div></div>` : ''}
-      <div class="ds-actions">
+      <div class="ds-actions lock-guard">
         <button class="chip-btn blue" onclick="openAddExerciseModal('main')">+ Ejercicio</button>
         <button class="chip-btn" onclick="openCopyDayModal()">⎘ Copiar día</button>
         <button class="chip-btn green" onclick="openLoadRoutineModal()">📋 Cargar rutina</button>
@@ -2628,7 +3226,7 @@ function renderPhaseSection(pKey, indices, blocks) {
           <span>${pm.icon} ${pm.label}</span>
           <span class="phase-badge" style="color:${tot && dn===tot ? 'var(--green)' : 'var(--muted)'}">${indices.length ? `${dn}/${tot} ✓` : '0'}</span>
         </button>
-        <button class="phase-add-btn" onclick="openAddExerciseModal('${pKey}')">+ Ejercicio</button>
+        <button class="phase-add-btn lock-guard" onclick="openAddExerciseModal('${pKey}')">+ Ejercicio</button>
       </div>
   `;
   if (!isCol) {
@@ -2639,9 +3237,6 @@ function renderPhaseSection(pKey, indices, blocks) {
       indices.forEach((idx, posInPhase) => {
         const nextIdx = posInPhase < indices.length - 1 ? indices[posInPhase + 1] : -1;
         const sameNext = nextIdx >= 0 && blocks[idx].ss && blocks[idx].ss === blocks[nextIdx].ss;
-        if (timer.mode !== 'idle' && timer.date === currentDate && timer.blockIdx === idx) {
-          out += renderInlineTimerHtml();
-        }
         out += renderExerciseCard(blocks[idx], idx, blocks.length, sameNext);
         if (sameNext) {
           const col = getSupersetColor(blocks[idx].ss);
@@ -2681,11 +3276,9 @@ function setBlockPhase(bIdx, phase) {
   showToast(`Movido a ${PHASE_META[phase].label} ✓`);
 }
 
-function openSeriesHelpModal() {
-  const effMode = state?.settings?.effortMode || 'RIR';
-  openModal('? Guía de Series (W · E · D · M · F) y RIR', `
+function openSetTypesHelpModal() {
+  openModal('? Tipos de serie (W · E · D · M · F)', `
     <div style="font-size:12.5px;color:var(--muted);line-height:1.45">
-      <div style="font-weight:800;color:var(--text);margin-bottom:6px">Tipos de serie (de menor a mayor intensidad):</div>
       ${SET_TYPES.map(t => `
         <div class="list-item" style="padding:8px 10px">
           <div style="display:flex;align-items:flex-start;gap:8px">
@@ -2697,20 +3290,32 @@ function openSeriesHelpModal() {
           </div>
         </div>
       `).join('')}
-      <div style="font-weight:800;color:var(--text);margin:12px 0 6px">${effMode === 'RIR' ? 'RIR (Repeticiones en Reserva)' : 'RPE (Esfuerzo Percibido)'}:</div>
-      <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:8px;font-size:12px">
-        <p style="margin:0 0 6px">Indica cuántas repeticiones más podrías haber hecho con buena técnica antes de fallar. <strong>Basta con anotarlo en la última serie efectiva</strong> de cada ejercicio:</p>
-        <ul style="margin:0;padding-left:18px;line-height:1.5">
-          <li><strong>0:</strong> No entraba ni una repetición más.</li>
-          <li><strong>1 – 2:</strong> Zona ideal de trabajo exigente sin fatiga excesiva.</li>
-          <li><strong>3 – 4+:</strong> Terminaste cómodo → señal para subir carga en la próxima sesión.</li>
-        </ul>
+      <button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px;margin-top:8px" onclick="closeModal()">Entendido</button>
+    </div>
+  `);
+}
+
+function openEffortHelpModal() {
+  openModal('? Escala de esfuerzo: RIR vs. RPE', `
+    <div style="font-size:12.5px;color:var(--muted);line-height:1.48">
+      <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:8px">
+        <div style="font-weight:800;color:var(--text);margin-bottom:4px">RIR (Repeticiones en Reserva)</div>
+        Cuántas repeticiones limpias más podrías haber hecho antes de fallar. Más concreto para hipertrofia y fuerza.
       </div>
-      <div style="font-weight:800;color:var(--text);margin:10px 0 6px">Escritura rápida de tiempo:</div>
+      <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:8px">
+        <div style="font-weight:800;color:var(--text);margin-bottom:4px">RPE (Esfuerzo Percibido · 1–10)</div>
+        Qué tan dura se sintió la serie. Útil también en esfuerzos sin repeticiones o cargas muy altas.
+      </div>
       <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:10px;font-size:12px">
-        • <code>0.02</code> o <code>0,02</code> → <strong>2 segundos</strong> (<code>0:02</code>)<br/>
-        • <code>2</code> → <strong>2 minutos</strong> (<code>2:00</code>)<br/>
-        • <code>1.30</code> o <code>1,30</code> → <strong>1 min 30 s</strong> (<code>1:30</code>)
+        <div style="font-weight:800;color:var(--text);margin-bottom:4px">Equivalencia directa</div>
+        • <strong>RIR 0 = RPE 10:</strong> al límite, no entraba otra.<br/>
+        • <strong>RIR 1 = RPE 9:</strong> quedaba 1 rep limpia.<br/>
+        • <strong>RIR 2 = RPE 8:</strong> zona ideal de trabajo efectivo.<br/>
+        • <strong>RIR 3 = RPE 7:</strong> cómodo → señal para subir carga.<br/>
+        • <strong>RIR 4+ = RPE 6:</strong> liviano / margen amplio.
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);margin-bottom:10px">
+        Cada serie guarda la escala con la que la registraste (columna <code>EffortScale</code> en el CSV), así podés cambiar entre RIR y RPE cuando quieras sin mezclar datos viejos.
       </div>
       <button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px" onclick="closeModal()">Entendido</button>
     </div>
@@ -2804,9 +3409,12 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
   const hideRestInSS = !!(ssMeta && ssMeta.size >= 2 && ssMeta.pos < ssMeta.size - 1);
   const readyUp = isReadyToProgress(block, cfg, prev);
   const skipMeta = block.skipReason ? SKIP_REASONS.find(x => x.key === block.skipReason) : null;
+  const isSport = blockPhase === 'sport';
+  const hasPrInBlock = block.sets.some(s => s.done && s.pr);
 
   if (isCollapsed) {
     const doneSummary = block.sets.slice(0, 3).map(s => formatSetBrief(s, cfg)).join(' · ') + (block.sets.length > 3 ? '…' : '');
+    const spTimeTxt = isSport && block.startTs && block.endTs ? ` · ${formatClockHHMM(block.startTs)}–${formatClockHHMM(block.endTs)}` : '';
     return `
       <div data-bidx="${bIdx}" class="ex-card all-done collapsed ${ssMeta ? 'in-ss' : ''} ${sameNextInSS ? 'ss-cont' : ''}" style="${ssMeta ? `--ss-color:${ssMeta.color}` : ''}">
         <button class="ex-collapsed-bar" onclick="toggleBlockCollapse(${bIdx})" title="Tocá para desplegar">
@@ -2814,9 +3422,10 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
             <span style="color:var(--green);font-weight:900">✓</span>
             <span class="cat-dot" style="background:${color}"></span>
             <span class="ex-collapsed-title">${esc(block.ex)}</span>
+            ${hasPrInBlock ? `<span class="pr-badge">🏆 PR</span>` : ''}
             ${ssMeta ? `<span class="mini-tag ss-tag" style="--ss-color:${ssMeta.color}">SS-${esc(ssMeta.ss)}</span>` : ''}
           </div>
-          <span class="ex-collapsed-meta">${block.sets.length}/${block.sets.length} · ${esc(doneSummary)} ▾</span>
+          <span class="ex-collapsed-meta">${block.sets.length}/${block.sets.length}${spTimeTxt} · ${esc(doneSummary)} ▾</span>
         </button>
       </div>
     `;
@@ -2825,6 +3434,40 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
   const prevSummary = prev
     ? `Última (${prev.date.slice(5)}): ${prev.sets.slice(0,4).map(s => formatSetBrief(s, cfg)).join(' · ')}${prev.sets.length>4?'…':''}`
     : 'Sin historial previo';
+
+  // Independent Turn Bar for Otras actividades (sport)
+  let sportTurnHtml = '';
+  if (isSport) {
+    if (!block.startTs) {
+      sportTurnHtml = `
+        <div class="sport-turn-bar lock-guard">
+          <span style="color:var(--muted)">Turno independiente</span>
+          <button class="sb-btn start" onclick="startSportTurn(${bIdx})">▶ Iniciar</button>
+        </div>
+      `;
+    } else if (!block.endTs) {
+      const sec = Math.max(0, Math.floor((Date.now() - block.startTs) / 1000));
+      const h = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60), ss = sec % 60;
+      const cTxt = h > 0 ? `${h}:${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}` : `${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+      sportTurnHtml = `
+        <div class="sport-turn-bar running lock-guard">
+          <button style="display:flex;align-items:center;gap:6px;text-align:left" onclick="openEditSportTimesModal(${bIdx})">
+            <strong id="sportClock_${bIdx}" style="color:var(--green);font-variant-numeric:tabular-nums">⏱ ${cTxt}</strong>
+            <span style="color:var(--muted);font-size:11px">Inicio ${formatClockHHMM(block.startTs)}</span>
+          </button>
+          <button class="sb-btn finish" onclick="finishSportTurn(${bIdx})">⏹ Finalizar</button>
+        </div>
+      `;
+    } else {
+      const durMin = Math.max(1, Math.round((block.endTs - block.startTs) / 60000));
+      sportTurnHtml = `
+        <div class="sport-turn-bar">
+          <span>✓ <strong>${formatClockHHMM(block.startTs)} – ${formatClockHHMM(block.endTs)}</strong> (${durMin} min)</span>
+          <button class="sb-btn lock-guard" onclick="openEditSportTimesModal(${bIdx})">✎</button>
+        </div>
+      `;
+    }
+  }
 
   const setsHtml = block.sets.map((s, sIdx) => {
     const prevSet = prev && prev.sets[sIdx] ? prev.sets[sIdx] : (prev && prev.sets.length ? prev.sets[prev.sets.length-1] : null);
@@ -2838,21 +3481,26 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
       if (cfg.uni) {
         rowParts.push(`
           <input class="num-in sm" type="number" step="0.5" value="${s.w ?? 0}" placeholder="${wu}"
+            onfocus="openQuickStepper(this,'w',${bIdx},${sIdx},'w')" onblur="scheduleHideQuickStepper()"
             onchange="updateSetField(${bIdx},${sIdx},'w',this.value===''?null:+this.value)" />
           <span class="unit-lbl">${wu}</span>
           <span class="unit-lbl">I</span>
           <input class="num-in sm" type="number" value="${s.rL ?? s.r ?? ''}" placeholder="I"
+            onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'rL')" onblur="scheduleHideQuickStepper()"
             onchange="updateUniReps(${bIdx},${sIdx},'rL',this.value)" />
           <span class="unit-lbl">D</span>
           <input class="num-in sm" type="number" value="${s.rR ?? s.r ?? ''}" placeholder="D"
+            onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'rR')" onblur="scheduleHideQuickStepper()"
             onchange="updateUniReps(${bIdx},${sIdx},'rR',this.value)" />
         `);
       } else {
         rowParts.push(`
           <input class="num-in" type="number" step="0.5" value="${s.w ?? 0}" placeholder="${wu}"
+            onfocus="openQuickStepper(this,'w',${bIdx},${sIdx},'w')" onblur="scheduleHideQuickStepper()"
             onchange="updateSetField(${bIdx},${sIdx},'w',this.value===''?null:+this.value)" />
           <span class="unit-lbl">${wu} ×</span>
           <input class="num-in sm" type="number" value="${s.r ?? ''}" placeholder="reps"
+            onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'r')" onblur="scheduleHideQuickStepper()"
             onchange="updateSetField(${bIdx},${sIdx},'r',this.value===''?null:parseInt(this.value,10))" />
         `);
       }
@@ -2861,6 +3509,7 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
       if (m.w) {
         rowParts.push(`
           <input class="num-in sm" type="number" step="0.5" value="${s.w ?? 0}" placeholder="${wu}"
+            onfocus="openQuickStepper(this,'w',${bIdx},${sIdx},'w')" onblur="scheduleHideQuickStepper()"
             onchange="updateSetField(${bIdx},${sIdx},'w',this.value===''?null:+this.value)" />
           <span class="unit-lbl">${wu}</span>
         `);
@@ -2870,14 +3519,17 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
           rowParts.push(`
             <span class="unit-lbl">I</span>
             <input class="num-in sm" type="number" value="${s.rL ?? s.r ?? ''}" placeholder="I"
+              onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'rL')" onblur="scheduleHideQuickStepper()"
               onchange="updateUniReps(${bIdx},${sIdx},'rL',this.value)" />
             <span class="unit-lbl">D</span>
             <input class="num-in sm" type="number" value="${s.rR ?? s.r ?? ''}" placeholder="D"
+              onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'rR')" onblur="scheduleHideQuickStepper()"
               onchange="updateUniReps(${bIdx},${sIdx},'rR',this.value)" />
           `);
         } else {
           rowParts.push(`
             <input class="num-in sm" type="number" value="${s.r ?? ''}" placeholder="reps"
+              onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'r')" onblur="scheduleHideQuickStepper()"
               onchange="updateSetField(${bIdx},${sIdx},'r',this.value===''?null:parseInt(this.value,10))" />
             <span class="unit-lbl">reps</span>
           `);
@@ -2979,7 +3631,9 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
       `;
     }
 
-    const rirOptions = effMode === 'RIR'
+    // Use the set's saved scale if already recorded, otherwise the current Settings scale
+    const rowScale = (s.rir !== '' && s.rir != null) ? (getSetEffortScale(s) || effMode) : effMode;
+    const rirOptions = rowScale === 'RIR'
       ? ['', '0', '1', '2', '3', '4+']
       : ['', '10', '9', '8', '7', '6'];
 
@@ -2994,6 +3648,7 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
           <div class="set-inputs">${inputsHtml}</div>
           ${extraInputsHtml}
           <div class="set-sub">
+            ${s.done && s.pr ? `<span class="pr-badge">🏆 PR ${esc(s.pr)}</span>` : ''}
             ${prevTxt ? `<span class="prev-ref">${esc(prevTxt)}</span>` : ''}
             ${bwTotalTxt ? `<span class="bw-tot">${bwTotalTxt}</span>` : ''}
             ${s.com ? `<span class="comment-chip" onclick="openSetDetailModal(${bIdx},${sIdx})">💬 ${esc(s.com)}</span>` : ''}
@@ -3001,8 +3656,8 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
           </div>
         </div>
         ${showRir ? `
-          <select class="rir-select ${s.rir ? 'has-val' : ''}" onchange="updateSetField(${bIdx},${sIdx},'rir',this.value)" title="${effMode}">
-            ${rirOptions.map(v => `<option value="${v}" ${String(s.rir||'')===v?'selected':''}>${v==='' ? effMode : v}</option>`).join('')}
+          <select class="rir-select ${s.rir ? 'has-val' : ''}" onchange="updateSetField(${bIdx},${sIdx},'rir',this.value)" title="${rowScale}">
+            ${rirOptions.map(v => `<option value="${v}" ${String(s.rir||'')===v?'selected':''}>${v==='' ? rowScale : v}</option>`).join('')}
           </select>
         ` : ''}
         <button class="check-btn ${s.done ? 'done' : ''}" onclick="toggleSetDone(${bIdx},${sIdx})" title="Marcar completada">${s.done ? '✓' : '○'}</button>
@@ -3022,18 +3677,18 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
               ${allDone ? `<button class="mini-tag" style="color:var(--green);border-color:rgba(16,185,129,.4)" onclick="toggleBlockCollapse(${bIdx})" title="Colapsar ejercicio">▴ Colapsar</button>` : ''}
             </div>
             <div class="ex-badges">
-              <button class="mini-tag phase-tag" style="color:${pm.color};border-color:${pm.color}" onclick="openPhasePickerModal(${bIdx})" title="Mover entre secciones">${pm.icon} ${pm.short} ▾</button>
-              ${ssMeta ? `<button class="mini-tag ss-tag" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">🔗 ${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>` : ''}
+              <button class="mini-tag phase-tag lock-guard" style="color:${pm.color};border-color:${pm.color}" onclick="openPhasePickerModal(${bIdx})" title="Mover entre secciones">${pm.icon} ${pm.short} ▾</button>
+              ${ssMeta ? `<button class="mini-tag ss-tag lock-guard" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">🔗 ${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>` : ''}
               <span class="mini-tag">${esc(cfg.cat)}</span>
-              ${!hideRestInSS ? `<button class="mini-tag rest-tag" onclick="openRestEditModal(${bIdx})" title="Descanso solo hoy">⏱ ${formatSec(blockRest)}</button>` : ''}
+              ${!hideRestInSS ? `<button class="mini-tag rest-tag lock-guard" onclick="openRestEditModal(${bIdx})" title="Descanso solo hoy">⏱ ${formatSec(blockRest)}</button>` : ''}
               ${bwMode === 'weighted' ? `<span class="mini-tag bw">PC+ ${bwKg}kg</span>` : ''}
               ${bwMode === 'assisted' ? `<span class="mini-tag bw">PC− ${bwKg}kg</span>` : ''}
               ${cfg.uni ? `<span class="mini-tag uni">I/D</span>` : ''}
               ${cfg.repRange ? `<span class="mini-tag">Meta ${esc(cfg.repRange)}</span>` : ''}
-              ${!allDone && skipMeta ? `<button class="skip-tag" onclick="cycleBlockSkipReason(${bIdx})" title="Motivo salteado (tocá para cambiar o limpiar)">${skipMeta.label}</button>` : ''}
+              ${!allDone && skipMeta ? `<button class="skip-tag lock-guard" onclick="cycleBlockSkipReason(${bIdx})" title="Motivo salteado">${skipMeta.label}</button>` : ''}
             </div>
           </div>
-          <div class="ex-tools">
+          <div class="ex-tools lock-guard">
             ${(!state.settings.groupWarmupStretch ? bIdx > 0 : (blockPhase !== 'warmup' || dayBlocks.findIndex(b => getBlockPhase(b)==='warmup') !== bIdx)) ? `<button class="ex-tbtn" onclick="moveBlock(${bIdx},-1)" title="Subir">↑</button>` : ''}
             ${(!state.settings.groupWarmupStretch ? bIdx < totalBlocks - 1 : (blockPhase !== 'sport' || dayBlocks.map(b => getBlockPhase(b)).lastIndexOf('sport') !== bIdx)) ? `<button class="ex-tbtn" onclick="moveBlock(${bIdx},1)" title="Bajar">↓</button>` : ''}
             <button class="ex-tbtn ${ssMeta ? 'ss-active' : ''}" style="${ssMeta ? `--ss-color:${ssMeta.color}` : ''}" onclick="openSupersetModal(${bIdx})" title="Superserie / Triserie">🔗</button>
@@ -3042,20 +3697,24 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
             <button class="ex-tbtn" onclick="removeBlock(${bIdx})" title="Quitar del día">✕</button>
           </div>
         </div>
+        ${sportTurnHtml}
         ${cfg.note ? `<div class="ex-note-bar">📌 ${esc(cfg.note)}</div>` : ''}
         <div class="ex-prev-bar">
           <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(prevSummary)}</span>
-          ${prev ? `<button class="copy-prev-btn" onclick="copyPreviousToBlock(${bIdx})">Copiar ant.</button>` : ''}
+          ${prev ? `<button class="copy-prev-btn lock-guard" onclick="copyPreviousToBlock(${bIdx})">Copiar ant.</button>` : ''}
         </div>
       </div>
-      <div class="sets-wrap">${setsHtml}</div>
+      <div class="sets-wrap lock-guard">${setsHtml}</div>
       <div class="ex-foot">
-        <button class="add-set-btn" onclick="addSetToBlock(${bIdx})">+ Serie</button>
+        <div style="display:flex;gap:5px;align-items:center" class="lock-guard">
+          <button class="add-set-btn" onclick="addSetToBlock(${bIdx})">+ Serie</button>
+          ${(m.w && m.r && blockPhase === 'main') ? `<button class="sm-link" style="color:#fcd34d" onclick="addWarmupSetsToBlock(${bIdx})" title="Insertar series W de aproximación (50/70/85%)">+ Aprox.</button>` : ''}
+        </div>
         <div class="ex-foot-right">
-          ${!allDone && !skipMeta ? `<button class="sm-link" onclick="cycleBlockSkipReason(${bIdx})" title="Marcar motivo si queda pendiente (Tiempo / Fatiga / Molestia)">🏷</button>` : ''}
-          ${m.t ? `<button class="chip-btn green" style="padding:5px 8px;font-size:11px" onclick="startExerciseTimer(${bIdx})">▶ Timer ej.</button>` : ''}
+          ${!allDone && !skipMeta ? `<button class="sm-link lock-guard" onclick="cycleBlockSkipReason(${bIdx})" title="Motivo pendiente (Tiempo / Fatiga / Molestia / Imprevisto)">🏷</button>` : ''}
+          ${m.t ? `<button class="chip-btn green lock-guard" style="padding:5px 8px;font-size:11px" onclick="startExerciseTimer(${bIdx})">▶ Timer ej.</button>` : ''}
           <button class="sm-link" onclick="openExerciseHistoryModal(${jsArg(block.ex)})">📈</button>
-          ${!hideRestInSS ? `<button class="sm-link" onclick="startRestTimer(${blockRest},${jsArg(block.ex)},${bIdx})">⏱ Descanso</button>` : ''}
+          ${!hideRestInSS ? `<button class="sm-link lock-guard" onclick="startRestTimer(${blockRest},${jsArg(block.ex)},${bIdx},false)">⏱ Descanso</button>` : ''}
         </div>
       </div>
     </div>
@@ -3065,7 +3724,7 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
 function cycleBlockSkipReason(bIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
   if (!block) return;
-  const order = ['', 'tiempo', 'fatiga', 'molestia'];
+  const order = ['', 'tiempo', 'fatiga', 'molestia', 'imprevisto'];
   const idx = order.indexOf(block.skipReason || '');
   const next = order[(idx + 1) % order.length];
   block.skipReason = next || undefined;
@@ -3082,10 +3741,92 @@ function updateCardioField(bIdx, sIdx, field, val) {
   if (field === 'd') renderWorkoutView();
 }
 
-/* -------------------- Workout Mutations -------------------- */
+/* -------------------- Quick +/- Stepper Bar on Weight/Reps Focus (v2.9) -------------------- */
+let _stepperHideTimer = null;
+
+function openQuickStepper(inputEl, kind, bIdx, sIdx, field) {
+  if (isCurrentDateLocked()) return;
+  clearTimeout(_stepperHideTimer);
+  activeStepperCtx = { inputEl, kind, bIdx, sIdx, field, date: currentDate };
+  const bar = document.getElementById('quickStepperBar');
+  if (!bar) return;
+  const steps = kind === 'w' ? [-5, -2.5, -1.25, 1.25, 2.5, 5] : [-2, -1, 1, 2];
+  bar.innerHTML = steps.map(d => {
+    const lbl = (d > 0 ? '+' : '−') + String(Math.abs(d)).replace('.', ',');
+    return `<button class="qs-btn ${d>0?'pos':'neg'}" onmousedown="event.preventDefault()" ontouchstart="event.preventDefault();applyQuickStep(${d})" onclick="applyQuickStep(${d})">${lbl}</button>`;
+  }).join('') + `<button class="qs-close" onmousedown="event.preventDefault()" onclick="hideQuickStepper()">✓</button>`;
+  bar.classList.add('open');
+}
+
+function scheduleHideQuickStepper() {
+  clearTimeout(_stepperHideTimer);
+  _stepperHideTimer = setTimeout(() => hideQuickStepper(), 180);
+}
+
+function hideQuickStepper() {
+  clearTimeout(_stepperHideTimer);
+  activeStepperCtx = null;
+  const bar = document.getElementById('quickStepperBar');
+  if (bar) bar.classList.remove('open');
+}
+
+let _lastStepTs = 0;
+function applyQuickStep(delta) {
+  const now = Date.now();
+  if (now - _lastStepTs < 60) return; // guard against double touchstart+click
+  _lastStepTs = now;
+  const ctx = activeStepperCtx;
+  if (!ctx || ctx.date !== currentDate) return;
+  const s = state.workouts[currentDate]?.[ctx.bIdx]?.sets?.[ctx.sIdx];
+  if (!s) return;
+
+  if (ctx.kind === 'w') {
+    const cur = Number(ctx.inputEl.value) || 0;
+    const next = Math.max(0, Math.round((cur + delta) * 100) / 100);
+    ctx.inputEl.value = next;
+    s.w = next;
+    persistState();
+    offerPropagateIfRemaining(ctx.bIdx, ctx.sIdx, 'w', next);
+  } else {
+    const cur = parseInt(ctx.inputEl.value, 10) || 0;
+    const next = Math.max(0, cur + delta);
+    ctx.inputEl.value = next;
+    if (ctx.field === 'rL' || ctx.field === 'rR') {
+      s[ctx.field] = next;
+      const L = s.rL ?? next, R = s.rR ?? next;
+      s.r = Math.round((L + R) / 2);
+      persistState();
+      offerPropagateIfRemaining(ctx.bIdx, ctx.sIdx, ctx.field, next);
+    } else {
+      s.r = next;
+      persistState();
+      offerPropagateIfRemaining(ctx.bIdx, ctx.sIdx, 'r', next);
+    }
+  }
+}
+
+/* -------------------- Workout Mutations & 5s Undo (v2.9) -------------------- */
 function ensureDay(dt) {
   if (!state.workouts[dt]) state.workouts[dt] = [];
   return state.workouts[dt];
+}
+function saveUndoSnapshot(label) {
+  lastUndoSnapshot = {
+    date: currentDate,
+    blocks: JSON.parse(JSON.stringify(state.workouts[currentDate] || [])),
+    label
+  };
+}
+function restoreUndoSnapshot() {
+  if (!lastUndoSnapshot) return;
+  const snap = lastUndoSnapshot;
+  lastUndoSnapshot = null;
+  if (snap.blocks.length) state.workouts[snap.date] = snap.blocks;
+  else delete state.workouts[snap.date];
+  invalidatePrevCache();
+  persistState();
+  renderAll();
+  showToast('Restaurado ✓');
 }
 function offerPropagateIfRemaining(bIdx, sIdx, field, val) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -3122,6 +3863,9 @@ function propagateSetField(dt, bIdx, sIdx, field, val) {
 function updateSetField(bIdx, sIdx, field, val) {
   const s = state.workouts[currentDate][bIdx].sets[sIdx];
   s[field] = val;
+  if (field === 'rir') {
+    s.effScale = (val !== '' && val != null) ? (state.settings.effortMode || 'RIR') : '';
+  }
   persistState();
   if (field === 'w' || field === 'rir') renderWorkoutView();
   if (field === 'w' || field === 'r') offerPropagateIfRemaining(bIdx, sIdx, field, val);
@@ -3168,8 +3912,23 @@ function toggleSetDone(bIdx, sIdx) {
   const block = dayBlocks[bIdx];
   if (!block) return;
   const s = block.sets[sIdx];
+  const ph = getBlockPhase(block);
   s.done = !s.done;
-  if (s.done) startSessionClockIfNeeded(currentDate);
+
+  let prHit = '';
+  if (s.done) {
+    if (ph === 'sport') startSportTurnIfNeeded(block, currentDate);
+    else startSessionClockIfNeeded(currentDate);
+
+    if (ph === 'main' && (s.st || 'E') !== 'W') {
+      prHit = evaluateSetPR(block.ex, s, currentDate);
+      if (prHit) s.pr = prHit;
+      else delete s.pr;
+    }
+  } else {
+    delete s.pr;
+  }
+
   invalidatePrevCache();
   persistState();
 
@@ -3181,10 +3940,27 @@ function toggleSetDone(bIdx, sIdx) {
     block._expanded = true;
   }
 
-  // Superset auto-jump: NEVER jump if this set is W (aproximación) or inside Entrada en calor
-  const isWarmupSet = (s.st || 'E') === 'W' || getBlockPhase(block) === 'warmup';
-  if (s.done && !isWarmupSet) {
-    const ssMeta = getDaySupersetMeta(dayBlocks).byIdx[bIdx] || null;
+  const ssMeta = getDaySupersetMeta(dayBlocks).byIdx[bIdx] || null;
+  const isIntermediateSS = !!(ssMeta && ssMeta.size >= 2 && ssMeta.pos < ssMeta.size - 1);
+  const isWarmupSet = (s.st || 'E') === 'W';
+
+  // 1. Auto-Rest Timer (Amber countdown below Session Bar):
+  //    - Only today & inside Entrenamiento ('main')
+  //    - NEVER between intermediate exercises of a superset (only at end of superset round)
+  //    - Series W: AUTOMATIC half rest time!
+  //    - Series E/D/M/F: AUTOMATIC full rest time (if more main sets remain pending)
+  if (s.done && currentDate === todayISO() && ph === 'main' && !isIntermediateSS) {
+    const hasMoreMainPending = dayBlocks.some(b => getBlockPhase(b) === 'main' && b.sets.some(x => !x.done));
+    if (isWarmupSet || hasMoreMainPending) {
+      const baseRest = getBlockRestSec(block);
+      const restSec = isWarmupSet ? Math.max(10, Math.round(baseRest / 2)) : baseRest;
+      startRestTimer(restSec, block.ex, bIdx, isWarmupSet);
+    }
+  }
+
+  // 2. Superset auto-jump (excluded on W sets & warmup phase)
+  let ssJumpMsg = '';
+  if (s.done && !isWarmupSet && ph !== 'warmup') {
     if (ssMeta && ssMeta.size >= 2) {
       let jumpTargetIdx = null;
       for (let p = ssMeta.pos + 1; p < ssMeta.size; p++) {
@@ -3204,26 +3980,64 @@ function toggleSetDone(bIdx, sIdx) {
       }
       if (jumpTargetIdx != null && jumpTargetIdx !== bIdx) {
         pendingScrollBlockIdx = jumpTargetIdx;
-        showToast(`🔗 ${ssMeta.label} ${ssMeta.ss} → sigue ${dayBlocks[jumpTargetIdx].ex}`);
+        ssJumpMsg = `🔗 ${ssMeta.label} ${ssMeta.ss} → sigue ${dayBlocks[jumpTargetIdx].ex}`;
       }
     }
   }
 
+  if (prHit) showToast(`🏆 ¡Nuevo PR (${prHit}) en ${block.ex}!`);
+  else if (ssJumpMsg) showToast(ssJumpMsg);
+
   renderWeekStrip();
   renderWorkoutView();
 }
+
 function addSetToBlock(bIdx) {
   const block = state.workouts[currentDate][bIdx];
   const last = block.sets[block.sets.length - 1];
   const clone = last
-    ? { ...last, done: false }
-    : { w: 0, r: 10, rL: null, rR: null, p: null, d: null, t: null, com: '', done: false, st: 'E', rir: '' };
+    ? { ...last, done: false, pr: '' }
+    : { w: 0, r: 10, rL: null, rR: null, p: null, d: null, t: null, tL: null, tR: null, com: '', done: false, st: 'E', rir: '', effScale: '', pr: '' };
   block.sets.push(clone);
   block._expanded = true;
   persistState();
   renderWeekStrip();
   renderWorkoutView();
 }
+
+function addWarmupSetsToBlock(bIdx) {
+  const block = (state.workouts[currentDate] || [])[bIdx];
+  if (!block) return;
+  const firstWork = block.sets.find(s => (s.st || 'E') !== 'W' && Number(s.w) > 0);
+  let targetW = firstWork ? Number(firstWork.w) : 0;
+  if (!targetW) {
+    const raw = prompt(`Peso de trabajo (kg) para calcular aproximaciones de "${block.ex}":`, '60');
+    if (raw == null) return;
+    targetW = parseFloat(raw.replace(',', '.')) || 0;
+  }
+  if (targetW <= 0) { showToast('Ingresá un peso mayor a 0 kg'); return; }
+  const round25 = x => Math.max(0, Math.round(x / 2.5) * 2.5);
+  const scheme = targetW >= 40
+    ? [[0.50, 8], [0.70, 5], [0.85, 2]]
+    : [[0.50, 8], [0.75, 4]];
+  const cfg = state.exercises[block.ex] || {};
+  const wSets = scheme.map(([pct, reps]) => ({
+    w: round25(targetW * pct),
+    r: reps,
+    rL: cfg.uni ? reps : null,
+    rR: cfg.uni ? reps : null,
+    p: null, d: null, t: null, tL: null, tR: null,
+    inc: null, spd: null, grade: '', routes: null, style: '', grip: null,
+    com: `${Math.round(pct * 100)}% aprox.`,
+    done: false, st: 'W', rir: '', effScale: '', pr: ''
+  }));
+  block.sets = [...wSets, ...block.sets];
+  block._expanded = true;
+  persistState();
+  renderWorkoutView();
+  showToast(`+${wSets.length} series W agregadas (descanso automático al 50%) ✓`);
+}
+
 function moveBlock(bIdx, dir) {
   const arr = state.workouts[currentDate];
   if (!arr || !arr[bIdx]) return;
@@ -3236,7 +4050,6 @@ function moveBlock(bIdx, dir) {
     return;
   }
 
-  // Phase-aware movement: reorder within phase, and cross cleanly into prev/next phase at edges!
   const curPhase = getBlockPhase(arr[bIdx]);
   const sameIdxs = [];
   arr.forEach((b, i) => { if (getBlockPhase(b) === curPhase) sameIdxs.push(i); });
@@ -3252,7 +4065,6 @@ function moveBlock(bIdx, dir) {
       const newPhase = PHASE_LIST[pIdx - 1];
       const [moved] = arr.splice(bIdx, 1);
       moved.phase = newPhase;
-      // Place at end of target phase
       let insertAt = -1;
       arr.forEach((b, i) => { if (getBlockPhase(b) === newPhase) insertAt = i; });
       if (insertAt >= 0) arr.splice(insertAt + 1, 0, moved);
@@ -3269,7 +4081,6 @@ function moveBlock(bIdx, dir) {
       const newPhase = PHASE_LIST[pIdx + 1];
       const [moved] = arr.splice(bIdx, 1);
       moved.phase = newPhase;
-      // Place at start of target phase
       const firstInTarget = arr.findIndex(b => getBlockPhase(b) === newPhase);
       if (firstInTarget >= 0) arr.splice(firstInTarget, 0, moved);
       else arr.push(moved);
@@ -3279,25 +4090,30 @@ function moveBlock(bIdx, dir) {
   persistState();
   renderWorkoutView();
 }
+
 function removeBlock(bIdx) {
-  const block = state.workouts[currentDate][bIdx];
-  if (!confirm(`¿Quitar "${block.ex}" del ${currentDate}?`)) return;
+  const block = state.workouts[currentDate]?.[bIdx];
+  if (!block) return;
+  const exName = block.ex;
+  saveUndoSnapshot(exName);
   state.workouts[currentDate].splice(bIdx, 1);
   normalizeSupersets(state.workouts[currentDate]);
   if (state.workouts[currentDate].length === 0) delete state.workouts[currentDate];
   invalidatePrevCache();
   persistState();
   renderAll();
+  showToast(`"${exName}" quitado`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
 }
+
 function copyPreviousToBlock(bIdx) {
   const block = state.workouts[currentDate][bIdx];
   const prev = getPreviousCompleted(block.ex, currentDate);
   if (!prev) return;
-  block.sets = prev.sets.map(ps => ({ ...ps, done: false }));
+  block.sets = prev.sets.map(ps => ({ ...ps, done: false, pr: '' }));
   persistState();
   renderWeekStrip();
   renderWorkoutView();
-  showToast('Valores previos copiados (como pendientes)');
+  showToast('Valores previos copiados (pendientes)');
 }
 
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
@@ -3306,7 +4122,7 @@ function openSetDetailModal(bIdx, sIdx) {
   const s = block.sets[sIdx];
   openModal(`Serie ${sIdx+1} · ${block.ex}`, `
     <div class="field-row">
-      <div style="display:flex;align-items:center;gap:6px"><div class="field-lbl">Tipo de serie</div><button class="help-q-btn" onclick="openSeriesHelpModal()" title="¿Qué significa W · E · D · M · F?">?</button></div>
+      <div style="display:flex;align-items:center;gap:6px"><div class="field-lbl">Tipo de serie</div><button class="help-q-btn" onclick="openSetTypesHelpModal()" title="¿Qué significa W · E · D · M · F?">?</button></div>
       <div style="display:flex;gap:4px">
         ${SET_TYPES.map(t => `<button class="stype-btn ${t}" style="${(s.st||'E')===t?'outline:2px solid var(--blue)':''}" onclick="state.workouts['${currentDate}'][${bIdx}].sets[${sIdx}].st='${t}';persistState();renderWorkoutView();openSetDetailModal(${bIdx},${sIdx});">${t}</button>`).join('')}
       </div>
@@ -3326,16 +4142,20 @@ function openSetDetailModal(bIdx, sIdx) {
   `);
 }
 function deleteSet(bIdx, sIdx) {
-  const b = state.workouts[currentDate][bIdx];
+  const b = state.workouts[currentDate]?.[bIdx];
+  if (!b) return;
+  saveUndoSnapshot(`Serie ${sIdx + 1}`);
   b.sets.splice(sIdx, 1);
   if (!b.sets.length) {
     state.workouts[currentDate].splice(bIdx, 1);
     normalizeSupersets(state.workouts[currentDate]);
   }
-  if (!state.workouts[currentDate].length) delete state.workouts[currentDate];
+  if (state.workouts[currentDate] && !state.workouts[currentDate].length) delete state.workouts[currentDate];
+  invalidatePrevCache();
   persistState();
   closeModal();
   renderAll();
+  showToast('Serie borrada', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
 }
 
 function openRestEditModal(bIdx) {
@@ -3451,10 +4271,7 @@ function renderExerciseFormModal() {
       </select>
     </div>
     <div style="padding:9px 0;border-bottom:1px solid rgba(255,255,255,.05)">
-      <div style="display:flex;align-items:center;justify-content:space-between">
-        <div class="field-lbl">Métricas a registrar</div>
-        <button class="help-q-btn" onclick="openSeriesHelpModal()" title="Ayuda sobre tiempos y métricas">?</button>
-      </div>
+      <div class="field-lbl">Métricas a registrar</div>
       <div class="metric-grid">
         ${METRIC_DEFS.map(([k, lbl]) => `
           <label class="metric-chk ${m[k] ? 'on' : ''}">
@@ -3884,6 +4701,8 @@ function addExerciseToDay(exName, explicitPhase = null) {
 
 let routineUseLatest = true;
 
+let _selImportCtx = null;
+
 function openLoadRoutineModal() {
   openModal('📋 Cargar rutina en ' + currentDate, `
     <div class="field-row" style="padding-top:0;margin-bottom:10px">
@@ -3896,7 +4715,7 @@ function openLoadRoutineModal() {
           <div style="font-weight:700">${esc(r.name)}</div>
           <div style="font-size:11px;color:var(--muted)">${r.items.length} ejercicios · ${r.items.reduce((a,x)=>a+(x.sets?x.sets.length:(x.count||3)),0)} series</div>
         </div>
-        <button class="chip-btn green" onclick="loadRoutineToDate(${jsArg(r.id)})">Cargar</button>
+        <button class="chip-btn green" onclick="openRoutineSelectModal(${jsArg(r.id)})">Elegir ›</button>
       </div>
     `).join('') || `
       <div class="empty-state">
@@ -3907,27 +4726,126 @@ function openLoadRoutineModal() {
   `);
 }
 
-function loadRoutineToDate(rtId, forceLatest) {
+function openRoutineSelectModal(rtId, forceLatest) {
+  const r = state.routines.find(x => x.id === rtId);
+  if (!r) return;
+  const useLatest = (forceLatest !== undefined) ? forceLatest : routineUseLatest;
+  _selImportCtx = {
+    kind: 'routine',
+    rtId,
+    name: r.name,
+    useLatest,
+    items: r.items.map((it, idx) => ({
+      idx,
+      ex: it.ex,
+      phase: getBlockPhase(it),
+      ss: it.ss || null,
+      setsCount: (it.sets && it.sets.length) ? it.sets.length : (it.count || 3),
+      checked: true
+    }))
+  };
+  renderSelectiveImportModal();
+}
+
+function openCopyDaySelectModal(srcDate) {
+  const src = state.workouts[srcDate] || [];
+  if (!src.length) { showToast(`No hay ejercicios cargados el ${srcDate}`); return; }
+  _selImportCtx = {
+    kind: 'day',
+    srcDate,
+    name: formatDateLong(srcDate),
+    items: src.map((b, idx) => ({
+      idx,
+      ex: b.ex,
+      phase: getBlockPhase(b),
+      ss: b.ss || null,
+      setsCount: b.sets.length,
+      checked: true
+    }))
+  };
+  renderSelectiveImportModal();
+}
+
+function renderSelectiveImportModal() {
+  const ctx = _selImportCtx;
+  if (!ctx) return;
+  const selCount = ctx.items.filter(x => x.checked).length;
+  const allChecked = selCount === ctx.items.length;
+  openModal(ctx.kind === 'routine' ? `📋 ${ctx.name}` : `⎘ Copiar · ${ctx.name}`, `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <span style="font-size:12px;color:var(--muted)">Destildá lo que quieras dejar afuera:</span>
+      <button class="chip-btn" style="padding:4px 8px;font-size:11px" onclick="_selImportCtx.items.forEach(x=>x.checked=${!allChecked});renderSelectiveImportModal();">
+        ${allChecked ? 'Destildar todos' : 'Tildar todos'}
+      </button>
+    </div>
+    <div style="max-height:48dvh;overflow-y:auto;margin-bottom:12px">
+      ${ctx.items.map((it, i) => {
+        const pm = PHASE_META[it.phase] || PHASE_META.main;
+        return `
+          <label class="list-item" style="cursor:pointer;${it.ss ? `border-left:3px solid ${getSupersetColor(it.ss)}` : ''}">
+            <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1">
+              <input type="checkbox" ${it.checked?'checked':''} style="width:18px;height:18px;accent-color:var(--green);flex-shrink:0"
+                onchange="_selImportCtx.items[${i}].checked=this.checked;renderSelectiveImportModal();" />
+              <div style="min-width:0">
+                <div style="font-weight:700;font-size:13px">${esc(it.ex)}</div>
+                <div style="font-size:11px;color:var(--muted)">
+                  ${pm.icon} ${pm.short} · ${it.setsCount} series${it.ss ? ` · <span style="color:${getSupersetColor(it.ss)};font-weight:700">SS-${esc(it.ss)}</span>` : ''}
+                </div>
+              </div>
+            </div>
+          </label>
+        `;
+      }).join('')}
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="commitSelectiveImport()" ${selCount===0?'disabled':''}>
+        Cargar (${selCount}/${ctx.items.length}) ✓
+      </button>
+    </div>
+  `);
+}
+
+function commitSelectiveImport() {
+  const ctx = _selImportCtx;
+  if (!ctx) return;
+  const chosenIdxs = new Set(ctx.items.filter(x => x.checked).map(x => x.idx));
+  if (!chosenIdxs.size) { showToast('Elegí al menos un ejercicio'); return; }
+  _selImportCtx = null;
+  if (ctx.kind === 'routine') {
+    loadRoutineToDate(ctx.rtId, ctx.useLatest, chosenIdxs);
+  } else {
+    pullDayIntoCurrent(ctx.srcDate, chosenIdxs);
+  }
+}
+
+function loadRoutineToDate(rtId, forceLatest, chosenIdxs = null) {
   const r = state.routines.find(x => x.id === rtId);
   if (!r) return;
   const useLatest = (forceLatest !== undefined) ? forceLatest : routineUseLatest;
   const arr = ensureDay(currentDate);
-  if (arr.length && !confirm('¿Cargar esta rutina en el día actual? (Aceptar = agregar al final)')) return;
+  const filteredItems = chosenIdxs ? r.items.filter((_, idx) => chosenIdxs.has(idx)) : r.items;
+  if (!filteredItems.length) return;
+
+  // Normalize supersets inside the selected subset (if 1 of a 2-ex SS was excluded, unlink the remaining one)
+  const ssCounts = {};
+  filteredItems.forEach(it => { if (it.ss) ssCounts[it.ss] = (ssCounts[it.ss] || 0) + 1; });
 
   let matchedLatestCount = 0;
   const usedLetters = new Set(arr.map(b => b.ss).filter(Boolean));
   const ssRemap = {};
-  r.items.forEach(it => {
-    if (it.ss && !ssRemap[it.ss]) {
-      let cand = it.ss;
+  filteredItems.forEach(it => {
+    const validSS = (it.ss && ssCounts[it.ss] >= 2) ? it.ss : null;
+    if (validSS && !ssRemap[validSS]) {
+      let cand = validSS;
       if (usedLetters.has(cand)) {
         cand = SS_LETTERS.find(L => !usedLetters.has(L)) || ('S' + (usedLetters.size + 1));
       }
-      ssRemap[it.ss] = cand;
+      ssRemap[validSS] = cand;
       usedLetters.add(cand);
     }
   });
-  r.items.forEach(it => {
+  filteredItems.forEach(it => {
     const targetSetsCount = (it.sets && it.sets.length) ? it.sets.length : (it.count || 3);
     const cfg = state.exercises[it.ex] || { type: 'wr' };
     const latest = useLatest ? getLatestCompletedForTemplate(it.ex, currentDate) : null;
@@ -3938,41 +4856,33 @@ function loadRoutineToDate(rtId, forceLatest) {
       if (latest && latest.sets.length) {
         const ref = latest.sets[Math.min(i, latest.sets.length - 1)];
         newSets.push({
-          w: ref.w ?? null,
-          r: ref.r ?? null,
-          rL: ref.rL ?? null,
-          rR: ref.rR ?? null,
-          p: ref.p ?? null,
-          d: ref.d ?? null,
-          t: ref.t ?? null,
-          inc: ref.inc ?? null,
-          spd: ref.spd ?? null,
-          grade: ref.grade || '',
-          routes: ref.routes ?? null,
-          style: ref.style || '',
-          grip: ref.grip ?? null,
-          com: ref.com || '',
-          done: false,
+          w: ref.w ?? null, r: ref.r ?? null, rL: ref.rL ?? null, rR: ref.rR ?? null, p: ref.p ?? null,
+          d: ref.d ?? null, t: ref.t ?? null, tL: ref.tL ?? null, tR: ref.tR ?? null,
+          inc: ref.inc ?? null, spd: ref.spd ?? null,
+          grade: ref.grade || '', routes: ref.routes ?? null, style: ref.style || '', grip: ref.grip ?? null,
+          com: ref.com || '', done: false,
           st: (it.sets && it.sets[i] && it.sets[i].st) ? it.sets[i].st : (ref.st || 'E'),
-          rir: ''
+          rir: '', effScale: '', pr: ''
         });
       } else if (it.sets && it.sets[i]) {
         const s = it.sets[i];
         newSets.push({
           w: s.w ?? null, r: s.r ?? null, rL: s.rL ?? null, rR: s.rR ?? null, p: null,
-          d: s.d ?? null, t: s.t ?? null, inc: s.inc ?? null, spd: s.spd ?? null,
+          d: s.d ?? null, t: s.t ?? null, tL: s.tL ?? null, tR: s.tR ?? null,
+          inc: s.inc ?? null, spd: s.spd ?? null,
           grade: s.grade || '', routes: s.routes ?? null, style: s.style || '', grip: s.grip ?? null,
-          com: s.com || '', done: false, st: s.st || 'E', rir: ''
+          com: s.com || '', done: false, st: s.st || 'E', rir: '', effScale: '', pr: ''
         });
       } else {
         newSets.push(makeDefaultSetForType(cfg));
       }
     }
+    const validSS = (it.ss && ssCounts[it.ss] >= 2) ? ssRemap[it.ss] : null;
     arr.push({
       ex: it.ex,
       phase: it.phase || null,
       rest: it.rest != null ? it.rest : (cfg.rest || 90),
-      ss: it.ss ? ssRemap[it.ss] : null,
+      ss: validSS,
       sets: newSets
     });
   });
@@ -3984,8 +4894,8 @@ function loadRoutineToDate(rtId, forceLatest) {
   closeModal();
   renderAll();
   showToast(useLatest
-    ? `"${r.name}" cargada (${matchedLatestCount}/${r.items.length} con últimos pesos/reps) ✓`
-    : `"${r.name}" cargada con valores base ✓`
+    ? `"${r.name}" (${filteredItems.length} ej., ${matchedLatestCount} con últimos pesos) ✓`
+    : `"${r.name}" (${filteredItems.length} ej.) cargada ✓`
   );
 }
 
@@ -4242,7 +5152,7 @@ function openCopyDayModal() {
                 <div style="font-weight:700;font-size:13px">${formatDateLong(dt)}</div>
                 <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${blks.length} ej: ${esc(names)}</div>
               </div>
-              <button class="chip-btn green" onclick="pullDayIntoCurrent('${dt}')">Traer</button>
+              <button class="chip-btn green" onclick="openCopyDaySelectModal('${dt}')">Elegir ›</button>
             </div>
           `;
         }).join('')}
@@ -4261,36 +5171,41 @@ function openCopyDayModal() {
 function executeCopyDay() {
   const srcDate = document.getElementById('copySourceDate')?.value;
   if (!srcDate) return;
-  pullDayIntoCurrent(srcDate);
+  openCopyDaySelectModal(srcDate);
 }
 
-function pullDayIntoCurrent(srcDate) {
-  const src = state.workouts[srcDate] || [];
-  if (!src.length) { showToast(`No hay ejercicios cargados el ${srcDate}`); return; }
+function pullDayIntoCurrent(srcDate, chosenIdxs = null) {
+  const rawSrc = state.workouts[srcDate] || [];
+  const src = chosenIdxs ? rawSrc.filter((_, idx) => chosenIdxs.has(idx)) : rawSrc;
+  if (!src.length) { showToast(`No hay ejercicios seleccionados del ${srcDate}`); return; }
   const dest = ensureDay(currentDate);
+  const ssCounts = {};
+  src.forEach(b => { if (b.ss) ssCounts[b.ss] = (ssCounts[b.ss] || 0) + 1; });
   const usedLetters = new Set(dest.map(b => b.ss).filter(Boolean));
   const ssRemap = {};
   src.forEach(b => {
-    if (b.ss && !ssRemap[b.ss]) {
-      let cand = b.ss;
+    const validSS = (b.ss && ssCounts[b.ss] >= 2) ? b.ss : null;
+    if (validSS && !ssRemap[validSS]) {
+      let cand = validSS;
       if (usedLetters.has(cand)) cand = SS_LETTERS.find(L => !usedLetters.has(L)) || ('S' + (usedLetters.size + 1));
-      ssRemap[b.ss] = cand;
+      ssRemap[validSS] = cand;
       usedLetters.add(cand);
     }
   });
   src.forEach(b => {
+    const validSS = (b.ss && ssCounts[b.ss] >= 2) ? ssRemap[b.ss] : null;
     dest.push({
       ex: b.ex,
       phase: b.phase || null,
       rest: b.rest != null ? b.rest : null,
-      ss: b.ss ? ssRemap[b.ss] : null,
-      sets: b.sets.map(s => ({ ...s, done: false }))
+      ss: validSS,
+      sets: b.sets.map(s => ({ ...s, done: false, pr: '' }))
     });
   });
   persistState();
   closeModal();
   renderAll();
-  showToast(`Traído desde ${srcDate} (${src.length} ejercicios pendientes) ✓`);
+  showToast(`Traído desde ${srcDate} (${src.length} ej. pendientes) ✓`);
 }
 
 /* -------------------- Exercise History Modal -------------------- */
@@ -4339,19 +5254,28 @@ function renderCalendarView() {
   for (let d = 1; d <= daysInMonth; d++) {
     const iso = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
     const blocks = state.workouts[iso] || [];
-    const cats = [];
+    const catOrder = [];
+    const catDone = {};
     if (blocks.length) {
       monthSessions++;
       blocks.forEach(b => {
         const c = (state.exercises[b.ex] || {}).cat;
-        if (c && c !== 'Movilidad' && c !== 'Estiramiento' && !cats.includes(c)) cats.push(c);
+        if (!c || c === 'Movilidad' || c === 'Estiramiento') return;
+        if (!catOrder.includes(c)) catOrder.push(c);
+        const exComplete = b.sets.length > 0 && b.sets.every(s => s.done);
+        if (exComplete) catDone[c] = true;
       });
     }
     cells += `
       <button class="cal-cell ${iso===today?'today':''} ${iso===currentDate?'selected':''}" onclick="selectDate('${iso}')">
         <span>${d}</span>
         <div class="cal-dots">
-          ${cats.slice(0,5).map(c => `<span class="cal-dot" style="background:${CAT_COLORS[c]||'#888'}"></span>`).join('')}
+          ${catOrder.slice(0,5).map(c => {
+            const col = CAT_COLORS[c] || '#888';
+            return catDone[c]
+              ? `<span class="cal-dot" style="background:${col}" title="${esc(c)} (hecho)"></span>`
+              : `<span class="cal-dot empty" style="--dot-col:${col}" title="${esc(c)} (pendiente)"></span>`;
+          }).join('')}
         </div>
       </button>
     `;
@@ -4363,7 +5287,7 @@ function renderCalendarView() {
         <button class="date-nav-btn" onclick="shiftCalMonth(-1)">‹</button>
         <div style="text-align:center">
           <div style="font-weight:800;font-size:15px">${mons[calMonth]} ${calYear}</div>
-          <div style="font-size:11px;color:var(--muted)">${monthSessions} entrenamientos en este mes</div>
+          <div style="font-size:11px;color:var(--muted)">${monthSessions} días cargados · ● hecho · ○ pendiente</div>
         </div>
         <button class="date-nav-btn" onclick="shiftCalMonth(1)">›</button>
       </div>
@@ -4588,7 +5512,7 @@ function openAddBodyMetricModal() {
     <button class="chip-btn green" style="width:100%;justify-content:center;padding:10px;margin-top:10px" onclick="saveManualBodyMetric()">Guardar medición ✓</button>
     <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
       <div class="field-lbl" style="margin-bottom:4px">O pegar tabla/texto de Femmto (offline)</div>
-      <textarea id="bmPasteTxt" rows="3" style="width:100%;font-size:11.5px" placeholder="Ej: 2026-12-01 65.6 30.3 17.7"></textarea>
+      <textarea id="bmPasteTxt" rows="3" style="width:100%;font-size:11.5px" placeholder="Ej: 2026-01-15 70.0 32.0 16.0"></textarea>
       <button class="chip-btn blue" style="width:100%;justify-content:center;padding:8px;margin-top:6px" onclick="importBodyMetricPaste()">Importar texto</button>
     </div>
   `);
@@ -4644,6 +5568,20 @@ function computeDiagnosticsData(weeksBack = 8) {
   const climbDates = new Set();
   const swimDates = new Set();
 
+  // Imprevisto tracked separately so external cuts don't distort main skipped ranking
+  let imprevistoSets = 0;
+  let imprevistoBlocks = 0;
+  const imprevistoDates = new Set();
+
+  // Schedule & routine duration stats
+  const rtDurMap = {}; // routineName -> { sumMin, count, workSets }
+  const slotStats = {
+    manana: { label: 'Mañana (<12h)', sessions: 0, done: 0, planned: 0 },
+    tarde:  { label: 'Tarde (12–18h)', sessions: 0, done: 0, planned: 0 },
+    noche:  { label: 'Noche (≥18h)', sessions: 0, done: 0, planned: 0 }
+  };
+  let timedSessionsCount = 0, totalTimedMin = 0, totalTimedWorkSets = 0;
+
   allDates.forEach(dt => {
     (state.workouts[dt] || []).forEach(b => {
       const cfg = state.exercises[b.ex] || {};
@@ -4667,9 +5605,13 @@ function computeDiagnosticsData(weeksBack = 8) {
     const afterClimb = climbDates.has(yest);
     const hasSwimToday = swimDates.has(dt);
 
+    const dm = state.dayMeta?.[dt] || {};
+    let dayMainDone = 0, dayMainPlan = 0, dayMainWorkSets = 0;
+
     blocks.forEach(b => {
       const cfg = state.exercises[b.ex] || { cat: 'Espalda', type: 'wr' };
       const ph = getBlockPhase(b);
+      const isImprevisto = b.skipReason === 'imprevisto';
       if (!exAdh[b.ex]) exAdh[b.ex] = { planned: 0, done: 0, skipped: 0, dowSkip: [0,0,0,0,0,0,0], reasons: {} };
 
       let workDoneSets = [];
@@ -4677,7 +5619,7 @@ function computeDiagnosticsData(weeksBack = 8) {
       b.sets.forEach(s => {
         totalPlanned++;
         dowStats[dow].planned++;
-        exAdh[b.ex].planned++;
+        if (ph !== 'sport') dayMainPlan++;
         if (ph === 'main') {
           if (hasSwimToday) swimDayPlanSets++; else gymOnlyPlanSets++;
           if (['Espalda','Bíceps','Antebrazos'].includes(cfg.cat)) {
@@ -4687,36 +5629,54 @@ function computeDiagnosticsData(weeksBack = 8) {
         if (s.done) {
           totalDone++;
           dowStats[dow].done++;
+          exAdh[b.ex].planned++;
           exAdh[b.ex].done++;
-          if ((s.st || 'E') !== 'W') workDoneSets.push(s);
+          if (ph !== 'sport') dayMainDone++;
+          if ((s.st || 'E') !== 'W') {
+            workDoneSets.push(s);
+            if (ph === 'main') dayMainWorkSets++;
+          }
           if (ph === 'main' && ['Espalda','Bíceps','Antebrazos'].includes(cfg.cat)) {
             if (afterClimb) pullAfterClimbDone++; else pullNormalDone++;
           }
         } else {
-          exAdh[b.ex].skipped++;
-          exAdh[b.ex].dowSkip[dow]++;
           blockSkipped++;
-          if (ph === 'main') {
+          if (isImprevisto) {
+            imprevistoSets++;
+          } else {
+            exAdh[b.ex].planned++;
+            exAdh[b.ex].skipped++;
+            exAdh[b.ex].dowSkip[dow]++;
+          }
+          if (ph === 'main' && !isImprevisto) {
             if (hasSwimToday) swimDaySkipSets++; else gymOnlySkipSets++;
           }
         }
       });
 
-      if (blockSkipped > 0 && b.skipReason) {
-        exAdh[b.ex].reasons[b.skipReason] = (exAdh[b.ex].reasons[b.skipReason] || 0) + 1;
+      if (blockSkipped > 0) {
+        if (isImprevisto) {
+          imprevistoBlocks++;
+          imprevistoDates.add(dt);
+        } else if (b.skipReason) {
+          exAdh[b.ex].reasons[b.skipReason] = (exAdh[b.ex].reasons[b.skipReason] || 0) + 1;
+        }
       }
 
       if (workDoneSets.length && ph !== 'warmup' && ph !== 'cooldown' && ph !== 'sport') {
         if (!exSessions[b.ex]) exSessions[b.ex] = [];
-        let maxE1rm = 0, topSet = workDoneSets[0], lastRir = '';
+        let maxE1rm = 0, topSet = workDoneSets[0], lastRir = '', lastScale = '';
         workDoneSets.forEach(s => {
           const load = (Number(s.w) || 0) + (cfg.bw ? bwKg : 0);
           const reps = Number(s.r) || 0;
           const e1rm = reps > 0 ? load * (1 + reps / 30) : load;
           if (e1rm >= maxE1rm) { maxE1rm = e1rm; topSet = s; }
-          if (s.rir !== '' && s.rir != null) lastRir = String(s.rir);
+          if (s.rir !== '' && s.rir != null) {
+            lastRir = String(s.rir);
+            lastScale = getSetEffortScale(s) || (state.settings.effortMode || 'RIR');
+          }
         });
-        exSessions[b.ex].push({ dt, e1rm: maxE1rm, topSet, lastRir });
+        exSessions[b.ex].push({ dt, e1rm: maxE1rm, topSet, lastRir, lastScale });
 
         if (cfg.uni) {
           workDoneSets.forEach(s => {
@@ -4730,11 +5690,32 @@ function computeDiagnosticsData(weeksBack = 8) {
         }
       }
     });
+
+    // Aggregate main session schedule & duration stats
+    if (dm.sessionStartTs && dm.sessionEndTs && dm.sessionEndTs > dm.sessionStartTs) {
+      const durMin = Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000);
+      if (durMin >= 5 && durMin <= 360) {
+        timedSessionsCount++;
+        totalTimedMin += durMin;
+        totalTimedWorkSets += dayMainWorkSets;
+        const rtObj = dm.routineId ? state.routines.find(r => r.id === dm.routineId) : null;
+        const rtKey = rtObj ? rtObj.name : 'Sesión libre';
+        if (!rtDurMap[rtKey]) rtDurMap[rtKey] = { name: rtKey, sumMin: 0, count: 0, workSets: 0 };
+        rtDurMap[rtKey].sumMin += durMin;
+        rtDurMap[rtKey].count++;
+        rtDurMap[rtKey].workSets += dayMainWorkSets;
+
+        const hr = new Date(dm.sessionStartTs).getHours();
+        const slot = hr < 12 ? slotStats.manana : (hr < 18 ? slotStats.tarde : slotStats.noche);
+        slot.sessions++;
+        slot.done += dayMainDone;
+        slot.planned += dayMainPlan;
+      }
+    }
   });
 
   const stagnant = [];
   const readyUp = [];
-  const effMode = state.settings.effortMode || 'RIR';
   Object.entries(exSessions).forEach(([exName, list]) => {
     if (list.length >= 3) {
       const recent = list.slice(-4);
@@ -4748,9 +5729,10 @@ function computeDiagnosticsData(weeksBack = 8) {
     const last = list[list.length - 1];
     if (last && last.lastRir) {
       const numR = parseFloat(last.lastRir);
-      const isEasy = effMode === 'RIR' ? (!isNaN(numR) && numR >= 3) : (!isNaN(numR) && numR <= 7);
+      const sc = last.lastScale || 'RIR';
+      const isEasy = sc === 'RIR' ? (!isNaN(numR) && numR >= 3) : (!isNaN(numR) && numR <= 7);
       if (isEasy) {
-        readyUp.push({ ex: exName, rir: last.lastRir, lastBrief: formatSetBrief(last.topSet, state.exercises[exName] || { type: 'wr' }) });
+        readyUp.push({ ex: exName, rir: `${last.lastRir} (${sc})`, lastBrief: formatSetBrief(last.topSet, state.exercises[exName] || { type: 'wr' }) });
       }
     }
   });
@@ -4776,11 +5758,17 @@ function computeDiagnosticsData(weeksBack = 8) {
       const doneS = b.sets.filter(s => s.done);
       if (!doneS.length) return;
       if (ph === 'sport' || isClimbingEx(cfg, b) || isSwimmingEx(cfg, b)) {
-        doneS.forEach(s => {
-          const mins = Math.round(parseTimeToSec(s.t) / 60);
-          if (isClimbingEx(cfg, b)) climbMin += (mins || 120);
-          else if (isSwimmingEx(cfg, b)) { swimMin += (mins || 60); swimM += (Number(s.d) || 0); }
-        });
+        if (b.startTs && b.endTs && b.endTs > b.startTs) {
+          const mins = Math.round((b.endTs - b.startTs) / 60000);
+          if (isClimbingEx(cfg, b)) climbMin += mins;
+          else if (isSwimmingEx(cfg, b)) { swimMin += mins; doneS.forEach(s => { swimM += (Number(s.d) || 0); }); }
+        } else {
+          doneS.forEach(s => {
+            const mins = Math.round(parseTimeToSec(s.t) / 60);
+            if (isClimbingEx(cfg, b)) climbMin += (mins || 120);
+            else if (isSwimmingEx(cfg, b)) { swimMin += (mins || 60); swimM += (Number(s.d) || 0); }
+          });
+        }
       } else if (ph === 'main') {
         const workN = doneS.filter(s => (s.st || 'E') !== 'W').length;
         if (['Espalda','Bíceps','Antebrazos'].includes(cfg.cat)) pullGripSets += workN;
@@ -4801,7 +5789,7 @@ function computeDiagnosticsData(weeksBack = 8) {
         skipped: v.skipped,
         done: v.done,
         planned: v.planned,
-        pct: Math.round((v.done / v.planned) * 100),
+        pct: v.planned ? Math.round((v.done / v.planned) * 100) : 0,
         topDow,
         reasonTxt
       };
@@ -4809,11 +5797,24 @@ function computeDiagnosticsData(weeksBack = 8) {
     .sort((a, b) => b.skipped - a.skipped || a.pct - b.pct)
     .slice(0, 10);
 
+  const routineDurations = Object.values(rtDurMap)
+    .map(r => ({ name: r.name, avgMin: Math.round(r.sumMin / r.count), count: r.count }))
+    .sort((a, b) => b.count - a.count);
+  const densitySetsPerHr = totalTimedMin >= 10 ? (totalTimedWorkSets / (totalTimedMin / 60)) : null;
+
   return {
     weeksBack, cutoff, today, allDates,
     totalPlanned, totalDone,
     adhPct: totalPlanned ? Math.round((totalDone / totalPlanned) * 100) : 0,
     dowStats, skippedRanking, stagnant, readyUp, asymmetries,
+    imprevisto: { sets: imprevistoSets, blocks: imprevistoBlocks, days: imprevistoDates.size },
+    schedule: {
+      timedSessionsCount,
+      avgMin: timedSessionsCount ? Math.round(totalTimedMin / timedSessionsCount) : null,
+      densitySetsPerHr,
+      routineDurations,
+      slots: Object.values(slotStats).filter(x => x.sessions > 0)
+    },
     cross: { pullGripSets, pushShoulderSets, climbMin, swimMin, swimM },
     contextCross: {
       pullAfterClimbPlan,
@@ -4846,14 +5847,19 @@ function copyDiagnosticSummary() {
   }
   const checkin = state.dayMeta?.[todayISO()]?.checkin || {};
   const lastBm = (state.bodyMetrics || []).slice(-1)[0];
+  const sc = diag.schedule;
   const lines = [
     `RESUMEN FITNOTES+ (Últimas ${diag.weeksBack} semanas: ${diag.cutoff} a ${diag.today})`,
     `• Sesiones: ${diag.allDates.length} · Adherencia: ${diag.totalDone}/${diag.totalPlanned} (${diag.adhPct}%)`,
     `• Frecuencia L–D: ${diag.dowStats.map(d => `${d.label}:${d.sessions}`).join(' | ')}`,
+    sc.timedSessionsCount ? `• Duración promedio: ${sc.avgMin} min (${sc.timedSessionsCount} ses. con horario)${sc.densitySetsPerHr ? ` · Densidad ${sc.densitySetsPerHr.toFixed(1)} series/h` : ''}` : '',
+    sc.routineDurations.length ? `• Por rutina: ${sc.routineDurations.map(r => `${r.name} ~${r.avgMin}m (n=${r.count})`).join('; ')}` : '',
+    sc.slots.length ? `• Por franja horaria: ${sc.slots.map(s => `${s.label}: ${s.sessions} ses. (${s.planned?Math.round(s.done/s.planned*100):0}%)`).join(' | ')}` : '',
     lastBm ? `• Composición corporal (${lastBm.date}): Peso ${lastBm.weight} kg${lastBm.mme!=null?` · MME ${lastBm.mme} kg`:''}${lastBm.fatPct!=null?` · Grasa ${lastBm.fatPct}%`:''}` : '',
     `• Volumen fraccional semana actual: ${ALL_MUSCLES.map(m => `${m} ${vol7[m].toFixed(1)}`).join(', ')}`,
     `• Carga 7d: Tirón/Agarre ${diag.cross.pullGripSets} series + Escalada ${diag.cross.climbMin} min | Empuje/Hombros ${diag.cross.pushShoulderSets} series + Natación ${diag.cross.swimMin} min (${diag.cross.swimM} m)`,
-    diag.skippedRanking.length ? `• Ejercicios más salteados: ${diag.skippedRanking.slice(0, 6).map(x => `${x.ex} (${x.skipped} pend. · ${x.pct}% · máx ${x.topDow}${x.reasonTxt?' · '+x.reasonTxt:''})`).join('; ')}` : `• Ejercicios salteados: ninguno`,
+    diag.skippedRanking.length ? `• Ejercicios más salteados (sin imprevistos): ${diag.skippedRanking.slice(0, 6).map(x => `${x.ex} (${x.skipped} pend. · ${x.pct}% · máx ${x.topDow}${x.reasonTxt?' · '+x.reasonTxt:''})`).join('; ')}` : `• Ejercicios salteados: ninguno`,
+    diag.imprevisto.blocks ? `• Interrupciones por imprevisto (aparte): ${diag.imprevisto.days} día(s), ${diag.imprevisto.blocks} ej. (${diag.imprevisto.sets} series)` : '',
     diag.readyUp.length ? `• Listos para subir carga: ${diag.readyUp.map(x => `${x.ex} (${x.lastBrief} @${x.rir})`).join('; ')}` : '',
     diag.stagnant.length ? `• Estancados (≥3 sesiones): ${diag.stagnant.map(x => `${x.ex} (${x.lastBrief})`).join('; ')}` : '',
     diag.asymmetries.length ? `• Asimetrías I/D: ${diag.asymmetries.map(x => `${x.ex} I:${x.avgL} vs D:${x.avgR} (menor ${x.weak})`).join('; ')}` : '',
@@ -5146,6 +6152,38 @@ function renderAnalyticsView() {
               <span class="mini-tag" style="color:${x.pct < 50 ? 'var(--red)' : 'var(--amber)'}">${x.done}/${x.planned}</span>
             </div>
           `).join('') : '<div style="font-size:12px;color:var(--muted)">✓ Sin series salteadas en las últimas semanas.</div>'}
+          ${diag.imprevisto.blocks ? `
+            <div style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);font-size:11.5px;color:var(--muted)">
+              🚪 <strong>Aparte · Imprevistos:</strong> ${diag.imprevisto.blocks} ej. (${diag.imprevisto.sets} series) en ${diag.imprevisto.days} día${diag.imprevisto.days===1?'':'s'} — excluidos del ranking.
+            </div>
+          ` : ''}
+        </div>
+
+        <div class="card">
+          <div class="card-title">🕒 Horarios y duración por rutina</div>
+          ${diag.schedule.timedSessionsCount ? `
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:8px;text-align:center">
+              <div style="background:var(--surface2);padding:7px;border-radius:8px">
+                <div style="font-size:10px;color:var(--muted)">Promedio sesión</div>
+                <div style="font-weight:800;color:var(--blue)">${diag.schedule.avgMin} min</div>
+              </div>
+              <div style="background:var(--surface2);padding:7px;border-radius:8px">
+                <div style="font-size:10px;color:var(--muted)">Densidad efectiva</div>
+                <div style="font-weight:800;color:var(--green)">${diag.schedule.densitySetsPerHr ? diag.schedule.densitySetsPerHr.toFixed(1) + ' ser/h' : '—'}</div>
+              </div>
+            </div>
+            ${diag.schedule.routineDurations.map(r => `
+              <div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04)">
+                <span>${esc(r.name)} <span style="color:var(--dim)">(${r.count})</span></span>
+                <strong>${r.avgMin} min</strong>
+              </div>
+            `).join('')}
+            ${diag.schedule.slots.length ? `
+              <div style="margin-top:8px;font-size:11.5px;color:var(--muted)">
+                ${diag.schedule.slots.map(s => `• <strong>${s.label}:</strong> ${s.sessions} ses. (${s.planned ? Math.round(s.done/s.planned*100) : 0}% cumplido)`).join('<br/>')}
+              </div>
+            ` : ''}
+          ` : '<div style="font-size:12px;color:var(--muted)">Usá <strong>▶ Empezar</strong> y <strong>⏹ Finalizar</strong> en tus sesiones para ver promedios de duración, densidad y rendimiento por franja horaria.</div>'}
         </div>
 
         <div class="card">
@@ -5293,7 +6331,7 @@ function renderLibraryView() {
               <div style="font-size:11px;color:var(--muted)">${r.items.length} ejercicios · ${r.items.reduce((a,x)=>a+(x.sets?x.sets.length:(x.count||3)),0)} series</div>
             </div>
             <div style="display:flex;gap:5px">
-              <button class="chip-btn green" onclick="loadRoutineToDate(${jsArg(r.id)},true);switchTab('workout')">Cargar</button>
+              <button class="chip-btn green" onclick="switchTab('workout');openRoutineSelectModal(${jsArg(r.id)},true)">Cargar</button>
               <button class="ex-tbtn" onclick="openRoutineEditorModal(${jsArg(r.id)})" title="Editar rutina">✎</button>
               <button class="ex-tbtn" onclick="deleteRoutine(${i})" title="Eliminar rutina">🗑</button>
             </div>
@@ -5633,10 +6671,12 @@ function renderSettingsView() {
       <div class="card">
         <div class="card-title">
           <span>🏋️ Sesión y Timers</span>
-          <button class="help-q-btn" onclick="openSeriesHelpModal()" title="Guía de series y RIR">?</button>
         </div>
         <div class="field-row">
-          <div class="field-lbl">Escala de esfuerzo</div>
+          <div style="display:flex;align-items:center;gap:6px">
+            <div class="field-lbl">Escala de esfuerzo</div>
+            <button class="help-q-btn" onclick="openEffortHelpModal()" title="Diferencia entre RIR y RPE">?</button>
+          </div>
           <select onchange="state.settings.effortMode=this.value;persistState();renderWorkoutView();">
             <option value="RIR" ${s.effortMode==='RIR'?'selected':''}>RIR</option>
             <option value="RPE" ${s.effortMode==='RPE'?'selected':''}>RPE</option>
@@ -5675,7 +6715,7 @@ function renderSettingsView() {
       <div class="card">
         <div class="card-title">
           <span>📜 Historial de versiones</span>
-          <button class="chip-btn" onclick="openChangelogModal()">Ver v2.8</button>
+          <button class="chip-btn" onclick="openChangelogModal()">Ver v2.9</button>
         </div>
       </div>
     </div>
@@ -5684,6 +6724,18 @@ function renderSettingsView() {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.9',
+      items: [
+        'Inicio y finalización de sesión con hora exacta (HH:MM) editables a mano, inicio automático al marcar la primera serie y cierre guiado para pendientes con motivo 🚪 Imprevisto en 1 toque y resumen final con subida directa a Drive.',
+        'Turnos independientes en el mismo día: la sesión principal de gimnasio y cada actividad en Otras actividades (escalada, natación) registran sus propios horarios de inicio y fin sin mezclarse.',
+        'Timer de descanso automático en ámbar debajo del reloj de sesión: arranca solo al completar series de entrenamiento (con mitad del descanso habitual en series W, sin dispararse entre ejercicios intermedios de superserie), suena al llegar a 00:00, pasa a rojo contando hacia arriba si te pasás y se frena con ▶ Arranqué serie.',
+        'Selección parcial con casillas al usar Cargar rutina y Copiar día (desvinculando superseries incompletas automáticamente).',
+        'Calendario mejorado: círculo lleno cuando terminaste al menos un ejercicio completo del grupo muscular y círculo vacío cuando quedó pendiente.',
+        'Botón ↩ Deshacer (5 s) al borrar series o quitar ejercicios, candado de solo lectura 🔒 en días pasados, barra rápida − / + al editar peso o reps, atajo + Aprox. (50/70/85 %) y aviso discreto de récord personal 🏆 PR.',
+        'Columna EffortScale (RIR/RPE) guardada por serie, horarios y motivos exportados al CSV, estadísticas de duración/franja horaria e imprevistos separados en Diagnóstico, ayudas ? reubicadas, botón ⬇ movido solo a Ajustes y corrección del cambio Cronómetro → Intervalos en Timer.'
+      ]
+    },
     {
       v: 'v2.8',
       items: [
@@ -5756,10 +6808,13 @@ function csvEsc(v) {
 
 function buildCSVString() {
   const lines = [
-    'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment,Completed,SetType,Effort,LeftReps,RightReps,Partials,BodyweightAddedKg,SupersetGroup,SupersetOrder,SupersetRound,Phase,InclinePct,SpeedKmh,SportDetail'
+    'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment,Completed,SetType,Effort,EffortScale,LeftReps,RightReps,Partials,BodyweightAddedKg,SupersetGroup,SupersetOrder,SupersetRound,Phase,InclinePct,SpeedKmh,SportDetail,SkipReason,SessionStart,SessionEnd'
   ];
   Object.keys(state.workouts).sort().forEach(dt => {
     const bwKg = getBodyweightForDate(dt);
+    const dm = state.dayMeta?.[dt] || {};
+    const mainStart = dm.sessionStartTs ? formatClockHHMM(dm.sessionStartTs) : '';
+    const mainEnd = dm.sessionEndTs ? formatClockHHMM(dm.sessionEndTs) : '';
     const dayBlocks = state.workouts[dt] || [];
     const ssByIdx = getDaySupersetMeta(dayBlocks).byIdx;
     dayBlocks.forEach((b, bIdx) => {
@@ -5768,10 +6823,13 @@ function buildCSVString() {
       const ssMeta = ssByIdx[bIdx] || null;
       const ssGroup = (ssMeta && ssMeta.size >= 2) ? ('SS-' + ssMeta.ss) : '';
       const ssOrder = (ssMeta && ssMeta.size >= 2) ? `${ssMeta.pos + 1}/${ssMeta.size}` : '';
-      const phaseCsv = PHASE_META[getBlockPhase(b)].csv;
+      const ph = getBlockPhase(b);
+      const phaseCsv = PHASE_META[ph].csv;
       const wu = getExWeightUnit(cfg);
       const du = getExDistUnit(cfg);
       const bwMode = getExBwMode(cfg);
+      const rowStart = ph === 'sport' ? (b.startTs ? formatClockHHMM(b.startTs) : '') : mainStart;
+      const rowEnd = ph === 'sport' ? (b.endTs ? formatClockHHMM(b.endTs) : '') : mainEnd;
       b.sets.forEach((s, sIdx) => {
         const w = m.w && s.w != null ? s.w : (cfg.type === 'wr' ? '0.0' : '');
         const wUnit = w !== '' ? wu : '';
@@ -5786,11 +6844,14 @@ function buildCSVString() {
           s.routes != null && s.routes !== '' ? `Bloques:${s.routes}` : '',
           s.style ? `Estilo:${s.style}` : ''
         ].filter(Boolean).join(' | ');
+        const effScale = (s.rir !== '' && s.rir != null) ? (getSetEffortScale(s) || 'RIR') : '';
+        const skipVal = !s.done && b.skipReason ? b.skipReason : '';
         const row = [
           dt, b.ex, cfg.cat, w, wUnit, reps, dist, dUnit, tm, s.com || '',
           s.done ? 'YES' : 'NO',
           s.st || 'E',
           s.rir || '',
+          effScale,
           s.rL != null ? s.rL : '',
           s.rR != null ? s.rR : '',
           s.p != null ? s.p : '',
@@ -5801,7 +6862,10 @@ function buildCSVString() {
           phaseCsv,
           s.inc != null ? s.inc : '',
           s.spd != null ? s.spd : '',
-          sportDet
+          sportDet,
+          skipVal,
+          rowStart,
+          rowEnd
         ];
         lines.push(row.map(csvEsc).join(','));
       });
@@ -6052,7 +7116,8 @@ function serializeStateCompact(st) {
           if (s.com) cs.com = s.com;
           if (s.done) cs.done = 1;
           if (s.st && s.st !== 'E') cs.st = s.st;
-          if (s.rir) cs.rir = s.rir;
+          if (s.rir) { cs.rir = s.rir; if (s.effScale) cs.effScale = s.effScale; }
+          if (s.pr) cs.pr = s.pr;
           return cs;
         })
       };
@@ -6060,6 +7125,8 @@ function serializeStateCompact(st) {
       if (b.phase) cb.phase = b.phase;
       if (b.rest != null) cb.rest = b.rest;
       if (b.skipReason) cb.skipReason = b.skipReason;
+      if (b.startTs) cb.startTs = b.startTs;
+      if (b.endTs) cb.endTs = b.endTs;
       return cb;
     });
   });
@@ -6269,6 +7336,7 @@ function connectAndSyncDrive(dir) {
 
 /* -------------------- Navigation, Modals & Toast -------------------- */
 function switchTab(tab) {
+  hideQuickStepper();
   currentTab = tab;
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById('view-' + tab).classList.add('active');
@@ -6313,7 +7381,7 @@ function runToastAction() {
   if (el) el.classList.remove('show', 'has-action');
   if (cb) cb();
 }
-function showToast(msg, action = null) {
+function showToast(msg, action = null, durationMs = null) {
   const el = document.getElementById('toast');
   clearTimeout(toastTimer);
   _toastActionCb = null;
@@ -6322,11 +7390,11 @@ function showToast(msg, action = null) {
     _toastActionCb = action.onClick;
     el.innerHTML = `<span>${esc(msg)}</span><button class="toast-action-btn" onclick="runToastAction()">${esc(action.label)}</button>`;
     el.classList.add('has-action', 'show');
-    toastTimer = setTimeout(() => { el.classList.remove('show', 'has-action'); _toastActionCb = null; }, 4800);
+    toastTimer = setTimeout(() => { el.classList.remove('show', 'has-action'); _toastActionCb = null; }, durationMs || 4800);
   } else {
     el.textContent = msg;
     el.classList.add('show');
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+    toastTimer = setTimeout(() => el.classList.remove('show'), durationMs || 2600);
   }
 }
 
