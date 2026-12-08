@@ -421,14 +421,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   width: 100%; max-width: 540px; z-index: 60;
   background: rgba(8,10,14,.96); backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
-  display: grid; grid-template-columns: repeat(5, 1fr);
-  padding: 6px 4px calc(6px + var(--safe-b));
+  display: grid; grid-template-columns: repeat(6, 1fr);
+  padding: 6px 2px calc(6px + var(--safe-b));
 }
 .nav-item {
   display: flex; flex-direction: column; align-items: center; gap: 2px;
-  padding: 4px 2px; color: var(--muted); font-size: 10px; font-weight: 600;
+  padding: 4px 1px; color: var(--muted); font-size: 9.5px; font-weight: 600;
 }
-.nav-item .ni-ic { font-size: 18px; line-height: 1.1; }
+.nav-item .ni-ic { font-size: 17px; line-height: 1.1; }
 .nav-item.active { color: var(--green); }
 
 /* Cards & Sections for other views */
@@ -543,6 +543,127 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .guide-box ol { margin: 6px 0 0; padding-left: 18px; }
 .guide-box li { margin-bottom: 4px; }
 .guide-box code { background: #000; padding: 1px 5px; border-radius: 4px; color: #93c5fd; font-size: 11px; }
+
+/* v2.8 Additions: RIR-less set row, actionable toast, session clock, prog-up, skip reason, Tabata OLED & Desktop Wide */
+.set-row.no-rir { grid-template-columns: 28px 1fr auto; }
+.sync-pill.pending { border-color: rgba(245,158,11,.55); background: var(--amber-bg); color: #fcd34d; }
+.sync-dot.pending { background: var(--amber); }
+
+.session-pill {
+  display: none; align-items: center; gap: 4px; font-size: 11px; font-weight: 700;
+  font-variant-numeric: tabular-nums; padding: 4px 8px; border-radius: 999px;
+  background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+  white-space: nowrap;
+}
+.session-pill.active { display: inline-flex; }
+.session-pill.warn { border-color: var(--amber); color: #fcd34d; background: var(--amber-bg); }
+.session-pill.over { border-color: var(--red); color: #fca5a5; background: var(--red-bg); }
+
+.prog-up {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 900;
+  background: var(--green-bg); color: var(--green); border: 1px solid rgba(16,185,129,.45);
+  flex-shrink: 0;
+}
+.skip-tag {
+  font-size: 10.5px; padding: 3px 7px; border-radius: 7px;
+  background: var(--amber-bg); border: 1px solid rgba(245,158,11,.4);
+  color: #fcd34d; font-weight: 700;
+}
+
+#toast.has-action {
+  pointer-events: auto; display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px 8px 14px;
+}
+.toast-action-btn {
+  padding: 5px 9px; border-radius: 8px; background: var(--green); color: #022c22;
+  font-size: 11.5px; font-weight: 800; white-space: nowrap;
+}
+
+.seg-tabs.five { grid-template-columns: repeat(5, 1fr); gap: 3px; }
+.seg-tabs.five .seg-btn { font-size: 10.5px; padding: 8px 2px; }
+
+/* Fullscreen OLED Interval Timer & Stopwatch (readable at 2m+) */
+#tabataFullscreen {
+  position: fixed; inset: 0; background: #000000; z-index: 960;
+  display: none; flex-direction: column; justify-content: space-between;
+  padding: max(18px, env(safe-area-inset-top, 18px)) 16px max(20px, var(--safe-b));
+  text-align: center; user-select: none;
+}
+#tabataFullscreen.active { display: flex; }
+.iv-top-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.iv-prog-name { font-size: 14px; font-weight: 800; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.iv-total-rem { font-size: 13px; font-weight: 700; color: var(--dim); font-variant-numeric: tabular-nums; }
+.iv-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.iv-phase-lbl {
+  font-size: clamp(22px, 6vw, 38px); font-weight: 900; letter-spacing: 3px; text-transform: uppercase;
+}
+.iv-big-clock {
+  font-size: clamp(84px, 24vw, 185px); font-weight: 900; line-height: 0.96;
+  font-variant-numeric: tabular-nums; letter-spacing: 2px;
+}
+.iv-round-lbl {
+  font-size: clamp(18px, 4.8vw, 28px); font-weight: 800; color: #94a3b8; margin-top: 4px;
+}
+.iv-bar-wrap {
+  width: min(92%, 520px); height: 6px; background: #141820; border-radius: 99px; overflow: hidden; margin-top: 8px;
+}
+.iv-bar-fill { height: 100%; width: 0%; transition: width .2s linear; }
+.iv-laps {
+  max-height: 82px; overflow-y: auto; width: min(90%, 340px); margin-top: 8px;
+  font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.iv-controls {
+  display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+}
+.iv-ctrl-btn {
+  min-width: 56px; height: 50px; padding: 0 16px; border-radius: 14px;
+  background: #11151d; border: 1px solid #232b38; color: #cbd5e1;
+  font-size: 15px; font-weight: 800;
+}
+.iv-ctrl-btn.primary { min-width: 140px; background: #0c261d; border-color: #10b981; color: #34d399; }
+.iv-ctrl-btn.danger { background: #220b0e; border-color: #7f1d1d; color: #fca5a5; }
+
+#tabataFullscreen.phase-prep .iv-phase-lbl, #tabataFullscreen.phase-prep .iv-big-clock { color: #f59e0b; }
+#tabataFullscreen.phase-prep .iv-bar-fill { background: #f59e0b; }
+#tabataFullscreen.phase-work .iv-phase-lbl, #tabataFullscreen.phase-work .iv-big-clock { color: #10b981; }
+#tabataFullscreen.phase-work .iv-bar-fill { background: #10b981; }
+#tabataFullscreen.phase-rest .iv-phase-lbl, #tabataFullscreen.phase-rest .iv-big-clock { color: #3b82f6; }
+#tabataFullscreen.phase-rest .iv-bar-fill { background: #3b82f6; }
+#tabataFullscreen.phase-blockrest .iv-phase-lbl, #tabataFullscreen.phase-blockrest .iv-big-clock { color: #a855f7; }
+#tabataFullscreen.phase-blockrest .iv-bar-fill { background: #a855f7; }
+#tabataFullscreen.phase-done .iv-phase-lbl, #tabataFullscreen.phase-done .iv-big-clock { color: #34d399; }
+#tabataFullscreen.phase-done .iv-bar-fill { background: #34d399; }
+#tabataFullscreen.phase-stopwatch .iv-phase-lbl { color: #94a3b8; }
+#tabataFullscreen.phase-stopwatch .iv-big-clock { color: #f1f5f9; }
+#tabataFullscreen.phase-stopwatch .iv-bar-fill { background: #38bdf8; }
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .iv-big-clock { font-size: clamp(92px, 34vh, 210px); }
+  .iv-phase-lbl { font-size: 20px; }
+  .iv-round-lbl { font-size: 16px; margin-top: 0; }
+  .iv-ctrl-btn { height: 42px; font-size: 13px; }
+}
+
+/* Desktop Wide Layout (>= 900px) — keeps mobile untouched */
+@media (min-width: 900px) {
+  #app { max-width: 1120px; padding-left: 16px; padding-right: 16px; }
+  .bottom-nav { max-width: 1120px; }
+  .modal-sheet { max-width: 680px; }
+  .desktop-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px; align-items: start;
+  }
+  .desktop-grid .span-2 { grid-column: 1 / -1; }
+  .phase-cards-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px; align-items: start;
+  }
+  .phase-cards-grid .ex-card { margin-bottom: 0; }
+  .phase-cards-grid .inline-timer,
+  .phase-cards-grid .ss-connector { grid-column: 1 / -1; }
+}
+
 </style>
 </head>
 <body>
@@ -557,23 +678,47 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   <div class="sleep-hint">Tocá en cualquier parte para volver</div>
 </div>
 
+<!-- Fullscreen OLED Interval Timer & Stopwatch -->
+<div id="tabataFullscreen">
+  <div class="iv-top-bar">
+    <div class="iv-prog-name" id="ivFsName">Intervalos</div>
+    <div class="iv-total-rem" id="ivFsTotal">00:00</div>
+  </div>
+  <div class="iv-center">
+    <div class="iv-phase-lbl" id="ivFsPhase">PREPARATE</div>
+    <div class="iv-big-clock" id="ivFsClock">00:10</div>
+    <div class="iv-round-lbl" id="ivFsRound">Ciclo 1 / 8</div>
+    <div class="iv-bar-wrap"><div class="iv-bar-fill" id="ivFsBar"></div></div>
+    <div class="iv-laps" id="ivFsLaps" style="display:none"></div>
+  </div>
+  <div class="iv-controls" id="ivFsControls">
+    <button class="iv-ctrl-btn" id="ivFsPrevBtn" onclick="ivStepPhase(-1)" title="Intervalo anterior">‹</button>
+    <button class="iv-ctrl-btn primary" id="ivFsPauseBtn" onclick="ivTogglePause()">⏸ Pausar</button>
+    <button class="iv-ctrl-btn" id="ivFsNextBtn" onclick="ivStepPhase(1)" title="Siguiente intervalo">›</button>
+    <button class="iv-ctrl-btn danger" onclick="ivStopFullscreen()">✕ Salir</button>
+  </div>
+</div>
+
 <div id="app">
   <!-- Sticky Topbar -->
   <header class="topbar">
     <div class="topbar-row">
       <div class="brand">
         <span>FitNotes+</span>
-        <button class="brand-badge" onclick="openChangelogModal()" title="Ver historial de cambios (Changelog)">v2.7</button>
-        <button class="sync-pill" onclick="switchTab('settings')" title="Estado de sincronización">
+        <button class="brand-badge" onclick="openChangelogModal()" title="Ver historial de cambios">v2.8</button>
+        <button class="sync-pill" id="syncPillBtn" onclick="onSyncPillClick()" title="Sincronizar con Google Drive">
           <span class="sync-dot" id="syncDot"></span>
           <span id="syncText">Local</span>
+        </button>
+        <button class="session-pill" id="sessionClockPill" onclick="openSessionClockModal()" title="Duración de la sesión / Tope horario">
+          <span id="sessionClockTxt">00:00</span>
         </button>
       </div>
       <div class="top-actions">
         <button class="icon-btn" id="btnWake" onclick="toggleWakeLock()" title="Pantalla activa + ahorro OLED">☀</button>
-        <button class="icon-btn" id="btnSleep" onclick="enterOledSleep()" title="Modo Reposo OLED (ahorro máximo)">☾</button>
-        <button class="icon-btn" id="btnTimerOpen" onclick="openTimerModal()" title="Temporizador de descanso">⏱</button>
-        <button class="icon-btn" onclick="exportCSV(false)" title="Exportar CSV (con estado Completado)">⬇</button>
+        <button class="icon-btn" id="btnSleep" onclick="enterOledSleep()" title="Modo Reposo OLED">☾</button>
+        <button class="icon-btn" id="btnTimerOpen" onclick="openTimerModal()" title="Temporizador de descanso y tope de sesión">⏱</button>
+        <button class="icon-btn" onclick="exportCSV(false)" title="Exportar CSV">⬇</button>
       </div>
     </div>
 
@@ -586,33 +731,38 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
         <button class="today-jump-btn" id="btnTodayJump" style="display:none" onclick="selectDate(todayISO())">Hoy</button>
         <button class="date-nav-btn" onclick="shiftDate(1)">›</button>
       </div>
-      <div class="week-strip" id="weekStrip"></div>
     </div>
   </header>
 
   <!-- Fallback Timer Slot (when started manually without a specific exercise card) -->
   <div id="topTimerSlot" style="padding:8px 12px 0;display:none"></div>
 
-  <!-- VIEW 1: WORKOUT -->
+  <!-- VIEW 1: SESSION -->
   <section id="view-workout" class="view active"></section>
 
-  <!-- VIEW 2: CALENDAR -->
+  <!-- VIEW 2: INTERVAL TIMER & STOPWATCH -->
+  <section id="view-timer" class="view"></section>
+
+  <!-- VIEW 3: CALENDAR -->
   <section id="view-calendar" class="view"></section>
 
-  <!-- VIEW 3: ANALYTICS & TOOLS -->
+  <!-- VIEW 4: ANALYTICS & TOOLS -->
   <section id="view-analytics" class="view"></section>
 
-  <!-- VIEW 4: EXERCISES & ROUTINES -->
+  <!-- VIEW 5: ROUTINES & EXERCISES -->
   <section id="view-library" class="view"></section>
 
-  <!-- VIEW 5: SETTINGS & DRIVE SYNC -->
+  <!-- VIEW 6: SETTINGS & DRIVE SYNC -->
   <section id="view-settings" class="view"></section>
 </div>
 
-<!-- Bottom Nav -->
+<!-- Bottom Nav (6 tabs) -->
 <nav class="bottom-nav">
   <button class="nav-item active" data-tab="workout" onclick="switchTab('workout')">
-    <span class="ni-ic">🏋️</span><span>Entreno</span>
+    <span class="ni-ic">🏋️</span><span>Sesión</span>
+  </button>
+  <button class="nav-item" data-tab="timer" onclick="switchTab('timer')">
+    <span class="ni-ic">⏱</span><span>Timer</span>
   </button>
   <button class="nav-item" data-tab="calendar" onclick="switchTab('calendar')">
     <span class="ni-ic">📅</span><span>Calendario</span>
@@ -659,31 +809,37 @@ const IDB_NAME = 'FitNotesPlusDB';
 const IDB_STORE = 'state';
 const IDB_KEY = 'main';
 
+// Paleta PPL + Core + Bloques complementarios
 const CAT_COLORS = {
-  'Piernas': '#3b82f6',
-  'Espalda': '#10b981',
-  'Pecho': '#ef4444',
-  'Hombros': '#f59e0b',
-  'Bíceps': '#a855f7',
-  'Tríceps': '#ec4899',
-  'Abdominales': '#06b6d4',
-  'Antebrazos': '#84cc16',
-  'Movilidad': '#64748b',
-  'Estiramiento': '#8b5cf6',
-  'Cardio': '#f97316',
-  'Escalada': '#06b6d4',
-  'Natación': '#0ea5e9',
-  'Desafíos': '#eab308'
+  'Pecho': '#ef4444',       // Empuje · rojo coral
+  'Hombros': '#f97316',     // Empuje · naranja
+  'Tríceps': '#fb7185',     // Empuje · rosa salmón
+  'Espalda': '#10b981',     // Tirón · esmeralda
+  'Bíceps': '#34d399',      // Tirón · verde menta
+  'Antebrazos': '#84cc16',  // Tirón · lima
+  'Piernas': '#3b82f6',     // Piernas · azul eléctrico
+  'Abdominales': '#06b6d4', // Core · cian / turquesa
+  'Movilidad': '#f59e0b',   // Entrada en calor · ámbar
+  'Estiramiento': '#a855f7',// Vuelta a la calma · violeta
+  'Cardio': '#eab308',      // Cardio · amarillo mostaza
+  'Natación': '#38bdf8',    // Otras actividades · celeste agua
+  'Escalada': '#47768c',    // Otras actividades · gris azulado / petróleo
+  'Desafíos': '#d97706'
 };
-const ALL_MUSCLES = ['Piernas','Espalda','Pecho','Hombros','Bíceps','Tríceps','Abdominales','Antebrazos'];
+const ALL_MUSCLES = ['Pecho','Hombros','Tríceps','Espalda','Bíceps','Antebrazos','Piernas','Abdominales'];
 const SET_TYPES = ['W','E','D','M','F'];
 const SET_TYPE_INFO = {
-  W: { label: 'Aproximación (Warm-up)', short: 'W', desc: 'Series livianas para entrar en calor. Se excluyen del volumen semanal y récords.' },
+  W: { label: 'Aproximación', short: 'W', desc: 'Series livianas para entrar en calor. Se excluyen del volumen semanal y récords.' },
   E: { label: 'Efectiva', short: 'E', desc: 'Series principales de trabajo (en pantalla se numeran 1, 2, 3...).' },
   D: { label: 'Drop Set', short: 'D', desc: 'Al terminar, bajás peso de inmediato y seguís sin descansar.' },
   M: { label: 'Myo-rep', short: 'M', desc: 'Serie exigente seguida de mini-series cortas con 10–15 s de pausa.' },
   F: { label: 'Al Fallo', short: 'F', desc: 'Serie llevada hasta no poder completar otra repetición con buena técnica.' }
 };
+const SKIP_REASONS = [
+  { key: 'tiempo',   label: '⏱ Tiempo' },
+  { key: 'fatiga',   label: '😮‍💨 Fatiga' },
+  { key: 'molestia', label: '🩹 Molestia' }
+];
 const SS_LETTERS = ['A','B','C','D','E','F','G','H'];
 const SS_COLORS = {
   A: '#06b6d4',
@@ -709,19 +865,21 @@ let librarySearch = '';
 let libraryCat = 'Todas';
 const PHASE_LIST = ['warmup', 'main', 'cooldown', 'sport'];
 const PHASE_META = {
-  warmup:   { label: 'Entrada en calor',    short: 'Calor',   icon: '🔥', color: '#f59e0b', csv: 'Warmup' },
-  main:     { label: 'Entrenamiento',       short: 'Entreno', icon: '🏋️', color: '#10b981', csv: 'Workout' },
-  cooldown: { label: 'Vuelta a la calma',   short: 'Calma',   icon: '🧘', color: '#a855f7', csv: 'Cooldown' },
-  sport:    { label: 'Escalada / Natación', short: 'Esc/Nat', icon: '🧗', color: '#0ea5e9', csv: 'Sport' }
+  warmup:   { label: 'Entrada en calor',  short: 'Calor',  icon: '🔥', color: '#f59e0b', csv: 'Warmup' },
+  main:     { label: 'Entrenamiento',     short: 'Sesión', icon: '🏋️', color: '#10b981', csv: 'Workout' },
+  cooldown: { label: 'Vuelta a la calma', short: 'Calma',  icon: '🧘', color: '#a855f7', csv: 'Cooldown' },
+  sport:    { label: 'Otras actividades', short: 'Otras',  icon: '🧗', color: '#38bdf8', csv: 'Sport' }
 };
 const METRIC_DEFS = [
-  ['w',   'Peso (kg / lb)'],
+  ['w',   'Peso (kg)'],
   ['r',   'Repeticiones'],
   ['t',   'Tiempo (mm:ss / hh:mm:ss)'],
   ['d',   'Distancia (m / km)'],
   ['inc', 'Pendiente (%)'],
   ['spd', 'Velocidad (km/h)']
 ];
+let progressMetricMode = 'abs'; // 'abs' | 'rel' (fuerza relativa × PC)
+let timerTabSub = 'intervals';  // 'intervals' | 'stopwatch'
 let collapsedGroups = { warmup: false, main: false, cooldown: false, sport: false };
 // Completed blocks auto-collapse by default unless block._expanded is toggled true
 let pendingScrollBlockIdx = null;
@@ -733,13 +891,16 @@ function debounceFn(key, fn, wait = 280) {
 
 // Timer state (timestamp-based for background accuracy)
 let timer = {
-  mode: 'idle', // 'idle' | 'prep' | 'exercise' | 'rest' | 'active'
+  mode: 'idle', // 'idle' | 'prep' | 'exercise' | 'switch_side' | 'exercise_r' | 'rest' | 'active'
   startTs: 0,
   targetSec: 90,
   exerciseName: '',
   blockIdx: null,
   setIdx: null,
   date: '',
+  exTargetSec: 30,
+  exRightSec: 0,
+  isUniTimer: false,
   chainRestSec: 0,
   prepLastBeep: -1,
   overtimeAlerted: false,
@@ -792,17 +953,25 @@ async function idbSet(key, val) {
   });
 }
 
+function defaultIntervalPresets() {
+  return [
+    { id: 'iv_tabata', name: 'Tabata 20/10', prepSec: 10, workSec: 20, restSec: 10, cycles: 8, blocks: 1, blockRestSec: 60 },
+    { id: 'iv_emom',   name: 'Intervalos 1 min × 10', prepSec: 10, workSec: 60, restSec: 0, cycles: 10, blocks: 1, blockRestSec: 0 },
+    { id: 'iv_block',  name: 'Bloque continuo 12 min', prepSec: 10, workSec: 720, restSec: 0, cycles: 1, blocks: 1, blockRestSec: 0 }
+  ];
+}
+
 function defaultSettings() {
   return {
     bodyweightKg: 70,
     defaultRestSec: 90,
     overtimeGraceSec: 30,
     effortMode: 'RIR', // 'RIR' | 'RPE'
+    sessionLimitMin: 0, // 0 = sin tope horario
     wakeLockEnabled: true,
     oledDimOpacity: 0.22,
     soundEnabled: true,
     vibrateEnabled: true,
-    bgTimerKeepalive: true,
     chainRestAfterExTimer: true,
     groupWarmupStretch: true,
     supersetRestAtEnd: true,
@@ -874,7 +1043,9 @@ function unpackSeed() {
     exercises,
     workouts,
     routines: raw.routines || [],
-    dayMeta: {}
+    dayMeta: {},
+    bodyMetrics: [],
+    intervalPresets: defaultIntervalPresets()
   };
 }
 
@@ -888,6 +1059,11 @@ function migrateState(loaded) {
   if (!loaded.workouts) loaded.workouts = {};
   if (!loaded.routines) loaded.routines = [];
   if (!loaded.dayMeta) loaded.dayMeta = {};
+  if (!Array.isArray(loaded.bodyMetrics)) loaded.bodyMetrics = [];
+  if (!Array.isArray(loaded.intervalPresets) || !loaded.intervalPresets.length) {
+    loaded.intervalPresets = defaultIntervalPresets();
+  }
+  delete loaded.settings.bgTimerKeepalive;
   // Ensure starter Escalada & Natación exercises exist in catalog for quick access
   if (!loaded.exercises['Bouldering / Escalada']) {
     loaded.exercises['Bouldering / Escalada'] = {
@@ -903,6 +1079,7 @@ function migrateState(loaded) {
   }
   Object.values(loaded.exercises).forEach(ex => {
     if (!ex.metrics) ex.metrics = typeToMetrics(ex.type || 'wr');
+    ex.wUnit = 'kgs'; // 100% métrico
   });
   // Normalize compact sets (from fast Drive backups) back into full set objects
   Object.keys(loaded.workouts).forEach(dt => {
@@ -918,6 +1095,8 @@ function migrateState(loaded) {
         p: s.p !== undefined ? s.p : null,
         d: s.d !== undefined ? s.d : null,
         t: s.t !== undefined ? s.t : null,
+        tL: s.tL !== undefined ? s.tL : null,
+        tR: s.tR !== undefined ? s.tR : null,
         inc: s.inc !== undefined ? s.inc : null,
         spd: s.spd !== undefined ? s.spd : null,
         grade: s.grade || '',
@@ -951,7 +1130,10 @@ async function flushPersist() {
 }
 function persistState(triggerDrive = true) {
   state.updatedAt = Date.now();
-  if (triggerDrive) hasDrivePendingChanges = true;
+  if (triggerDrive) {
+    hasDrivePendingChanges = true;
+    updateSyncBadge();
+  }
   clearTimeout(saveDebounce);
   saveDebounce = setTimeout(async () => {
     try {
@@ -1148,9 +1330,59 @@ function getExMetrics(cfg) {
   if (cfg.metrics) return cfg.metrics;
   return typeToMetrics(cfg.type || 'wr');
 }
-function getExWeightUnit(cfg) { return (cfg && cfg.wUnit === 'lbs') ? 'lbs' : 'kgs'; }
-function getExWeightShort(cfg) { return (cfg && cfg.wUnit === 'lbs') ? 'lb' : 'kg'; }
+function getExWeightUnit() { return 'kgs'; }
+function getExWeightShort() { return 'kg'; }
 function getExDistUnit(cfg) { return (cfg && cfg.dUnit === 'km') ? 'km' : 'm'; }
+function getBodyweightForDate(iso) {
+  const list = state?.bodyMetrics;
+  if (Array.isArray(list) && list.length) {
+    const targetMs = parseISO(iso || todayISO()).getTime();
+    let best = list[0];
+    let bestDiff = Math.abs(parseISO(best.date).getTime() - targetMs);
+    for (let i = 1; i < list.length; i++) {
+      const dMs = parseISO(list[i].date).getTime();
+      const diff = Math.abs(dMs - targetMs);
+      if (diff < bestDiff || (diff === bestDiff && dMs <= targetMs)) {
+        best = list[i];
+        bestDiff = diff;
+      }
+    }
+    if (best && Number(best.weight) > 0) return Number(best.weight);
+  }
+  return Number(state?.settings?.bodyweightKg) || 70;
+}
+function shouldShowRir(block, cfg) {
+  if (getBlockPhase(block) !== 'main') return false;
+  const c = cfg?.cat || '';
+  if (['Cardio', 'Movilidad', 'Estiramiento', 'Escalada', 'Natación'].includes(c)) return false;
+  return true;
+}
+function isReadyToProgress(block, cfg, prev) {
+  if (!prev || !prev.sets || !prev.sets.length) return false;
+  if (!shouldShowRir(block, cfg)) return false;
+  const work = prev.sets.filter(s => (s.st || 'E') !== 'W');
+  if (!work.length) return false;
+  const effMode = state?.settings?.effortMode || 'RIR';
+  let lastRirStr = '';
+  work.forEach(s => { if (s.rir !== '' && s.rir != null) lastRirStr = String(s.rir); });
+  if (!lastRirStr) return false;
+  const numR = parseFloat(lastRirStr);
+  if (isNaN(numR)) return false;
+
+  // Check if repRange target was met with RIR >= 2 (or RPE <= 8)
+  const rr = (cfg?.repRange || '').trim();
+  if (rr) {
+    const nums = rr.match(/\d+/g);
+    if (nums && nums.length) {
+      const topTarget = parseInt(nums[nums.length - 1], 10);
+      const lastReps = Number(work[work.length - 1].r) || 0;
+      const comfy = effMode === 'RIR' ? numR >= 2 : numR <= 8;
+      if (lastReps >= topTarget && comfy) return true;
+    }
+  }
+  // Even without repRange, RIR >= 3 (or RPE <= 7) signals readiness to increase load
+  return effMode === 'RIR' ? numR >= 3 : numR <= 7;
+}
 function getExBwMode(cfg) {
   if (!cfg) return 'none';
   if (cfg.bwMode) return cfg.bwMode;
@@ -1203,7 +1435,13 @@ function formatSetBrief(s, exCfg) {
     }
   }
   if (m.d) parts.push(`${s.d ?? 0}${du}`);
-  if (m.t) parts.push(tDisp);
+  if (m.t) {
+    if (exCfg?.uni && (s.tL || s.tR)) {
+      parts.push(`I:${formatTimeForInput(s.tL||s.t||'0:00')} / D:${formatTimeForInput(s.tR||s.t||'0:00')}`);
+    } else {
+      parts.push(tDisp);
+    }
+  }
   if (m.inc && s.inc != null && s.inc !== '') parts.push(`${s.inc}%`);
   if (m.spd && s.spd != null && s.spd !== '') parts.push(`${s.spd}km/h`);
   if (s.grade) parts.push(s.grade);
@@ -1266,13 +1504,19 @@ function updateOledSleepDisplay() {
     const elapsed = (Date.now() - timer.startTs) / 1000;
     const rem = Math.max(0, timer.targetSec - elapsed);
     clk.textContent = formatSec(Math.ceil(rem));
-    st.textContent = `PREPARATE · ${timer.exerciseName || ''}`;
-  } else if (timer.mode === 'exercise') {
+    st.textContent = `PREPARATE${timer.isUniTimer ? ' (IZQ)' : ''} · ${timer.exerciseName || ''}`;
+  } else if (timer.mode === 'exercise' || timer.mode === 'exercise_r') {
     const elapsed = (Date.now() - timer.startTs) / 1000;
     const rem = Math.max(0, timer.targetSec - elapsed);
     el.classList.add('ready');
     clk.textContent = formatSec(Math.ceil(rem));
-    st.textContent = `EN EJERCICIO · ${timer.exerciseName || ''}`;
+    const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'IZQ · ' : 'DER · ') : '';
+    st.textContent = `${sideLbl}EN EJERCICIO · ${timer.exerciseName || ''}`;
+  } else if (timer.mode === 'switch_side') {
+    const elapsed = (Date.now() - timer.startTs) / 1000;
+    const rem = Math.max(0, timer.targetSec - elapsed);
+    clk.textContent = formatSec(Math.ceil(rem));
+    st.textContent = `CAMBIÁ DE LADO (DER) · ${timer.exerciseName || ''}`;
   } else if (timer.mode === 'rest') {
     const elapsed = (Date.now() - timer.startTs) / 1000;
     const rem = timer.targetSec - elapsed;
@@ -1284,7 +1528,7 @@ function updateOledSleepDisplay() {
     } else if (rem <= 0) {
       el.classList.add('ready');
       clk.textContent = '+' + formatSec(Math.abs(rem));
-      st.textContent = 'Descanso cumplido · Listo para arrancar';
+      st.textContent = 'Fin del descanso · Listo para seguir';
     } else {
       clk.textContent = formatSec(rem);
       st.textContent = `Descansando · ${timer.exerciseName || ''}`;
@@ -1313,83 +1557,13 @@ function updateOledSleepDisplay() {
   nxt.textContent = nextTxt || '¡Sesión del día completada!';
 }
 
-/* -------------------- Rest & Exercise Timers (v2.6 Contextual + Hands-Free FitNotes Chime) -------------------- */
+/* -------------------- Rest, Exercise (incl. Unilateral I/D) & Session Timers (v2.8 Clean Audio) -------------------- */
 let audioCtx = null;
-let keepaliveAudio = null;
-let keepaliveBlobUrl = null;
 
 function unlockAudioCtx() {
   try {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
-  } catch (e) {}
-}
-
-function getKeepaliveAudio() {
-  if (keepaliveAudio) return keepaliveAudio;
-  try {
-    const sampleRate = 8000;
-    const numSamples = sampleRate;
-    const buf = new ArrayBuffer(44 + numSamples);
-    const view = new DataView(buf);
-    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
-    writeStr(0, 'RIFF');
-    view.setUint32(4, 36 + numSamples, true);
-    writeStr(8, 'WAVE');
-    writeStr(12, 'fmt ');
-    view.setUint32(16, 16, true);
-    view.setUint16(20, 1, true);
-    view.setUint16(22, 1, true);
-    view.setUint32(24, sampleRate, true);
-    view.setUint32(28, sampleRate, true);
-    view.setUint16(32, 1, true);
-    view.setUint16(34, 8, true);
-    writeStr(36, 'data');
-    view.setUint32(40, numSamples, true);
-    new Uint8Array(buf, 44).fill(128);
-    keepaliveBlobUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
-    keepaliveAudio = new Audio(keepaliveBlobUrl);
-    keepaliveAudio.loop = true;
-    keepaliveAudio.volume = 0.01;
-    keepaliveAudio.preload = 'auto';
-  } catch (e) {
-    keepaliveAudio = null;
-  }
-  return keepaliveAudio;
-}
-
-function startBgKeepalive(titleTxt, subTxt) {
-  if (!state?.settings?.bgTimerKeepalive) return;
-  try {
-    const a = getKeepaliveAudio();
-    if (a) {
-      const p = a.play();
-      if (p && p.catch) p.catch(() => {});
-    }
-    if ('mediaSession' in navigator) {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: titleTxt,
-        artist: subTxt || 'FitNotes+',
-        album: 'FitNotes+ Timer'
-      });
-      navigator.mediaSession.playbackState = 'playing';
-      try {
-        navigator.mediaSession.setActionHandler('pause', () => startNextSetFromTimer());
-        navigator.mediaSession.setActionHandler('stop', () => stopTimer());
-      } catch (e) {}
-    }
-  } catch (e) {}
-}
-
-function stopBgKeepalive() {
-  try {
-    if (keepaliveAudio) {
-      keepaliveAudio.pause();
-      keepaliveAudio.currentTime = 0;
-    }
-    if ('mediaSession' in navigator) {
-      navigator.mediaSession.playbackState = 'none';
-    }
   } catch (e) {}
 }
 
@@ -1406,18 +1580,16 @@ function playBeep(kind) {
   try {
     unlockAudioCtx();
     const now = audioCtx.currentTime;
-    // Distinct FitNotes-style chimes:
-    // 'tick': short 3-2-1 prep pip
-    // 'ex_start': rising double tone when timed exercise starts
-    // 'ex_done': crisp triple FitNotes completion chime when timed exercise finishes
-    // 'overtime': urgent attention tone
-    // 'ready': clean double rest-complete chime
     const specs = {
-      tick:     { type: 'sine',     notes: [[523, 0, 0.08, 0.14]] },
-      ex_start: { type: 'triangle', notes: [[659, 0, 0.12, 0.24], [880, 0.14, 0.18, 0.26]] },
-      ex_done:  { type: 'triangle', notes: [[880, 0, 0.12, 0.28], [1046, 0.14, 0.12, 0.28], [1318, 0.28, 0.24, 0.30]] },
-      overtime: { type: 'sawtooth', notes: [[880, 0, 0.14, 0.24], [660, 0.16, 0.14, 0.24], [880, 0.32, 0.14, 0.24], [660, 0.48, 0.18, 0.24]] },
-      ready:    { type: 'triangle', notes: [[587, 0, 0.13, 0.22], [880, 0.15, 0.20, 0.24]] }
+      tick:       { type: 'sine',     notes: [[523, 0, 0.08, 0.16]] },
+      ex_start:   { type: 'triangle', notes: [[659, 0, 0.12, 0.25], [880, 0.14, 0.18, 0.28]] },
+      ex_switch:  { type: 'triangle', notes: [[784, 0, 0.11, 0.24], [659, 0.13, 0.14, 0.24]] },
+      ex_done:    { type: 'triangle', notes: [[880, 0, 0.12, 0.28], [1046, 0.14, 0.12, 0.28], [1318, 0.28, 0.24, 0.30]] },
+      iv_work:    { type: 'triangle', notes: [[784, 0, 0.12, 0.28], [1046, 0.13, 0.22, 0.32]] },
+      iv_rest:    { type: 'triangle', notes: [[659, 0, 0.14, 0.26], [494, 0.16, 0.22, 0.26]] },
+      iv_finish:  { type: 'triangle', notes: [[523, 0, 0.12, 0.28], [659, 0.13, 0.12, 0.28], [784, 0.26, 0.14, 0.30], [1046, 0.42, 0.32, 0.34]] },
+      overtime:   { type: 'sawtooth', notes: [[880, 0, 0.14, 0.24], [660, 0.16, 0.14, 0.24], [880, 0.32, 0.14, 0.24], [660, 0.48, 0.18, 0.24]] },
+      ready:      { type: 'triangle', notes: [[587, 0, 0.13, 0.22], [880, 0.15, 0.20, 0.24]] }
     };
     const cfg = specs[kind] || specs.ready;
     cfg.notes.forEach(([freq, offset, dur, gainVal]) => {
@@ -1471,10 +1643,10 @@ function startRestTimer(sec, exName, blockIdx = null) {
   timer.blockIdx = blockIdx;
   timer.setIdx = null;
   timer.date = currentDate;
+  timer.isUniTimer = false;
   timer.readyAlerted = false;
   timer.overtimeAlerted = false;
   timer.lastBeepTs = 0;
-  startBgKeepalive(`Descanso ${formatSec(timer.targetSec)}`, timer.exerciseName);
   postTimerToSW('SCHEDULE_REST', {
     readyAt: timer.startTs + timer.targetSec * 1000,
     overtimeAt: timer.startTs + (timer.targetSec + (state.settings.overtimeGraceSec || 30)) * 1000,
@@ -1490,27 +1662,30 @@ function startExerciseTimer(bIdx) {
   const blocks = state.workouts[currentDate] || [];
   const block = blocks[bIdx];
   if (!block) return;
+  const cfg = state.exercises[block.ex] || {};
   unlockAudioCtx();
-  // Pick first pending set, or first set if all already done
   let sIdx = block.sets.findIndex(s => !s.done);
   if (sIdx < 0) sIdx = 0;
   const s = block.sets[sIdx];
-  const durSec = Math.max(3, parseTimeToSec(s?.t) || 30);
+  const isUni = !!cfg.uni;
+  const durL = Math.max(3, parseTimeToSec(isUni ? (s?.tL || s?.t) : s?.t) || 30);
+  const durR = isUni ? Math.max(3, parseTimeToSec(s?.tR || s?.tL || s?.t) || durL) : 0;
 
   timer.mode = 'prep';
   timer.startTs = Date.now();
-  timer.targetSec = 5; // 5-second hands-free preparation countdown
+  timer.targetSec = 5;
   timer.exerciseName = block.ex;
   timer.blockIdx = bIdx;
   timer.setIdx = sIdx;
   timer.date = currentDate;
-  timer.exTargetSec = durSec;
+  timer.exTargetSec = durL;
+  timer.exRightSec = durR;
+  timer.isUniTimer = isUni;
   timer.chainRestSec = getBlockRestSec(block);
   timer.prepLastBeep = -1;
   timer.readyAlerted = false;
   timer.overtimeAlerted = false;
 
-  startBgKeepalive(`Preparate · ${block.ex}`, `Serie ${sIdx + 1} (${formatSec(durSec)})`);
   postTimerToSW('CANCEL_REST');
   ensureTimerLoop();
   renderAll();
@@ -1518,8 +1693,8 @@ function startExerciseTimer(bIdx) {
 }
 
 function skipExercisePrep() {
-  if (timer.mode !== 'prep') return;
-  beginActiveTimedExercise();
+  if (timer.mode === 'prep') beginActiveTimedExercise();
+  else if (timer.mode === 'switch_side') beginRightTimedExercise();
 }
 
 function beginActiveTimedExercise() {
@@ -1528,7 +1703,25 @@ function beginActiveTimedExercise() {
   timer.targetSec = Math.max(3, timer.exTargetSec || 30);
   playBeep('ex_start');
   vibrate([120, 60, 180]);
-  startBgKeepalive(`En ejercicio · ${formatSec(timer.targetSec)}`, timer.exerciseName);
+  tickTimer();
+}
+
+function beginSwitchSidePrep() {
+  timer.mode = 'switch_side';
+  timer.startTs = Date.now();
+  timer.targetSec = 5;
+  timer.prepLastBeep = -1;
+  playBeep('ex_switch');
+  vibrate([140, 70, 140]);
+  tickTimer();
+}
+
+function beginRightTimedExercise() {
+  timer.mode = 'exercise_r';
+  timer.startTs = Date.now();
+  timer.targetSec = Math.max(3, timer.exRightSec || timer.exTargetSec || 30);
+  playBeep('ex_start');
+  vibrate([120, 60, 180]);
   tickTimer();
 }
 
@@ -1542,20 +1735,23 @@ function finishTimedExerciseSet() {
   vibrate([200, 90, 200, 90, 320]);
   sendSystemNotification('✓ Serie por tiempo completada', `${exName || 'Ejercicio'} finalizado.`, false);
 
-  // Mark the timed set as completed automatically (hands-free!)
+  let shouldChainRest = !!state.settings.chainRestAfterExTimer;
   if (timer.date && bIdx != null && sIdx != null && state.workouts[timer.date]?.[bIdx]?.sets?.[sIdx]) {
-    const blk = state.workouts[timer.date][bIdx];
+    const dayBlocks = state.workouts[timer.date];
+    const blk = dayBlocks[bIdx];
     blk.sets[sIdx].done = true;
-    if (blk.sets.every(x => x.done)) {
-      blk._expanded = false;
-    }
+    startSessionClockIfNeeded(timer.date);
+    if (blk.sets.every(x => x.done)) blk._expanded = false;
+    // In supersets, only chain rest if this is the last exercise of the superset
+    const ssMeta = getDaySupersetMeta(dayBlocks).byIdx[bIdx] || null;
+    if (ssMeta && ssMeta.size >= 2 && ssMeta.pos < ssMeta.size - 1) shouldChainRest = false;
     invalidatePrevCache();
     persistState();
   }
 
-  if (state.settings.chainRestAfterExTimer) {
+  if (shouldChainRest) {
     startRestTimer(restSec, exName, bIdx);
-    showToast(`✓ Serie completada · Descanso ${formatSec(restSec)} iniciado`);
+    showToast(`✓ Serie completada · Descanso ${formatSec(restSec)}`);
   } else {
     stopTimer();
     renderAll();
@@ -1568,12 +1764,11 @@ function startNextSetFromTimer() {
   timer.startTs = Date.now();
   timer.readyAlerted = false;
   timer.overtimeAlerted = false;
-  stopBgKeepalive();
   postTimerToSW('CANCEL_REST');
   ensureTimerLoop();
   renderAll();
   tickTimer();
-  showToast('Serie en curso · Tocá ✓ al terminarla');
+  showToast('Serie en curso · Tocá ✓ al terminar');
 }
 
 function stopTimer() {
@@ -1581,7 +1776,7 @@ function stopTimer() {
   timer.mode = 'idle';
   timer.blockIdx = null;
   timer.setIdx = null;
-  stopBgKeepalive();
+  timer.isUniTimer = false;
   postTimerToSW('CANCEL_REST');
   if (timer.intervalId) { clearInterval(timer.intervalId); timer.intervalId = null; }
   const topSlot = document.getElementById('topTimerSlot');
@@ -1592,7 +1787,7 @@ function stopTimer() {
 }
 
 function adjustTimer(delta) {
-  if (timer.mode !== 'rest' && timer.mode !== 'exercise') return;
+  if (!['rest', 'exercise', 'exercise_r'].includes(timer.mode)) return;
   timer.targetSec = Math.max(5, timer.targetSec + delta);
   if (timer.mode === 'rest') {
     postTimerToSW('SCHEDULE_REST', {
@@ -1642,7 +1837,6 @@ function tickTimer() {
     return;
   }
 
-  // Ensure a #timerBanner exists in DOM (either inline above active card, or in topSlot fallback)
   let banner = document.getElementById('timerBanner');
   if (!banner && topSlot) {
     topSlot.style.display = 'block';
@@ -1664,14 +1858,16 @@ function tickTimer() {
 
   const elapsed = (Date.now() - timer.startTs) / 1000;
 
-  if (timer.mode === 'prep') {
+  if (timer.mode === 'prep' || timer.mode === 'switch_side') {
     const rem = Math.max(0, timer.targetSec - elapsed);
     const ceilRem = Math.ceil(rem);
     banner.classList.add('prep-set');
     btnIcon.classList.add('warn');
     clk.textContent = formatSec(ceilRem);
-    lbl.textContent = '⏳ Preparate para arrancar...';
-    sub.textContent = `${timer.exerciseName} · Serie ${(timer.setIdx ?? 0) + 1} (${formatSec(timer.exTargetSec || 30)})`;
+    lbl.textContent = timer.mode === 'switch_side'
+      ? '⇄ Cambiá al lado Derecho...'
+      : `⏳ Preparate${timer.isUniTimer ? ' (Lado Izquierdo)' : ''}...`;
+    sub.textContent = `${timer.exerciseName} · Serie ${(timer.setIdx ?? 0) + 1} (${formatSec(timer.mode === 'switch_side' ? timer.exRightSec : timer.exTargetSec)})`;
     bar.style.width = Math.min(100, (elapsed / timer.targetSec) * 100) + '%';
     actBtn.className = 'tb-btn primary';
     actBtn.textContent = '▶ Arrancar ya';
@@ -1681,22 +1877,28 @@ function tickTimer() {
       playBeep('tick');
     }
     if (rem <= 0) {
-      beginActiveTimedExercise();
+      if (timer.mode === 'prep') beginActiveTimedExercise();
+      else beginRightTimedExercise();
       return;
     }
-  } else if (timer.mode === 'exercise') {
+  } else if (timer.mode === 'exercise' || timer.mode === 'exercise_r') {
     const rem = Math.max(0, timer.targetSec - elapsed);
     banner.classList.add('active-set');
     btnIcon.classList.add('active');
     clk.textContent = formatSec(Math.ceil(rem));
-    lbl.textContent = '🔥 Ejercicio en curso (manos libres)';
-    sub.textContent = `${timer.exerciseName} · ${state.settings.chainRestAfterExTimer ? `Luego descanso ${formatSec(timer.chainRestSec)}` : 'Aviso sonoro al terminar'}`;
+    const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'Lado Izquierdo' : 'Lado Derecho') : 'Ejercicio en curso';
+    lbl.textContent = `🔥 ${sideLbl}`;
+    sub.textContent = `${timer.exerciseName}${timer.mode === 'exercise' && timer.isUniTimer ? ' · Luego 5s para cambiar de lado' : ''}`;
     bar.style.width = Math.min(100, (elapsed / timer.targetSec) * 100) + '%';
     actBtn.className = 'tb-btn primary';
-    actBtn.textContent = '✓ Terminar ahora';
-    actBtn.onclick = () => finishTimedExerciseSet();
+    actBtn.textContent = (timer.mode === 'exercise' && timer.isUniTimer) ? '⇄ Pasar a Der' : '✓ Terminar';
+    actBtn.onclick = () => {
+      if (timer.mode === 'exercise' && timer.isUniTimer) beginSwitchSidePrep();
+      else finishTimedExerciseSet();
+    };
     if (rem <= 0) {
-      finishTimedExerciseSet();
+      if (timer.mode === 'exercise' && timer.isUniTimer) beginSwitchSidePrep();
+      else finishTimedExerciseSet();
       return;
     }
   } else if (timer.mode === 'active') {
@@ -1704,7 +1906,7 @@ function tickTimer() {
     btnIcon.classList.add('active');
     clk.textContent = formatSec(elapsed);
     lbl.textContent = 'Serie en curso';
-    sub.textContent = timer.exerciseName ? `${timer.exerciseName} · Marcá ✓ al finalizar` : 'Marcá ✓ al finalizar la serie';
+    sub.textContent = timer.exerciseName || '';
     bar.style.width = '100%';
     actBtn.className = 'tb-btn primary';
     actBtn.textContent = '⏱ Iniciar descanso';
@@ -1716,17 +1918,13 @@ function tickTimer() {
     bar.style.width = pct + '%';
     actBtn.onclick = () => startNextSetFromTimer();
 
-    if (elapsed > timer.targetSec + grace + 720) {
-      stopBgKeepalive();
-    }
-
     if (elapsed >= timer.targetSec + grace) {
       banner.classList.add('overtime');
       btnIcon.classList.add('warn');
       const over = elapsed - timer.targetSec;
       clk.textContent = '+' + formatSec(over);
       lbl.textContent = '⚠️ ¡Te colgaste con el celular!';
-      sub.textContent = `${timer.exerciseName} · Pasado ${formatSec(over)} del descanso (${formatSec(timer.targetSec)})`;
+      sub.textContent = `${timer.exerciseName} · +${formatSec(over)} sobre ${formatSec(timer.targetSec)}`;
       actBtn.className = 'tb-btn danger';
       actBtn.textContent = '▶ Empezar serie YA';
       if (!timer.overtimeAlerted) {
@@ -1734,34 +1932,31 @@ function tickTimer() {
         timer.lastBeepTs = Date.now();
         playBeep('overtime');
         vibrate([250, 120, 250, 120, 400]);
-        sendSystemNotification('⚠️ ¡Te colgaste en el descanso!', `${timer.exerciseName || 'Entrenamiento'}: llevás +${formatSec(over)} de más.`, true);
+        sendSystemNotification('⚠️ ¡Te colgaste en el descanso!', `${timer.exerciseName || 'Sesión'}: +${formatSec(over)} de más.`, true);
       } else if (Date.now() - timer.lastBeepTs > 20000) {
         timer.lastBeepTs = Date.now();
         playBeep('overtime');
         vibrate([200, 100, 200]);
-        if (document.visibilityState !== 'visible') {
-          sendSystemNotification('⚠️ Seguís pasado de descanso', `${timer.exerciseName || 'Entrenamiento'}: +${formatSec(over)} sobre tu objetivo.`, true);
-        }
       }
     } else if (rem <= 0) {
       banner.classList.add('ready');
       btnIcon.classList.add('active');
       clk.textContent = '+' + formatSec(Math.abs(rem));
-      lbl.textContent = '✓ Descanso cumplido';
-      sub.textContent = `${timer.exerciseName} · Aviso de exceso en ${Math.max(0, Math.ceil(timer.targetSec + grace - elapsed))}s`;
+      lbl.textContent = '✓ Fin del descanso';
+      sub.textContent = `${timer.exerciseName} · Alerta en ${Math.max(0, Math.ceil(timer.targetSec + grace - elapsed))}s`;
       actBtn.className = 'tb-btn primary';
       actBtn.textContent = '▶ Empezar serie';
       if (!timer.readyAlerted) {
         timer.readyAlerted = true;
         playBeep('ready');
         vibrate([150, 80, 150]);
-        sendSystemNotification('✓ Descanso cumplido', `Listo para la siguiente serie de ${timer.exerciseName || 'tu rutina'}.`, false);
+        sendSystemNotification('✓ Fin del descanso', `Listo para seguir con ${timer.exerciseName || 'tu sesión'}.`, false);
       }
     } else {
       btnIcon.classList.add('active');
       clk.textContent = formatSec(rem);
       lbl.textContent = 'Descansando';
-      sub.textContent = `${timer.exerciseName || 'Serie'} · Objetivo ${formatSec(timer.targetSec)} (aviso +${grace}s)`;
+      sub.textContent = `${timer.exerciseName || 'Serie'} · Objetivo ${formatSec(timer.targetSec)}`;
       actBtn.className = 'tb-btn primary';
       actBtn.textContent = '▶ Empezar serie';
     }
@@ -1769,44 +1964,31 @@ function tickTimer() {
   updateOledSleepDisplay();
 }
 
-function testBackgroundTimer5s() {
-  if ('Notification' in window && Notification.permission === 'default') {
-    Notification.requestPermission().catch(() => {});
-  }
-  startRestTimer(5, 'Prueba de aviso', null);
-  closeModal();
-  showToast('Prueba 5s iniciada · Cambiá ahora a otra app para comprobar');
-}
-
 function openTimerModal() {
   const presets = [30, 45, 60, 90, 120, 150, 180];
-  const notifStatus = !('Notification' in window) ? 'No soportado' : (Notification.permission === 'granted' ? 'Activadas ✓' : 'Pendientes');
-  openModal('⏱ Temporizador y Alerta en 2.º plano', `
+  openModal('⏱ Temporizador', `
     <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
       ${presets.map(s => `<button class="chip-btn blue" onclick="startRestTimer(${s},'Manual',null);closeModal();">${formatSec(s)}</button>`).join('')}
     </div>
     <div class="field-row">
-      <div><div class="field-lbl">Descanso por defecto (seg)</div><div class="field-help">Para ejercicios nuevos</div></div>
+      <div class="field-lbl">Descanso por defecto (seg)</div>
       <input type="number" class="num-in" value="${state.settings.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);persistState(false);" />
     </div>
     <div class="field-row">
-      <div><div class="field-lbl">Margen "Me colgué" (seg)</div><div class="field-help">Tiempo extra tras cumplir descanso antes de la alerta roja</div></div>
+      <div class="field-lbl">Margen alerta exceso (seg)</div>
       <input type="number" class="num-in" value="${state.settings.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);persistState(false);" />
     </div>
     <div class="field-row">
-      <div><div class="field-lbl">Encadenar descanso tras timer de ejercicio</div><div class="field-help">Al terminar un ejercicio por tiempo, arranca su descanso solo</div></div>
+      <div class="field-lbl">Tope de sesión (min, 0 = sin tope)</div>
+      <input type="number" class="num-in" value="${state.settings.sessionLimitMin || 0}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);persistState(false);tickSessionClock();" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">Encadenar descanso tras timer ej.</div>
       <button class="switch ${state.settings.chainRestAfterExTimer?'on':''}" onclick="state.settings.chainRestAfterExTimer=!state.settings.chainRestAfterExTimer;persistState(false);openTimerModal();"></button>
     </div>
-    <div class="field-row">
-      <div><div class="field-lbl">Mantener timer vivo en 2.º plano</div><div class="field-help">Evita que Chrome congele el timer al abrir otra app</div></div>
-      <button class="switch ${state.settings.bgTimerKeepalive?'on':''}" onclick="state.settings.bgTimerKeepalive=!state.settings.bgTimerKeepalive;persistState(false);openTimerModal();"></button>
-    </div>
-    <div class="field-row">
-      <div><div class="field-lbl">Notificaciones (${notifStatus})</div><div class="field-help">Muestra el aviso en la barra superior si estás en otra app</div></div>
-      <button class="chip-btn green" onclick="requestNotifPerm()">Activar</button>
-    </div>
-    <div style="margin-top:10px">
-      <button class="chip-btn amber" style="width:100%;justify-content:center;padding:9px" onclick="testBackgroundTimer5s()">🔔 Probar aviso en 5 seg (y pasá a otra app)</button>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="chip-btn green" style="flex:1;justify-content:center;padding:9px" onclick="closeModal();switchTab('timer');">Abrir Timer de Intervalos</button>
+      <button class="chip-btn" style="padding:9px 12px" onclick="openSessionClockModal()">Reloj sesión</button>
     </div>
   `);
 }
@@ -1815,6 +1997,508 @@ async function requestNotifPerm() {
   if (!('Notification' in window)) { showToast('Este navegador no soporta notificaciones'); return; }
   const res = await Notification.requestPermission();
   showToast(res === 'granted' ? 'Notificaciones activadas ✓' : 'Permiso no concedido');
+}
+
+/* -------------------- Session Duration Clock (v2.8) -------------------- */
+let sessionClockInterval = null;
+let sessionWarnedDate = '';
+
+function startSessionClockIfNeeded(iso) {
+  if (!state || iso !== todayISO()) return;
+  if (!state.dayMeta) state.dayMeta = {};
+  const dm = state.dayMeta[iso] || {};
+  if (!dm.sessionStartTs) {
+    dm.sessionStartTs = Date.now();
+    state.dayMeta[iso] = dm;
+    persistState(false);
+    tickSessionClock();
+  }
+}
+
+function tickSessionClock() {
+  const pill = document.getElementById('sessionClockPill');
+  const txt = document.getElementById('sessionClockTxt');
+  if (!pill || !txt || !state) return;
+  const iso = todayISO();
+  const dm = state.dayMeta?.[iso];
+  if (!dm || !dm.sessionStartTs) {
+    pill.classList.remove('active', 'warn', 'over');
+    return;
+  }
+  const endTs = dm.sessionPausedAt || Date.now();
+  const sec = Math.max(0, Math.floor((endTs - dm.sessionStartTs) / 1000));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  txt.textContent = (dm.sessionPausedAt ? '⏸ ' : '⏱ ') + (h > 0 ? `${h}:${String(m).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`);
+  pill.classList.add('active');
+  pill.classList.remove('warn', 'over');
+
+  const limitMin = Number(state.settings.sessionLimitMin) || 0;
+  if (limitMin > 0 && !dm.sessionPausedAt) {
+    const remSec = limitMin * 60 - sec;
+    if (remSec <= 0) {
+      pill.classList.add('over');
+    } else if (remSec <= 600) {
+      pill.classList.add('warn');
+      if (sessionWarnedDate !== `${iso}_${limitMin}`) {
+        sessionWarnedDate = `${iso}_${limitMin}`;
+        playBeep('ready');
+        vibrate([160, 80, 160]);
+        showToast(`⏱ Faltan ${Math.ceil(remSec / 60)} min para tu tope de ${limitMin} min`);
+      }
+    }
+  }
+}
+
+function openSessionClockModal() {
+  const iso = todayISO();
+  const dm = state.dayMeta?.[iso] || {};
+  const lim = Number(state.settings.sessionLimitMin) || 0;
+  const isRunning = !!(dm.sessionStartTs && !dm.sessionPausedAt);
+  openModal('⏱ Reloj de sesión', `
+    <div class="field-row">
+      <div class="field-lbl">Tope horario (min · aviso 10 min antes)</div>
+      <input type="number" class="num-in" value="${lim}" placeholder="0" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';persistState(false);tickSessionClock();" />
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px">
+      ${[0, 45, 50, 60, 75, 90].map(v => `<button class="chip-btn ${lim===v?'green':'blue'}" onclick="state.settings.sessionLimitMin=${v};sessionWarnedDate='';persistState(false);tickSessionClock();openSessionClockModal();">${v===0?'Sin tope':v+' min'}</button>`).join('')}
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${!dm.sessionStartTs ? `<button class="chip-btn green" style="flex:1;justify-content:center;padding:9px" onclick="if(!state.dayMeta)state.dayMeta={};state.dayMeta['${iso}']={...(state.dayMeta['${iso}']||{}),sessionStartTs:Date.now(),sessionPausedAt:null};persistState(false);tickSessionClock();closeModal();">▶ Iniciar ahora</button>` : ''}
+      ${isRunning ? `<button class="chip-btn amber" style="flex:1;justify-content:center;padding:9px" onclick="state.dayMeta['${iso}'].sessionPausedAt=Date.now();persistState(false);tickSessionClock();closeModal();">⏸ Pausar</button>` : ''}
+      ${dm.sessionStartTs && dm.sessionPausedAt ? `<button class="chip-btn green" style="flex:1;justify-content:center;padding:9px" onclick="const d=state.dayMeta['${iso}'];d.sessionStartTs+=(Date.now()-d.sessionPausedAt);d.sessionPausedAt=null;persistState(false);tickSessionClock();closeModal();">▶ Reanudar</button>` : ''}
+      ${dm.sessionStartTs ? `<button class="chip-btn red" style="padding:9px 12px" onclick="delete state.dayMeta['${iso}'].sessionStartTs;delete state.dayMeta['${iso}'].sessionPausedAt;persistState(false);tickSessionClock();closeModal();">Reiniciar</button>` : ''}
+    </div>
+  `);
+}
+
+/* -------------------- VIEW 2: FULLSCREEN OLED INTERVAL TIMER (TABATA) & FREE STOPWATCH -------------------- */
+let ivQuickDraft = { name: 'Rápido', prepSec: 10, workSec: 30, restSec: 15, cycles: 6, blocks: 1, blockRestSec: 60 };
+let ivEditDraft = null;
+let ivRun = {
+  active: false,
+  kind: 'intervals', // 'intervals' | 'stopwatch'
+  name: '',
+  steps: [],         // [{ phase, label, durSec, cycle, totalCycles, block, totalBlocks }]
+  stepIdx: 0,
+  stepStartTs: 0,
+  paused: false,
+  pausedAt: 0,
+  lastTickSec: -1,
+  laps: [],
+  intervalId: null,
+  wakeSentinel: null
+};
+
+function buildIntervalSteps(cfg) {
+  const prep = Math.max(0, parseInt(cfg.prepSec, 10) || 0);
+  const work = Math.max(1, parseInt(cfg.workSec, 10) || 20);
+  const rest = Math.max(0, parseInt(cfg.restSec, 10) || 0);
+  const cycles = Math.max(1, parseInt(cfg.cycles, 10) || 1);
+  const blocks = Math.max(1, parseInt(cfg.blocks, 10) || 1);
+  const blockRest = Math.max(0, parseInt(cfg.blockRestSec, 10) || 0);
+  const steps = [];
+  if (prep > 0) {
+    steps.push({ phase: 'prep', label: 'PREPARATE', durSec: prep, cycle: 1, totalCycles: cycles, block: 1, totalBlocks: blocks });
+  }
+  for (let b = 1; b <= blocks; b++) {
+    for (let c = 1; c <= cycles; c++) {
+      steps.push({ phase: 'work', label: 'TRABAJO', durSec: work, cycle: c, totalCycles: cycles, block: b, totalBlocks: blocks });
+      if (rest > 0 && c < cycles) {
+        steps.push({ phase: 'rest', label: 'DESCANSO', durSec: rest, cycle: c, totalCycles: cycles, block: b, totalBlocks: blocks });
+      }
+    }
+    if (blockRest > 0 && b < blocks) {
+      steps.push({ phase: 'blockrest', label: 'DESCANSO BLOQUE', durSec: blockRest, cycle: cycles, totalCycles: cycles, block: b, totalBlocks: blocks });
+    }
+  }
+  return steps;
+}
+
+function calcIntervalTotalSec(cfg) {
+  return buildIntervalSteps(cfg).reduce((acc, st) => acc + st.durSec, 0);
+}
+
+function renderTimerView() {
+  const el = document.getElementById('view-timer');
+  if (!el) return;
+  const presets = state.intervalPresets || [];
+
+  let body = '';
+  if (timerTabSub === 'intervals') {
+    const q = ivQuickDraft;
+    body = `
+      <div class="desktop-grid">
+        <div class="card">
+          <div class="card-title">
+            <span>Programas guardados (${presets.length})</span>
+            <button class="chip-btn blue" onclick="openIntervalEditorModal(null)">+ Nuevo</button>
+          </div>
+          ${presets.map(p => `
+            <div class="list-item">
+              <div style="min-width:0;flex:1">
+                <div style="font-weight:700;font-size:13.5px">${esc(p.name)}</div>
+                <div style="font-size:11px;color:var(--muted)">
+                  ${formatSec(p.workSec)} trab · ${p.restSec ? formatSec(p.restSec) + ' desc · ' : ''}${p.cycles} ciclos${p.blocks > 1 ? ` × ${p.blocks} bloques` : ''} · Total ${formatSec(calcIntervalTotalSec(p))}
+                </div>
+              </div>
+              <div style="display:flex;gap:5px">
+                <button class="chip-btn green" onclick="ivStartPresetById(${jsArg(p.id)})">▶</button>
+                <button class="ex-tbtn" onclick="openIntervalEditorModal(${jsArg(p.id)})" title="Editar">✎</button>
+                <button class="ex-tbtn" onclick="deleteIntervalPreset(${jsArg(p.id)})" title="Borrar">🗑</button>
+              </div>
+            </div>
+          `).join('') || '<div class="empty-state">Sin programas guardados</div>'}
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>⚡ Configuración rápida</span>
+            <span style="font-size:11.5px;color:var(--green);font-weight:700">Total ${formatSec(calcIntervalTotalSec(q))}</span>
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">Preparación (seg)</div>
+            <input type="text" inputmode="decimal" class="num-in" value="${esc(formatTimeForInput(secToFitNotesTime(q.prepSec)))}" onchange="ivQuickDraft.prepSec=parseSmartTimeInput(this.value);renderTimerView();" />
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">Trabajo (m:ss · ej: 0,20 o 1)</div>
+            <input type="text" inputmode="decimal" class="num-in" value="${esc(formatTimeForInput(secToFitNotesTime(q.workSec)))}" onchange="ivQuickDraft.workSec=Math.max(1,parseSmartTimeInput(this.value));renderTimerView();" />
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">Descanso (m:ss · 0 = continuo)</div>
+            <input type="text" inputmode="decimal" class="num-in" value="${esc(formatTimeForInput(secToFitNotesTime(q.restSec)))}" onchange="ivQuickDraft.restSec=parseSmartTimeInput(this.value);renderTimerView();" />
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">Ciclos (rondas)</div>
+            <input type="number" class="num-in" value="${q.cycles}" onchange="ivQuickDraft.cycles=Math.max(1,parseInt(this.value,10)||1);renderTimerView();" />
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">Bloques</div>
+            <input type="number" class="num-in" value="${q.blocks}" onchange="ivQuickDraft.blocks=Math.max(1,parseInt(this.value,10)||1);renderTimerView();" />
+          </div>
+          ${q.blocks > 1 ? `
+            <div class="field-row">
+              <div class="field-lbl">Descanso entre bloques</div>
+              <input type="text" inputmode="decimal" class="num-in" value="${esc(formatTimeForInput(secToFitNotesTime(q.blockRestSec)))}" onchange="ivQuickDraft.blockRestSec=parseSmartTimeInput(this.value);renderTimerView();" />
+            </div>
+          ` : ''}
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="chip-btn amber" style="justify-content:center;padding:10px 12px" onclick="saveQuickAsIntervalPreset()">★ Guardar</button>
+            <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px;font-size:14px" onclick="ivStartConfig(ivQuickDraft)">▶ Iniciar OLED</button>
+          </div>
+        </div>
+      </div>
+    `;
+  } else {
+    body = `
+      <div class="card" style="text-align:center;padding:24px 14px">
+        <div style="font-size:46px;font-weight:900;font-variant-numeric:tabular-nums;color:var(--text);margin-bottom:14px">00:00</div>
+        <button class="chip-btn green" style="width:100%;justify-content:center;padding:13px;font-size:15px" onclick="ivStartStopwatch()">▶ Abrir Cronómetro OLED (pantalla completa)</button>
+      </div>
+    `;
+  }
+
+  el.innerHTML = `
+    <div class="seg-tabs" style="grid-template-columns:1fr 1fr">
+      <button class="seg-btn ${timerTabSub==='intervals'?'active':''}" onclick="timerTabSub='intervals';renderTimerView()">Intervalos</button>
+      <button class="seg-btn ${timerTabSub==='stopwatch'?'active':''}" onclick="timerTabSub='stopwatch';renderTimerView()">Cronómetro</button>
+    </div>
+    ${body}
+  `;
+}
+
+function saveQuickAsIntervalPreset() {
+  const name = prompt('Nombre del programa de intervalos:', `Programa ${formatSec(ivQuickDraft.workSec)}/${formatSec(ivQuickDraft.restSec)}`);
+  if (!name) return;
+  state.intervalPresets.push({ ...ivQuickDraft, id: 'iv_' + Date.now(), name: name.trim() });
+  persistState();
+  renderTimerView();
+  showToast('Programa guardado ✓');
+}
+
+function openIntervalEditorModal(id) {
+  const orig = id ? (state.intervalPresets || []).find(p => p.id === id) : null;
+  ivEditDraft = orig
+    ? { ...orig }
+    : { id: null, name: '', prepSec: 10, workSec: 30, restSec: 15, cycles: 8, blocks: 1, blockRestSec: 60 };
+  renderIntervalEditorModal();
+}
+
+function renderIntervalEditorModal() {
+  const d = ivEditDraft;
+  openModal(d.id ? '✎ Editar programa' : '+ Nuevo programa', `
+    <div style="margin-bottom:8px">
+      <div class="field-lbl" style="margin-bottom:4px">Nombre</div>
+      <input type="text" style="width:100%" value="${esc(d.name)}" placeholder="Ej: Tabata Core, Intervalos 1:00..." oninput="ivEditDraft.name=this.value" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">Preparación</div>
+      <input type="text" inputmode="decimal" class="num-in" value="${esc(formatTimeForInput(secToFitNotesTime(d.prepSec)))}" onchange="ivEditDraft.prepSec=parseSmartTimeInput(this.value);" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">Trabajo</div>
+      <input type="text" inputmode="decimal" class="num-in" value="${esc(formatTimeForInput(secToFitNotesTime(d.workSec)))}" onchange="ivEditDraft.workSec=Math.max(1,parseSmartTimeInput(this.value));" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">Descanso (0 = sin pausa)</div>
+      <input type="text" inputmode="decimal" class="num-in" value="${esc(formatTimeForInput(secToFitNotesTime(d.restSec)))}" onchange="ivEditDraft.restSec=parseSmartTimeInput(this.value);" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">Ciclos</div>
+      <input type="number" class="num-in" value="${d.cycles}" onchange="ivEditDraft.cycles=Math.max(1,parseInt(this.value,10)||1);" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">Bloques</div>
+      <input type="number" class="num-in" value="${d.blocks}" onchange="ivEditDraft.blocks=Math.max(1,parseInt(this.value,10)||1);renderIntervalEditorModal();" />
+    </div>
+    ${d.blocks > 1 ? `
+      <div class="field-row">
+        <div class="field-lbl">Descanso entre bloques</div>
+        <input type="text" inputmode="decimal" class="num-in" value="${esc(formatTimeForInput(secToFitNotesTime(d.blockRestSec)))}" onchange="ivEditDraft.blockRestSec=parseSmartTimeInput(this.value);" />
+      </div>
+    ` : ''}
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveIntervalPreset()">Guardar ✓</button>
+    </div>
+  `);
+}
+
+function saveIntervalPreset() {
+  const name = (ivEditDraft.name || '').trim();
+  if (!name) { showToast('Escribí un nombre'); return; }
+  if (ivEditDraft.id) {
+    const idx = state.intervalPresets.findIndex(p => p.id === ivEditDraft.id);
+    if (idx >= 0) state.intervalPresets[idx] = { ...ivEditDraft, name };
+  } else {
+    state.intervalPresets.push({ ...ivEditDraft, id: 'iv_' + Date.now(), name });
+  }
+  persistState();
+  closeModal();
+  renderTimerView();
+  showToast('Programa guardado ✓');
+}
+
+function deleteIntervalPreset(id) {
+  if (!confirm('¿Borrar este programa?')) return;
+  state.intervalPresets = (state.intervalPresets || []).filter(p => p.id !== id);
+  persistState();
+  renderTimerView();
+}
+
+async function ivAcquireWakeLock() {
+  if ('wakeLock' in navigator) {
+    try {
+      if (!ivRun.wakeSentinel) {
+        ivRun.wakeSentinel = await navigator.wakeLock.request('screen');
+        ivRun.wakeSentinel.addEventListener('release', () => { ivRun.wakeSentinel = null; });
+      }
+    } catch (e) {}
+  }
+}
+
+function ivReleaseWakeLock() {
+  if (ivRun.wakeSentinel) {
+    try { ivRun.wakeSentinel.release(); } catch (e) {}
+    ivRun.wakeSentinel = null;
+  }
+}
+
+function ivStartPresetById(id) {
+  const p = (state.intervalPresets || []).find(x => x.id === id);
+  if (p) ivStartConfig(p);
+}
+
+function ivStartConfig(cfg) {
+  unlockAudioCtx();
+  ivRun.active = true;
+  ivRun.kind = 'intervals';
+  ivRun.name = cfg.name || 'Intervalos';
+  ivRun.steps = buildIntervalSteps(cfg);
+  ivRun.stepIdx = 0;
+  ivRun.stepStartTs = Date.now();
+  ivRun.paused = false;
+  ivRun.pausedAt = 0;
+  ivRun.lastTickSec = -1;
+  ivRun.laps = [];
+  ivOpenOverlay();
+  playBeep(ivRun.steps[0]?.phase === 'work' ? 'iv_work' : 'tick');
+  ivStartLoop();
+}
+
+function ivStartStopwatch() {
+  unlockAudioCtx();
+  ivRun.active = true;
+  ivRun.kind = 'stopwatch';
+  ivRun.name = 'Cronómetro libre';
+  ivRun.steps = [];
+  ivRun.stepIdx = 0;
+  ivRun.stepStartTs = Date.now();
+  ivRun.paused = false;
+  ivRun.pausedAt = 0;
+  ivRun.laps = [];
+  ivOpenOverlay();
+  ivStartLoop();
+}
+
+function ivOpenOverlay() {
+  const fs = document.getElementById('tabataFullscreen');
+  fs.classList.add('active');
+  document.getElementById('ivFsName').textContent = ivRun.name;
+  const isSw = ivRun.kind === 'stopwatch';
+  document.getElementById('ivFsPrevBtn').style.display = isSw ? 'none' : 'inline-flex';
+  document.getElementById('ivFsNextBtn').style.display = isSw ? 'none' : 'inline-flex';
+  document.getElementById('ivFsLaps').style.display = isSw ? 'block' : 'none';
+  if (isSw) {
+    document.getElementById('ivFsControls').innerHTML = `
+      <button class="iv-ctrl-btn" onclick="ivAddStopwatchLap()">🏁 Vuelta</button>
+      <button class="iv-ctrl-btn primary" id="ivFsPauseBtn" onclick="ivTogglePause()">⏸ Pausar</button>
+      <button class="iv-ctrl-btn" onclick="ivResetStopwatch()">↻ Cero</button>
+      <button class="iv-ctrl-btn danger" onclick="ivStopFullscreen()">✕ Salir</button>
+    `;
+  } else {
+    document.getElementById('ivFsControls').innerHTML = `
+      <button class="iv-ctrl-btn" id="ivFsPrevBtn" onclick="ivStepPhase(-1)">‹</button>
+      <button class="iv-ctrl-btn primary" id="ivFsPauseBtn" onclick="ivTogglePause()">⏸ Pausar</button>
+      <button class="iv-ctrl-btn" id="ivFsNextBtn" onclick="ivStepPhase(1)">›</button>
+      <button class="iv-ctrl-btn danger" onclick="ivStopFullscreen()">✕ Salir</button>
+    `;
+  }
+  ivAcquireWakeLock();
+  ivTick();
+}
+
+function ivStartLoop() {
+  if (ivRun.intervalId) clearInterval(ivRun.intervalId);
+  ivRun.intervalId = setInterval(ivTick, 120);
+}
+
+function ivTogglePause() {
+  if (!ivRun.active) return;
+  const btn = document.getElementById('ivFsPauseBtn');
+  if (!ivRun.paused) {
+    ivRun.paused = true;
+    ivRun.pausedAt = Date.now();
+    if (btn) btn.textContent = '▶ Reanudar';
+  } else {
+    const delta = Date.now() - ivRun.pausedAt;
+    ivRun.stepStartTs += delta;
+    ivRun.paused = false;
+    ivRun.pausedAt = 0;
+    if (btn) btn.textContent = '⏸ Pausar';
+  }
+  ivTick();
+}
+
+function ivStepPhase(dir) {
+  if (!ivRun.active || ivRun.kind !== 'intervals') return;
+  const next = Math.max(0, Math.min(ivRun.steps.length - 1, ivRun.stepIdx + dir));
+  ivRun.stepIdx = next;
+  ivRun.stepStartTs = Date.now();
+  ivRun.paused = false;
+  ivRun.lastTickSec = -1;
+  const btn = document.getElementById('ivFsPauseBtn');
+  if (btn) btn.textContent = '⏸ Pausar';
+  ivTick();
+}
+
+function ivAddStopwatchLap() {
+  if (!ivRun.active || ivRun.kind !== 'stopwatch') return;
+  const nowTs = ivRun.paused ? ivRun.pausedAt : Date.now();
+  const sec = (nowTs - ivRun.stepStartTs) / 1000;
+  ivRun.laps.unshift(`#${ivRun.laps.length + 1} · ${formatSec(sec)}`);
+  document.getElementById('ivFsLaps').innerHTML = ivRun.laps.slice(0, 6).map(l => `<div>${esc(l)}</div>`).join('');
+}
+
+function ivResetStopwatch() {
+  ivRun.stepStartTs = Date.now();
+  ivRun.paused = false;
+  ivRun.pausedAt = 0;
+  ivRun.laps = [];
+  document.getElementById('ivFsLaps').innerHTML = '';
+  const btn = document.getElementById('ivFsPauseBtn');
+  if (btn) btn.textContent = '⏸ Pausar';
+  ivTick();
+}
+
+function ivStopFullscreen() {
+  ivRun.active = false;
+  if (ivRun.intervalId) { clearInterval(ivRun.intervalId); ivRun.intervalId = null; }
+  document.getElementById('tabataFullscreen').classList.remove('active');
+  ivReleaseWakeLock();
+}
+
+function ivTick() {
+  if (!ivRun.active) return;
+  const fs = document.getElementById('tabataFullscreen');
+  const phEl = document.getElementById('ivFsPhase');
+  const clkEl = document.getElementById('ivFsClock');
+  const rndEl = document.getElementById('ivFsRound');
+  const totEl = document.getElementById('ivFsTotal');
+  const barEl = document.getElementById('ivFsBar');
+  fs.classList.remove('phase-prep','phase-work','phase-rest','phase-blockrest','phase-done','phase-stopwatch');
+
+  const nowTs = ivRun.paused ? ivRun.pausedAt : Date.now();
+
+  if (ivRun.kind === 'stopwatch') {
+    fs.classList.add('phase-stopwatch');
+    const sec = Math.max(0, (nowTs - ivRun.stepStartTs) / 1000);
+    phEl.textContent = ivRun.paused ? 'PAUSADO' : 'CRONÓMETRO';
+    clkEl.textContent = formatSec(sec);
+    rndEl.textContent = ivRun.laps.length ? `Vueltas: ${ivRun.laps.length}` : 'Pantalla OLED activa';
+    totEl.textContent = '';
+    barEl.style.width = ((sec % 60) / 60 * 100) + '%';
+    return;
+  }
+
+  // Intervals mode
+  if (ivRun.stepIdx >= ivRun.steps.length) {
+    fs.classList.add('phase-done');
+    phEl.textContent = '¡TERMINADO!';
+    clkEl.textContent = '00:00';
+    rndEl.textContent = 'Programa completo ✓';
+    totEl.textContent = '00:00';
+    barEl.style.width = '100%';
+    return;
+  }
+
+  let st = ivRun.steps[ivRun.stepIdx];
+  let elapsed = (nowTs - ivRun.stepStartTs) / 1000;
+
+  // Advance across step boundaries smoothly (even if returning from background)
+  while (!ivRun.paused && elapsed >= st.durSec && ivRun.stepIdx < ivRun.steps.length) {
+    ivRun.stepStartTs += st.durSec * 1000;
+    ivRun.stepIdx++;
+    ivRun.lastTickSec = -1;
+    if (ivRun.stepIdx >= ivRun.steps.length) {
+      playBeep('iv_finish');
+      vibrate([220, 90, 220, 90, 380]);
+      ivTick();
+      return;
+    }
+    st = ivRun.steps[ivRun.stepIdx];
+    elapsed = (nowTs - ivRun.stepStartTs) / 1000;
+    if (st.phase === 'work') { playBeep('iv_work'); vibrate([140, 60, 180]); }
+    else if (st.phase === 'rest' || st.phase === 'blockrest') { playBeep('iv_rest'); vibrate([180]); }
+  }
+
+  const rem = Math.max(0, st.durSec - elapsed);
+  const ceilRem = Math.ceil(rem);
+  if (!ivRun.paused && ceilRem <= 3 && ceilRem >= 1 && ivRun.lastTickSec !== ceilRem) {
+    ivRun.lastTickSec = ceilRem;
+    playBeep('tick');
+  }
+
+  let totalRem = rem;
+  for (let i = ivRun.stepIdx + 1; i < ivRun.steps.length; i++) totalRem += ivRun.steps[i].durSec;
+
+  fs.classList.add('phase-' + st.phase);
+  phEl.textContent = ivRun.paused ? `${st.label} (PAUSA)` : st.label;
+  clkEl.textContent = formatSec(ceilRem);
+  rndEl.textContent = `Ciclo ${st.cycle} / ${st.totalCycles}` + (st.totalBlocks > 1 ? ` · Bloque ${st.block}/${st.totalBlocks}` : '');
+  totEl.textContent = 'Restan ' + formatSec(Math.ceil(totalRem));
+  barEl.style.width = Math.min(100, (elapsed / st.durSec) * 100) + '%';
 }
 
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
@@ -1837,30 +2521,7 @@ function renderWeekStrip() {
   document.getElementById('dateLabel').textContent = formatDateLong(currentDate);
   const tj = document.getElementById('btnTodayJump');
   if (tj) tj.style.display = (currentDate === todayISO()) ? 'none' : 'inline-flex';
-  const mon = getMondayOfWeek(currentDate);
-  const dows = ['L','M','X','J','V','S','D'];
-  const html = [];
-  for (let i = 0; i < 7; i++) {
-    const iso = addDaysISO(mon, i);
-    const dayNum = Number(iso.slice(8, 10));
-    const blocks = state.workouts[iso] || [];
-    let total = 0, done = 0;
-    blocks.forEach(b => b.sets.forEach(s => { total++; if (s.done) done++; }));
-    let dotClass = '';
-    if (total > 0) {
-      if (done === total) dotClass = 'done';
-      else if (done > 0) dotClass = 'partial';
-      else dotClass = 'planned';
-    }
-    html.push(`
-      <button class="day-pill ${iso === currentDate ? 'selected' : ''}" onclick="selectDate('${iso}')">
-        <span>${dows[i]}</span>
-        <span style="font-size:13px">${dayNum}</span>
-        <span class="dp-dot ${dotClass}"></span>
-      </button>
-    `);
-  }
-  document.getElementById('weekStrip').innerHTML = html.join('');
+  tickSessionClock();
 }
 
 function renderWorkoutView() {
@@ -1887,16 +2548,18 @@ function renderWorkoutView() {
     `;
   }
 
-  // Always show the 4 workout phases at the top when section grouping is enabled
   if (state.settings.groupWarmupStretch) {
     const byPhase = { warmup: [], main: [], cooldown: [], sport: [] };
     blocks.forEach((b, idx) => {
       byPhase[getBlockPhase(b)].push(idx);
     });
     PHASE_LIST.forEach(pKey => {
+      // Hide 4th section ("Otras actividades") completely when empty
+      if (pKey === 'sport' && !byPhase.sport.length) return;
       html += renderPhaseSection(pKey, byPhase[pKey], blocks);
     });
   } else {
+    html += '<div class="phase-cards-grid">';
     blocks.forEach((b, idx) => {
       const sameNext = idx < blocks.length - 1 && b.ss && b.ss === blocks[idx + 1].ss;
       if (timer.mode !== 'idle' && timer.date === currentDate && timer.blockIdx === idx) {
@@ -1908,9 +2571,10 @@ function renderWorkoutView() {
         html += `<div class="ss-connector" style="--ss-color:${col}">🔗 En superserie ${esc(b.ss)} con el siguiente</div>`;
       }
     });
+    html += '</div>';
   }
 
-  // Summary counter & general controls at the BOTTOM of the screen
+  // Bottom summary & unified action bar (no "✓ Todo" button; ordered by frequency of use)
   const linkedRtId = state.dayMeta?.[currentDate]?.routineId;
   const linkedRt = linkedRtId ? state.routines.find(r => r.id === linkedRtId) : null;
 
@@ -1921,18 +2585,15 @@ function renderWorkoutView() {
           <div class="ds-title">${totalSets ? `${doneSets} / ${totalSets} series (${pct}%)` : 'Sin ejercicios hoy'}</div>
           ${totalSets ? `<div class="ds-sub">${doneSets === totalSets ? 'Sesión completa ✓' : `${totalSets - doneSets} pendientes`}</div>` : ''}
         </div>
-        <div style="display:flex;align-items:center;gap:6px">
-          <button class="help-q-btn" onclick="openSeriesHelpModal()" title="Guía de W · E · D · M · F y RIR">?</button>
-          ${totalSets && doneSets < totalSets ? `<button class="chip-btn green" onclick="markAllDayDone(true)">✓ Todo</button>` : ''}
-        </div>
+        <button class="help-q-btn" onclick="openSeriesHelpModal()" title="Guía de W · E · D · M · F y RIR">?</button>
       </div>
       ${totalSets ? `<div class="ds-prog"><div class="ds-prog-fill" style="width:${pct}%"></div></div>` : ''}
       <div class="ds-actions">
         <button class="chip-btn blue" onclick="openAddExerciseModal('main')">+ Ejercicio</button>
-        <button class="chip-btn green" onclick="openLoadRoutineModal()">📋 Plantilla</button>
-        ${totalSets && state.routines.length ? `<button class="chip-btn blue" onclick="openUpdateTemplateModal()" title="${linkedRt ? 'Actualizar ' + esc(linkedRt.name) : 'Actualizar una plantilla existente'}">↻ Actualizar plantilla</button>` : ''}
-        ${totalSets ? `<button class="chip-btn" onclick="openCopyDayModal()">⎘ Copiar día</button>` : ''}
-        ${totalSets ? `<button class="chip-btn amber" onclick="saveDayAsRoutine()">★ Guardar nueva</button>` : ''}
+        <button class="chip-btn" onclick="openCopyDayModal()">⎘ Copiar día</button>
+        <button class="chip-btn green" onclick="openLoadRoutineModal()">📋 Cargar rutina</button>
+        ${totalSets && state.routines.length ? `<button class="chip-btn blue" onclick="openUpdateTemplateModal()" title="${linkedRt ? 'Actualizar ' + esc(linkedRt.name) : 'Actualizar rutina existente'}">↻ Actualizar rutina</button>` : ''}
+        ${totalSets ? `<button class="chip-btn amber" onclick="saveDayAsRoutine()">★ Guardar nueva rutina</button>` : ''}
       </div>
     </div>
   `;
@@ -1967,13 +2628,14 @@ function renderPhaseSection(pKey, indices, blocks) {
           <span>${pm.icon} ${pm.label}</span>
           <span class="phase-badge" style="color:${tot && dn===tot ? 'var(--green)' : 'var(--muted)'}">${indices.length ? `${dn}/${tot} ✓` : '0'}</span>
         </button>
-        <button class="phase-add-btn" onclick="openAddExerciseModal('${pKey}')">+ Agregar</button>
+        <button class="phase-add-btn" onclick="openAddExerciseModal('${pKey}')">+ Ejercicio</button>
       </div>
   `;
   if (!isCol) {
     if (!indices.length) {
       out += `<div class="phase-empty">Sin ejercicios</div>`;
     } else {
+      out += '<div class="phase-cards-grid">';
       indices.forEach((idx, posInPhase) => {
         const nextIdx = posInPhase < indices.length - 1 ? indices[posInPhase + 1] : -1;
         const sameNext = nextIdx >= 0 && blocks[idx].ss && blocks[idx].ss === blocks[nextIdx].ss;
@@ -1986,6 +2648,7 @@ function renderPhaseSection(pKey, indices, blocks) {
           out += `<div class="ss-connector" style="--ss-color:${col}">🔗 En superserie ${esc(blocks[idx].ss)} con el siguiente</div>`;
         }
       });
+      out += '</div>';
     }
   }
   out += `</div>`;
@@ -2127,9 +2790,9 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
   const prev = getPreviousCompleted(block.ex, currentDate);
   const allDone = block.sets.length > 0 && block.sets.every(s => s.done);
   const isCollapsed = allDone && !block._expanded;
-  const bwKg = state.settings.bodyweightKg || 70;
+  const bwKg = getBodyweightForDate(currentDate);
   const effMode = state.settings.effortMode || 'RIR';
-  const wu = getExWeightShort(cfg);
+  const wu = 'kg';
   const du = getExDistUnit(cfg);
   const bwMode = getExBwMode(cfg);
   const blockPhase = getBlockPhase(block);
@@ -2137,12 +2800,16 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
   const blockRest = getBlockRestSec(block);
   const climbing = isClimbingEx(cfg, block);
   const swimming = isSwimmingEx(cfg, block);
+  const showRir = shouldShowRir(block, cfg);
+  const hideRestInSS = !!(ssMeta && ssMeta.size >= 2 && ssMeta.pos < ssMeta.size - 1);
+  const readyUp = isReadyToProgress(block, cfg, prev);
+  const skipMeta = block.skipReason ? SKIP_REASONS.find(x => x.key === block.skipReason) : null;
 
   if (isCollapsed) {
     const doneSummary = block.sets.slice(0, 3).map(s => formatSetBrief(s, cfg)).join(' · ') + (block.sets.length > 3 ? '…' : '');
     return `
       <div data-bidx="${bIdx}" class="ex-card all-done collapsed ${ssMeta ? 'in-ss' : ''} ${sameNextInSS ? 'ss-cont' : ''}" style="${ssMeta ? `--ss-color:${ssMeta.color}` : ''}">
-        <button class="ex-collapsed-bar" onclick="toggleBlockCollapse(${bIdx})" title="Tocá para desplegar y editar">
+        <button class="ex-collapsed-bar" onclick="toggleBlockCollapse(${bIdx})" title="Tocá para desplegar">
           <div class="ex-collapsed-left">
             <span style="color:var(--green);font-weight:900">✓</span>
             <span class="cat-dot" style="background:${color}"></span>
@@ -2157,7 +2824,7 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
 
   const prevSummary = prev
     ? `Última (${prev.date.slice(5)}): ${prev.sets.slice(0,4).map(s => formatSetBrief(s, cfg)).join(' · ')}${prev.sets.length>4?'…':''}`
-    : 'Sin historial completado previo';
+    : 'Sin historial previo';
 
   const setsHtml = block.sets.map((s, sIdx) => {
     const prevSet = prev && prev.sets[sIdx] ? prev.sets[sIdx] : (prev && prev.sets.length ? prev.sets[prev.sets.length-1] : null);
@@ -2166,7 +2833,6 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
     let inputsHtml = '';
     let extraInputsHtml = '';
 
-    // 1. Primary row inputs built from checked metrics (supports any combo, including Peso + Tiempo + Reps!)
     const rowParts = [];
     if (m.w && m.r) {
       if (cfg.uni) {
@@ -2229,13 +2895,23 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
     }
 
     if (m.t) {
-      // If both Peso + Reps are also on row 1, place Tiempo neatly in secondary row so inputs stay roomy on mobile
-      const timeInputHtml = `
-        <input class="num-in time-in" type="text" inputmode="decimal" value="${esc(formatTimeForInput(s.t||'0:00:30'))}" placeholder="2 = 2m"
-          title="Ej: 2 = 2 min · 0,02 = 2 seg · 1:30 = 1m30s"
-          onchange="updateSetTime(${bIdx},${sIdx},this.value)" />
-        <span class="unit-lbl">tiempo</span>
-      `;
+      let timeInputHtml = '';
+      if (cfg.uni) {
+        timeInputHtml = `
+          <span class="unit-lbl">I</span>
+          <input class="num-in sm" type="text" inputmode="decimal" value="${esc(formatTimeForInput(s.tL||s.t||'0:00:30'))}" placeholder="0:30"
+            onchange="updateUniTime(${bIdx},${sIdx},'tL',this.value)" />
+          <span class="unit-lbl">D</span>
+          <input class="num-in sm" type="text" inputmode="decimal" value="${esc(formatTimeForInput(s.tR||s.t||'0:00:30'))}" placeholder="0:30"
+            onchange="updateUniTime(${bIdx},${sIdx},'tR',this.value)" />
+        `;
+      } else {
+        timeInputHtml = `
+          <input class="num-in time-in" type="text" inputmode="decimal" value="${esc(formatTimeForInput(s.t||'0:00:30'))}" placeholder="2 = 2m"
+            onchange="updateSetTime(${bIdx},${sIdx},this.value)" />
+          <span class="unit-lbl">tiempo</span>
+        `;
+      }
       if (m.w && m.r) {
         extraInputsHtml += `<div class="cardio-sub-inputs">${timeInputHtml}</div>`;
       } else {
@@ -2245,7 +2921,6 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
 
     inputsHtml = rowParts.join('');
 
-    // 2. Incline (%) and/or Speed (km/h) if enabled
     if (m.inc || m.spd) {
       let spdCalcHint = '';
       const secVal = parseTimeToSec(s.t);
@@ -2272,7 +2947,6 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
       `;
     }
 
-    // 3. Specialized Escalada / Natación quick fields
     if (climbing) {
       extraInputsHtml += `
         <div class="cardio-sub-inputs">
@@ -2314,8 +2988,8 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
     else if (m.w && bwMode === 'assisted') bwTotalTxt = `Efectivo ${Math.max(0, bwKg - (Number(s.w)||0)).toFixed(1)}kg`;
 
     return `
-      <div class="set-row ${s.done ? 'done' : ''} ${st === 'W' ? 'warmup' : ''}">
-        <button class="stype-btn ${st}" onclick="cycleSetType(${bIdx},${sIdx})" title="Tipo de serie: ${SET_TYPE_INFO[st].label} (tocá ? para ver W·E·D·M·F)">${st === 'E' ? (sIdx + 1) : st}</button>
+      <div class="set-row ${showRir ? '' : 'no-rir'} ${s.done ? 'done' : ''} ${st === 'W' ? 'warmup' : ''}">
+        <button class="stype-btn ${st}" onclick="cycleSetType(${bIdx},${sIdx})" title="${SET_TYPE_INFO[st].label}">${st === 'E' ? (sIdx + 1) : st}</button>
         <div class="set-main">
           <div class="set-inputs">${inputsHtml}</div>
           ${extraInputsHtml}
@@ -2323,12 +2997,14 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
             ${prevTxt ? `<span class="prev-ref">${esc(prevTxt)}</span>` : ''}
             ${bwTotalTxt ? `<span class="bw-tot">${bwTotalTxt}</span>` : ''}
             ${s.com ? `<span class="comment-chip" onclick="openSetDetailModal(${bIdx},${sIdx})">💬 ${esc(s.com)}</span>` : ''}
-            <button style="color:var(--dim);font-size:11px;margin-left:auto" onclick="openSetDetailModal(${bIdx},${sIdx})" title="W·E·D·M·F, parciales, nota o borrar">•••</button>
+            <button style="color:var(--dim);font-size:11px;margin-left:auto" onclick="openSetDetailModal(${bIdx},${sIdx})" title="Detalles / borrar serie">•••</button>
           </div>
         </div>
-        <select class="rir-select ${s.rir ? 'has-val' : ''}" onchange="updateSetField(${bIdx},${sIdx},'rir',this.value)" title="${effMode}">
-          ${rirOptions.map(v => `<option value="${v}" ${String(s.rir||'')===v?'selected':''}>${v==='' ? effMode : v}</option>`).join('')}
-        </select>
+        ${showRir ? `
+          <select class="rir-select ${s.rir ? 'has-val' : ''}" onchange="updateSetField(${bIdx},${sIdx},'rir',this.value)" title="${effMode}">
+            ${rirOptions.map(v => `<option value="${v}" ${String(s.rir||'')===v?'selected':''}>${v==='' ? effMode : v}</option>`).join('')}
+          </select>
+        ` : ''}
         <button class="check-btn ${s.done ? 'done' : ''}" onclick="toggleSetDone(${bIdx},${sIdx})" title="Marcar completada">${s.done ? '✓' : '○'}</button>
       </div>
     `;
@@ -2342,25 +3018,27 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
             <div class="ex-title">
               <span class="cat-dot" style="background:${color}"></span>
               <span>${esc(block.ex)}</span>
-              ${allDone ? `<button class="mini-tag" style="color:var(--green);border-color:rgba(16,185,129,.4)" onclick="toggleBlockCollapse(${bIdx})" title="Colapsar ejercicio">▴ Plegar</button>` : ''}
+              ${readyUp ? `<span class="prog-up" title="Cumpliste la meta con margen: listo para subir carga">↑</span>` : ''}
+              ${allDone ? `<button class="mini-tag" style="color:var(--green);border-color:rgba(16,185,129,.4)" onclick="toggleBlockCollapse(${bIdx})" title="Colapsar ejercicio">▴ Colapsar</button>` : ''}
             </div>
             <div class="ex-badges">
               <button class="mini-tag phase-tag" style="color:${pm.color};border-color:${pm.color}" onclick="openPhasePickerModal(${bIdx})" title="Mover entre secciones">${pm.icon} ${pm.short} ▾</button>
               ${ssMeta ? `<button class="mini-tag ss-tag" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">🔗 ${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>` : ''}
               <span class="mini-tag">${esc(cfg.cat)}</span>
-              <button class="mini-tag rest-tag" onclick="openRestEditModal(${bIdx})" title="Descanso solo para hoy">⏱ ${formatSec(blockRest)}</button>
+              ${!hideRestInSS ? `<button class="mini-tag rest-tag" onclick="openRestEditModal(${bIdx})" title="Descanso solo hoy">⏱ ${formatSec(blockRest)}</button>` : ''}
               ${bwMode === 'weighted' ? `<span class="mini-tag bw">PC+ ${bwKg}kg</span>` : ''}
               ${bwMode === 'assisted' ? `<span class="mini-tag bw">PC− ${bwKg}kg</span>` : ''}
               ${cfg.uni ? `<span class="mini-tag uni">I/D</span>` : ''}
               ${cfg.repRange ? `<span class="mini-tag">Meta ${esc(cfg.repRange)}</span>` : ''}
+              ${!allDone && skipMeta ? `<button class="skip-tag" onclick="cycleBlockSkipReason(${bIdx})" title="Motivo salteado (tocá para cambiar o limpiar)">${skipMeta.label}</button>` : ''}
             </div>
           </div>
           <div class="ex-tools">
-            ${(!state.settings.groupWarmupStretch ? bIdx > 0 : (blockPhase !== 'warmup' || dayBlocks.findIndex(b => getBlockPhase(b)==='warmup') !== bIdx)) ? `<button class="ex-tbtn" onclick="moveBlock(${bIdx},-1)" title="Subir (o pasar a sección anterior)">↑</button>` : ''}
-            ${(!state.settings.groupWarmupStretch ? bIdx < totalBlocks - 1 : (blockPhase !== 'sport' || dayBlocks.map(b => getBlockPhase(b)).lastIndexOf('sport') !== bIdx)) ? `<button class="ex-tbtn" onclick="moveBlock(${bIdx},1)" title="Bajar (o pasar a sección siguiente)">↓</button>` : ''}
+            ${(!state.settings.groupWarmupStretch ? bIdx > 0 : (blockPhase !== 'warmup' || dayBlocks.findIndex(b => getBlockPhase(b)==='warmup') !== bIdx)) ? `<button class="ex-tbtn" onclick="moveBlock(${bIdx},-1)" title="Subir">↑</button>` : ''}
+            ${(!state.settings.groupWarmupStretch ? bIdx < totalBlocks - 1 : (blockPhase !== 'sport' || dayBlocks.map(b => getBlockPhase(b)).lastIndexOf('sport') !== bIdx)) ? `<button class="ex-tbtn" onclick="moveBlock(${bIdx},1)" title="Bajar">↓</button>` : ''}
             <button class="ex-tbtn ${ssMeta ? 'ss-active' : ''}" style="${ssMeta ? `--ss-color:${ssMeta.color}` : ''}" onclick="openSupersetModal(${bIdx})" title="Superserie / Triserie">🔗</button>
-            <button class="ex-tbtn" onclick="openSmartSwapModal(${bIdx})" title="Smart Swap (reemplazar ejercicio)">⇄</button>
-            <button class="ex-tbtn" onclick="openExConfigModal(${jsArg(block.ex)})" title="Editar / configurar ejercicio">⚙</button>
+            <button class="ex-tbtn" onclick="openSmartSwapModal(${bIdx})" title="Reemplazar ejercicio">⇄</button>
+            <button class="ex-tbtn" onclick="openExConfigModal(${jsArg(block.ex)})" title="Editar ejercicio">⚙</button>
             <button class="ex-tbtn" onclick="removeBlock(${bIdx})" title="Quitar del día">✕</button>
           </div>
         </div>
@@ -2374,13 +3052,27 @@ function renderExerciseCard(block, bIdx, totalBlocks, sameNextInSS = false) {
       <div class="ex-foot">
         <button class="add-set-btn" onclick="addSetToBlock(${bIdx})">+ Serie</button>
         <div class="ex-foot-right">
+          ${!allDone && !skipMeta ? `<button class="sm-link" onclick="cycleBlockSkipReason(${bIdx})" title="Marcar motivo si queda pendiente (Tiempo / Fatiga / Molestia)">🏷</button>` : ''}
           ${m.t ? `<button class="chip-btn green" style="padding:5px 8px;font-size:11px" onclick="startExerciseTimer(${bIdx})">▶ Timer ej.</button>` : ''}
           <button class="sm-link" onclick="openExerciseHistoryModal(${jsArg(block.ex)})">📈</button>
-          <button class="sm-link" onclick="startRestTimer(${blockRest},${jsArg(block.ex)},${bIdx})">⏱ Descanso</button>
+          ${!hideRestInSS ? `<button class="sm-link" onclick="startRestTimer(${blockRest},${jsArg(block.ex)},${bIdx})">⏱ Descanso</button>` : ''}
         </div>
       </div>
     </div>
   `;
+}
+
+function cycleBlockSkipReason(bIdx) {
+  const block = (state.workouts[currentDate] || [])[bIdx];
+  if (!block) return;
+  const order = ['', 'tiempo', 'fatiga', 'molestia'];
+  const idx = order.indexOf(block.skipReason || '');
+  const next = order[(idx + 1) % order.length];
+  block.skipReason = next || undefined;
+  persistState();
+  renderWorkoutView();
+  const meta = SKIP_REASONS.find(x => x.key === next);
+  showToast(meta ? `Motivo: ${meta.label}` : 'Motivo quitado');
 }
 
 function updateCardioField(bIdx, sIdx, field, val) {
@@ -2395,27 +3087,72 @@ function ensureDay(dt) {
   if (!state.workouts[dt]) state.workouts[dt] = [];
   return state.workouts[dt];
 }
+function offerPropagateIfRemaining(bIdx, sIdx, field, val) {
+  const block = (state.workouts[currentDate] || [])[bIdx];
+  if (!block) return;
+  const hasRem = block.sets.some((ns, i) => i > sIdx && !ns.done && ns[field] !== val);
+  if (!hasRem) return;
+  const dtSnap = currentDate;
+  showToast('Serie actualizada', {
+    label: 'Aplicar a las restantes',
+    onClick: () => propagateSetField(dtSnap, bIdx, sIdx, field, val)
+  });
+}
+function propagateSetField(dt, bIdx, sIdx, field, val) {
+  const block = (state.workouts[dt] || [])[bIdx];
+  if (!block) return;
+  let n = 0;
+  block.sets.forEach((ns, i) => {
+    if (i > sIdx && !ns.done) {
+      ns[field] = val;
+      if (field === 'rL' || field === 'rR') {
+        const L = ns.rL ?? val ?? 0, R = ns.rR ?? val ?? 0;
+        ns.r = Math.round((L + R) / 2);
+      }
+      if (field === 'tL' || field === 'tR') {
+        ns.t = ns.tL || ns.tR || ns.t;
+      }
+      n++;
+    }
+  });
+  persistState();
+  renderWorkoutView();
+  showToast(`Aplicado a ${n} serie${n===1?'':'s'} restante${n===1?'':'s'} ✓`);
+}
 function updateSetField(bIdx, sIdx, field, val) {
   const s = state.workouts[currentDate][bIdx].sets[sIdx];
   s[field] = val;
   persistState();
   if (field === 'w' || field === 'rir') renderWorkoutView();
+  if (field === 'w' || field === 'r') offerPropagateIfRemaining(bIdx, sIdx, field, val);
 }
 function updateUniReps(bIdx, sIdx, side, val) {
   const s = state.workouts[currentDate][bIdx].sets[sIdx];
   const n = val === '' ? null : parseInt(val, 10);
   s[side] = n;
-  // Keep avg/min in s.r for CSV compatibility
   const L = s.rL ?? n ?? 0;
   const R = s.rR ?? n ?? 0;
   s.r = Math.round((L + R) / 2);
   persistState();
+  offerPropagateIfRemaining(bIdx, sIdx, side, n);
+}
+function updateUniTime(bIdx, sIdx, side, val) {
+  const sec = parseSmartTimeInput(val);
+  const formatted = secToFitNotesTime(sec);
+  const s = state.workouts[currentDate][bIdx].sets[sIdx];
+  s[side] = formatted;
+  s.t = s.tL || s.tR || formatted;
+  persistState();
+  renderWorkoutView();
+  offerPropagateIfRemaining(bIdx, sIdx, side, formatted);
 }
 function updateSetTime(bIdx, sIdx, val) {
   const sec = parseSmartTimeInput(val);
-  state.workouts[currentDate][bIdx].sets[sIdx].t = secToFitNotesTime(sec);
+  const formatted = secToFitNotesTime(sec);
+  state.workouts[currentDate][bIdx].sets[sIdx].t = formatted;
   persistState();
   renderWorkoutView();
+  offerPropagateIfRemaining(bIdx, sIdx, 't', formatted);
 }
 function cycleSetType(bIdx, sIdx) {
   const s = state.workouts[currentDate][bIdx].sets[sIdx];
@@ -2432,23 +3169,24 @@ function toggleSetDone(bIdx, sIdx) {
   if (!block) return;
   const s = block.sets[sIdx];
   s.done = !s.done;
+  if (s.done) startSessionClockIfNeeded(currentDate);
   invalidatePrevCache();
   persistState();
 
   const allNowDone = block.sets.length > 0 && block.sets.every(x => x.done);
   if (s.done && allNowDone) {
     block._expanded = false;
+    delete block.skipReason;
   } else if (!s.done) {
     block._expanded = true;
   }
 
-  // Superset auto-jump: NEVER jump if this set is a warm-up ('W') or inside Entrada en calor ('warmup')
+  // Superset auto-jump: NEVER jump if this set is W (aproximación) or inside Entrada en calor
   const isWarmupSet = (s.st || 'E') === 'W' || getBlockPhase(block) === 'warmup';
   if (s.done && !isWarmupSet) {
     const ssMeta = getDaySupersetMeta(dayBlocks).byIdx[bIdx] || null;
     if (ssMeta && ssMeta.size >= 2) {
       let jumpTargetIdx = null;
-      // 1. Look for next exercise in the superset that still has a pending working (non-W) set
       for (let p = ssMeta.pos + 1; p < ssMeta.size; p++) {
         const candIdx = ssMeta.idxs[p];
         const nb = dayBlocks[candIdx];
@@ -2457,7 +3195,6 @@ function toggleSetDone(bIdx, sIdx) {
           break;
         }
       }
-      // 2. If at the end of the round, jump back to first exercise of the superset if next round has pending working sets
       if (jumpTargetIdx == null && ssMeta.pos > 0) {
         const firstIdx = ssMeta.idxs[0];
         const fb = dayBlocks[firstIdx];
@@ -2474,16 +3211,6 @@ function toggleSetDone(bIdx, sIdx) {
 
   renderWeekStrip();
   renderWorkoutView();
-}
-function markAllDayDone(val) {
-  (state.workouts[currentDate] || []).forEach(b => {
-    b._expanded = !val;
-    b.sets.forEach(s => { s.done = val; });
-  });
-  invalidatePrevCache();
-  persistState();
-  renderAll();
-  showToast('Todas las series marcadas como completadas ✓');
 }
 function addSetToBlock(bIdx) {
   const block = state.workouts[currentDate][bIdx];
@@ -2573,7 +3300,7 @@ function copyPreviousToBlock(bIdx) {
   showToast('Valores previos copiados (como pendientes)');
 }
 
-/* -------------------- Modals: Set Detail, Rest, Ex Config, Smart Swap, Add Ex -------------------- */
+/* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = state.workouts[currentDate][bIdx];
   const s = block.sets[sIdx];
@@ -2739,14 +3466,7 @@ function renderExerciseFormModal() {
     </div>
     ${m.w ? `
       <div class="field-row">
-        <div class="field-lbl">Unidad de peso</div>
-        <select onchange="_exFormDraft.wUnit=this.value;">
-          <option value="kgs" ${d.wUnit==='kgs'?'selected':''}>Kilogramos (kg)</option>
-          <option value="lbs" ${d.wUnit==='lbs'?'selected':''}>Libras (lb)</option>
-        </select>
-      </div>
-      <div class="field-row">
-        <div class="field-lbl">Peso corporal (${state.settings.bodyweightKg} kg)</div>
+        <div class="field-lbl">Peso corporal (${getBodyweightForDate(currentDate)} kg)</div>
         <select onchange="_exFormDraft.bwMode=this.value;">
           <option value="none" ${d.bwMode==='none'?'selected':''}>No aplica</option>
           <option value="weighted" ${d.bwMode==='weighted'?'selected':''}>+ Lastre (PC + carga)</option>
@@ -2754,7 +3474,7 @@ function renderExerciseFormModal() {
         </select>
       </div>
     ` : ''}
-    ${m.r ? `
+    ${(m.r || m.t) ? `
       <div class="field-row">
         <div class="field-lbl">Unilateral (Izq / Der)</div>
         <button class="switch ${d.uni?'on':''}" onclick="_exFormDraft.uni=!_exFormDraft.uni;renderExerciseFormModal();"></button>
@@ -2901,12 +3621,12 @@ function openSupersetModal(bIdx) {
       </div>
       ${others.length ? `
         <div class="card" style="padding:10px;background:var(--surface2)">
-          <div style="font-weight:700;font-size:12px;margin-bottom:6px">+ Sumar otro ejercicio del día a ${cur.ss} (triserie/circuito)</div>
+          <div style="font-weight:700;font-size:12px;margin-bottom:6px">+ Agregar otro ejercicio del día a ${cur.ss} (triserie/circuito)</div>
           <div style="max-height:170px;overflow-y:auto">
             ${others.map(({ b, i }) => `
               <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.05)">
                 <span style="font-size:12px">${esc(b.ex)} ${b.ss ? `<span class="mini-tag">SS-${esc(b.ss)}</span>` : ''}</span>
-                <button class="chip-btn blue" style="padding:4px 8px;font-size:11px" onclick="addIdxToSuperset(${i},${jsArg(cur.ss)})">+ Sumar</button>
+                <button class="chip-btn blue" style="padding:4px 8px;font-size:11px" onclick="addIdxToSuperset(${i},${jsArg(cur.ss)})">+ Agregar</button>
               </div>
             `).join('')}
           </div>
@@ -2932,9 +3652,9 @@ function openSupersetModal(bIdx) {
     </div>
     ${existingLetters.length ? `
       <div style="margin-bottom:12px">
-        <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px">O sumar a una superserie ya creada hoy:</div>
+        <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px">O agregar a una superserie ya creada hoy:</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          ${existingLetters.map(L => `<button class="chip-btn" style="border-color:${getSupersetColor(L)};color:${getSupersetColor(L)}" onclick="addIdxToSuperset(${bIdx},${jsArg(L)})">+ Sumar a Superserie ${esc(L)}</button>`).join('')}
+          ${existingLetters.map(L => `<button class="chip-btn" style="border-color:${getSupersetColor(L)};color:${getSupersetColor(L)}" onclick="addIdxToSuperset(${bIdx},${jsArg(L)})">+ Agregar a Superserie ${esc(L)}</button>`).join('')}
         </div>
       </div>
     ` : ''}
@@ -3017,7 +3737,7 @@ function dissolveSuperset(ss) {
   showToast(`Superserie ${ss} desarmada`);
 }
 
-/* -------------------- Smart Swap (#9) -------------------- */
+/* -------------------- Reemplazar ejercicio (#9) -------------------- */
 function openSmartSwapModal(bIdx) {
   const block = state.workouts[currentDate][bIdx];
   const cfg = state.exercises[block.ex] || { cat: 'Espalda' };
@@ -3118,7 +3838,7 @@ function renderAddExList() {
         <div style="font-weight:700;font-size:13px"><span class="cat-dot" style="background:${CAT_COLORS[e.cat]||'#666'};margin-right:6px"></span>${esc(e.name)}</div>
         <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ⏱ ${formatSec(e.rest||90)}</div>
       </div>
-      <button class="chip-btn blue" onclick="addExerciseToDay(${jsArg(e.name)}, window._addExPhase)">+ Sumar</button>
+      <button class="chip-btn blue" onclick="addExerciseToDay(${jsArg(e.name)}, window._addExPhase)">+ Agregar</button>
     </div>
   `).join('') || (!createHint ? '<div class="empty-state">Sin coincidencias</div>' : ''));
 }
@@ -3138,7 +3858,7 @@ function makeDefaultSetForType(cfg) {
     r: m.r ? 10 : null,
     rL: null, rR: null, p: null,
     d: m.d ? 0 : null,
-    t: defT,
+    t: defT, tL: cfg?.uni ? defT : null, tR: cfg?.uni ? defT : null,
     inc: null, spd: null,
     grade: '', routes: null, style: '', grip: null,
     com: '', done: false, st: 'E', rir: ''
@@ -3165,7 +3885,7 @@ function addExerciseToDay(exName, explicitPhase = null) {
 let routineUseLatest = true;
 
 function openLoadRoutineModal() {
-  openModal('📋 Llamar plantilla en ' + currentDate, `
+  openModal('📋 Cargar rutina en ' + currentDate, `
     <div class="field-row" style="padding-top:0;margin-bottom:10px">
       <div class="field-lbl">Precargar últimos pesos y reps</div>
       <button class="switch ${routineUseLatest?'on':''}" onclick="routineUseLatest=!routineUseLatest;openLoadRoutineModal();"></button>
@@ -3176,12 +3896,12 @@ function openLoadRoutineModal() {
           <div style="font-weight:700">${esc(r.name)}</div>
           <div style="font-size:11px;color:var(--muted)">${r.items.length} ejercicios · ${r.items.reduce((a,x)=>a+(x.sets?x.sets.length:(x.count||3)),0)} series</div>
         </div>
-        <button class="chip-btn green" onclick="loadRoutineToDate(${jsArg(r.id)})">Llamar</button>
+        <button class="chip-btn green" onclick="loadRoutineToDate(${jsArg(r.id)})">Cargar</button>
       </div>
     `).join('') || `
       <div class="empty-state">
-        <div style="margin-bottom:10px">Todavía no creaste plantillas de rutina.</div>
-        <button class="chip-btn blue" onclick="closeModal();openRoutineEditorModal(null);">+ Crear primera plantilla</button>
+        <div style="margin-bottom:10px">Todavía no tenés rutinas guardadas.</div>
+        <button class="chip-btn blue" onclick="closeModal();openRoutineEditorModal(null);">+ Crear primera rutina</button>
       </div>
     `}
   `);
@@ -3192,7 +3912,7 @@ function loadRoutineToDate(rtId, forceLatest) {
   if (!r) return;
   const useLatest = (forceLatest !== undefined) ? forceLatest : routineUseLatest;
   const arr = ensureDay(currentDate);
-  if (arr.length && !confirm('¿Agregar esta plantilla al día actual? (Aceptar = agregar al final)')) return;
+  if (arr.length && !confirm('¿Cargar esta rutina en el día actual? (Aceptar = agregar al final)')) return;
 
   let matchedLatestCount = 0;
   const usedLetters = new Set(arr.map(b => b.ss).filter(Boolean));
@@ -3287,7 +4007,7 @@ function buildRoutineItemsFromDay(blocks) {
 function saveDayAsRoutine() {
   const blocks = state.workouts[currentDate] || [];
   if (!blocks.length) return;
-  const name = prompt('Nombre para guardar esta nueva plantilla:', `Plantilla ${currentDate}`);
+  const name = prompt('Nombre para guardar esta nueva rutina:', `Rutina ${currentDate}`);
   if (!name) return;
   const newId = 'rt_' + Date.now();
   state.routines.unshift({
@@ -3299,7 +4019,7 @@ function saveDayAsRoutine() {
   state.dayMeta[currentDate] = { ...(state.dayMeta[currentDate] || {}), routineId: newId };
   persistState();
   renderAll();
-  showToast('Nueva plantilla guardada ✓');
+  showToast('Nueva rutina guardada ✓');
 }
 
 function openUpdateTemplateModal() {
@@ -3309,13 +4029,13 @@ function openUpdateTemplateModal() {
   const linkedId = state.dayMeta?.[currentDate]?.routineId || null;
   const linkedRt = linkedId ? state.routines.find(r => r.id === linkedId) : null;
 
-  openModal('↻ Actualizar plantilla', `
+  openModal('↻ Actualizar rutina', `
     ${linkedRt ? `
       <button class="chip-btn green" style="width:100%;justify-content:center;padding:11px;margin-bottom:12px" onclick="executeUpdateTemplate(${jsArg(linkedRt.id)})">
-        ↻ Sobrescribir "${esc(linkedRt.name)}" (plantilla activa hoy)
+        ↻ Sobrescribir "${esc(linkedRt.name)}" (rutina activa hoy)
       </button>
     ` : ''}
-    <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px">${linkedRt ? 'O elegí otra plantilla para actualizar:' : 'Elegí qué plantilla sobrescribir:'}</div>
+    <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px">${linkedRt ? 'O elegí otra rutina para actualizar:' : 'Elegí qué rutina sobrescribir:'}</div>
     ${state.routines.map(r => `
       <div class="list-item">
         <div style="min-width:0;flex:1">
@@ -3326,7 +4046,7 @@ function openUpdateTemplateModal() {
       </div>
     `).join('')}
     <div style="margin-top:10px">
-      <button class="chip-btn amber" style="width:100%;justify-content:center;padding:9px" onclick="closeModal();saveDayAsRoutine();">★ Guardar como plantilla nueva aparte</button>
+      <button class="chip-btn amber" style="width:100%;justify-content:center;padding:9px" onclick="closeModal();saveDayAsRoutine();">★ Guardar como rutina nueva</button>
     </div>
   `);
 }
@@ -3342,7 +4062,7 @@ function executeUpdateTemplate(rtId) {
   persistState();
   closeModal();
   renderAll();
-  showToast(`Plantilla "${rtName}" actualizada ✓`);
+  showToast(`Rutina "${rtName}" actualizada ✓`);
 }
 
 /* ---- Full Template Creator & Editor ---- */
@@ -3372,9 +4092,9 @@ function openRoutineEditorModal(rtId) {
 function renderRoutineEditorModal() {
   const d = editingRoutineDraft;
   const isNew = !d.id;
-  openModal(isNew ? '+ Nueva plantilla de rutina' : '✎ Editar plantilla', `
+  openModal(isNew ? '+ Nueva rutina' : '✎ Editar rutina', `
     <div style="margin-bottom:10px">
-      <div class="field-lbl" style="margin-bottom:4px">Nombre de la plantilla</div>
+      <div class="field-lbl" style="margin-bottom:4px">Nombre de la rutina</div>
       <input type="text" id="rtEditName" style="width:100%" value="${esc(d.name)}" placeholder="Ej: Día 1 · Empuje + Piernas"
         oninput="editingRoutineDraft.name=this.value" />
     </div>
@@ -3400,16 +4120,16 @@ function renderRoutineEditorModal() {
             <button class="ex-tbtn" onclick="editingRoutineDraft.items.splice(${idx},1);renderRoutineEditorModal();">✕</button>
           </div>
         </div>
-      `).join('') || '<div class="empty-state" style="padding:18px">Agregá ejercicios abajo para armar tu plantilla.</div>'}
+      `).join('') || '<div class="empty-state" style="padding:18px">Agregá ejercicios abajo para armar tu rutina.</div>'}
     </div>
     <div class="card" style="padding:10px;background:var(--surface2)">
-      <div style="font-weight:700;font-size:12px;margin-bottom:6px">+ Agregar ejercicio a la plantilla</div>
+      <div style="font-weight:700;font-size:12px;margin-bottom:6px">+ Agregar ejercicio a la rutina</div>
       <input type="text" id="rtAddExQ" style="width:100%;margin-bottom:6px" placeholder="Buscar ejercicio de tu catálogo..." oninput="debounceFn('draftEx', renderDraftExPicker, 260)" />
       <div id="rtDraftPicker" style="max-height:170px;overflow-y:auto"></div>
     </div>
     <div style="display:flex;gap:8px;margin-top:10px">
       <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
-      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveRoutineDraft()">Guardar plantilla ✓</button>
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveRoutineDraft()">Guardar rutina ✓</button>
     </div>
   `);
   renderDraftExPicker();
@@ -3417,7 +4137,7 @@ function renderRoutineEditorModal() {
 
 function promptDraftRest(idx) {
   const it = editingRoutineDraft.items[idx];
-  const val = prompt(`Descanso en segundos para "${it.ex}" en esta plantilla:`, String(it.rest || 90));
+  const val = prompt(`Descanso en segundos para "${it.ex}" en esta rutina:`, String(it.rest || 90));
   if (val == null) return;
   it.rest = Math.max(5, parseInt(val, 10) || 90);
   renderRoutineEditorModal();
@@ -3433,7 +4153,7 @@ function renderDraftExPicker() {
   el.innerHTML = list.slice(0, 40).map(e => `
     <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.05)">
       <span style="font-size:12px"><span class="cat-dot" style="background:${CAT_COLORS[e.cat]||'#888'};margin-right:5px"></span>${esc(e.name)}</span>
-      <button class="chip-btn blue" style="padding:4px 8px;font-size:11px" onclick="addExToDraft(${jsArg(e.name)})">+ Sumar</button>
+      <button class="chip-btn blue" style="padding:4px 8px;font-size:11px" onclick="addExToDraft(${jsArg(e.name)})">+ Agregar</button>
     </div>
   `).join('') || '<div style="font-size:11px;color:var(--muted);padding:8px">Sin resultados</div>';
 }
@@ -3481,8 +4201,8 @@ function moveDraftEx(idx, dir) {
 
 function saveRoutineDraft() {
   const name = (editingRoutineDraft.name || '').trim();
-  if (!name) { showToast('Poné un nombre a la plantilla'); return; }
-  if (!editingRoutineDraft.items.length) { showToast('Sumá al menos un ejercicio'); return; }
+  if (!name) { showToast('Poné un nombre a la rutina'); return; }
+  if (!editingRoutineDraft.items.length) { showToast('Agregá al menos un ejercicio'); return; }
   const ssCounts = {};
   editingRoutineDraft.items.forEach(it => { if (it.ss) ssCounts[it.ss] = (ssCounts[it.ss] || 0) + 1; });
   const lonely = Object.entries(ssCounts).filter(([,c]) => c < 2).map(([k]) => k);
@@ -3499,35 +4219,78 @@ function saveRoutineDraft() {
   persistState();
   closeModal();
   renderAll();
-  showToast(`Plantilla "${name}" guardada ✓`);
+  showToast(`Rutina "${name}" guardada ✓`);
 }
 
 function openCopyDayModal() {
-  const nextWeek = addDaysISO(currentDate, 7);
-  openModal('⎘ Copiar sesión a otra fecha', `
-    <div class="field-row">
-      <div class="field-lbl">Fecha destino</div>
-      <input type="date" id="copyTargetDate" value="${nextWeek}" />
-    </div>
+  const recentDates = Object.keys(state.workouts)
+    .filter(d => d !== currentDate && (state.workouts[d] || []).length > 0)
+    .sort()
+    .reverse()
+    .slice(0, 15);
+  const defaultSrc = recentDates[0] || addDaysISO(currentDate, -7);
 
-    <button class="chip-btn green" style="width:100%;justify-content:center;padding:10px" onclick="executeCopyDay()">Copiar rutina</button>
+  openModal('⎘ Copiar un día anterior a hoy', `
+    ${recentDates.length ? `
+      <div style="max-height:42dvh;overflow-y:auto;margin-bottom:12px">
+        ${recentDates.map(dt => {
+          const blks = state.workouts[dt] || [];
+          const names = blks.slice(0, 3).map(b => b.ex).join(', ') + (blks.length > 3 ? ` +${blks.length - 3}` : '');
+          return `
+            <div class="list-item">
+              <div style="min-width:0;flex:1">
+                <div style="font-weight:700;font-size:13px">${formatDateLong(dt)}</div>
+                <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${blks.length} ej: ${esc(names)}</div>
+              </div>
+              <button class="chip-btn green" onclick="pullDayIntoCurrent('${dt}')">Traer</button>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    ` : '<div class="empty-state" style="padding:18px;margin-bottom:10px">Todavía no hay sesiones anteriores guardadas.</div>'}
+    <div class="field-row" style="border-top:1px solid var(--border);padding-top:10px">
+      <div class="field-lbl">Otra fecha</div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <input type="date" id="copySourceDate" value="${defaultSrc}" />
+        <button class="chip-btn blue" onclick="executeCopyDay()">Traer</button>
+      </div>
+    </div>
   `);
 }
+
 function executeCopyDay() {
-  const target = document.getElementById('copyTargetDate').value;
-  if (!target) return;
-  const src = state.workouts[currentDate] || [];
-  state.workouts[target] = src.map(b => ({
-    ex: b.ex,
-    phase: b.phase || null,
-    rest: b.rest != null ? b.rest : null,
-    ss: b.ss || null,
-    sets: b.sets.map(s => ({ ...s, done: false }))
-  }));
+  const srcDate = document.getElementById('copySourceDate')?.value;
+  if (!srcDate) return;
+  pullDayIntoCurrent(srcDate);
+}
+
+function pullDayIntoCurrent(srcDate) {
+  const src = state.workouts[srcDate] || [];
+  if (!src.length) { showToast(`No hay ejercicios cargados el ${srcDate}`); return; }
+  const dest = ensureDay(currentDate);
+  const usedLetters = new Set(dest.map(b => b.ss).filter(Boolean));
+  const ssRemap = {};
+  src.forEach(b => {
+    if (b.ss && !ssRemap[b.ss]) {
+      let cand = b.ss;
+      if (usedLetters.has(cand)) cand = SS_LETTERS.find(L => !usedLetters.has(L)) || ('S' + (usedLetters.size + 1));
+      ssRemap[b.ss] = cand;
+      usedLetters.add(cand);
+    }
+  });
+  src.forEach(b => {
+    dest.push({
+      ex: b.ex,
+      phase: b.phase || null,
+      rest: b.rest != null ? b.rest : null,
+      ss: b.ss ? ssRemap[b.ss] : null,
+      sets: b.sets.map(s => ({ ...s, done: false }))
+    });
+  });
   persistState();
   closeModal();
-  selectDate(target);
-  showToast(`Copiado al ${target} (pendiente)`);
+  renderAll();
+  showToast(`Traído desde ${srcDate} (${src.length} ejercicios pendientes) ✓`);
 }
 
 /* -------------------- Exercise History Modal -------------------- */
@@ -3632,46 +4395,316 @@ function setTodayCheckin(field, val) {
   showToast('Check-in guardado ✓');
 }
 
-function computeDiagnosticsData(weeksBack = 6) {
+/* -------------------- Femmto PDF & Body Metrics Importer (v2.8) -------------------- */
+let pdfJsLoadingPromise = null;
+
+function ensurePdfJsLoaded() {
+  if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if (pdfJsLoadingPromise) return pdfJsLoadingPromise;
+  const cdns = [
+    ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'],
+    ['https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js']
+  ];
+  pdfJsLoadingPromise = new Promise((resolve, reject) => {
+    const tryIdx = (idx) => {
+      if (idx >= cdns.length) {
+        pdfJsLoadingPromise = null;
+        return reject(new Error('No se pudo cargar el lector de PDF (revisá tu conexión a internet).'));
+      }
+      const [src, workerSrc] = cdns[idx];
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      const t = setTimeout(() => { s.remove(); tryIdx(idx + 1); }, 12000);
+      s.onload = () => {
+        clearTimeout(t);
+        if (window.pdfjsLib) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = workerSrc;
+          resolve(window.pdfjsLib);
+        } else {
+          tryIdx(idx + 1);
+        }
+      };
+      s.onerror = () => { clearTimeout(t); s.remove(); tryIdx(idx + 1); };
+      document.head.appendChild(s);
+    };
+    tryIdx(0);
+  });
+  return pdfJsLoadingPromise;
+}
+
+function parseFemmtoText(allPagesText, page1Text = '') {
+  const full = String(allPagesText || '');
+  const p1 = String(page1Text || full);
+  const anchorM = p1.match(/(\d{4})-(\d{2})-(\d{2})/) || full.match(/(\d{4})-(\d{2})-(\d{2})/);
+  const anchorYear = anchorM ? parseInt(anchorM[1], 10) : new Date().getFullYear();
+
+  // Match Femmto page 2 table rows: DD/MM  HH:MM(:SS)  Weight  MME  MGC(%)
+  const rowRe = /(\d{2})\/(\d{2})\s+(\d{2}:\d{2}(?::\d{2})?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)/g;
+  const rawRows = [];
+  let m;
+  while ((m = rowRe.exec(full)) !== null) {
+    rawRows.push({
+      dd: m[1], mm: m[2], time: m[3].slice(0, 5),
+      weight: parseFloat(m[4].replace(',', '.')),
+      mme: parseFloat(m[5].replace(',', '.')),
+      fatPct: parseFloat(m[6].replace(',', '.'))
+    });
+  }
+
+  // Also support YYYY-MM-DD rows (CSV / pasted lines)
+  if (!rawRows.length) {
+    const isoRe = /(\d{4}-\d{2}-\d{2})[,\s;]+(?:(\d{2}:\d{2})(?::\d{2})?[,\s;]+)?(\d+(?:[.,]\d+)?)(?:[,\s;]+(\d+(?:[.,]\d+)?))?(?:[,\s;]+(\d+(?:[.,]\d+)?))?/g;
+    const out = [];
+    while ((m = isoRe.exec(full)) !== null) {
+      const w = parseFloat(m[3].replace(',', '.'));
+      if (w >= 25 && w <= 250) {
+        out.push({
+          date: m[1],
+          time: m[2] || '08:00',
+          weight: w,
+          mme: m[4] ? parseFloat(m[4].replace(',', '.')) : null,
+          fatPct: m[5] ? parseFloat(m[5].replace(',', '.')) : null
+        });
+      }
+    }
+    if (out.length) return out;
+  }
+
+  if (rawRows.length) {
+    // Walk backwards from most recent row to handle Dec -> Jan year transitions cleanly
+    const entries = [];
+    let curYear = anchorYear;
+    let nextMonth = null;
+    for (let i = rawRows.length - 1; i >= 0; i--) {
+      const r = rawRows[i];
+      const mInt = parseInt(r.mm, 10);
+      if (nextMonth !== null && mInt > nextMonth) curYear--;
+      nextMonth = mInt;
+      if (r.weight >= 25 && r.weight <= 250) {
+        entries.push({
+          date: `${curYear}-${r.mm}-${r.dd}`,
+          time: r.time,
+          weight: r.weight,
+          mme: isFinite(r.mme) ? r.mme : null,
+          fatPct: isFinite(r.fatPct) ? r.fatPct : null
+        });
+      }
+    }
+    return entries.reverse();
+  }
+
+  // Fallback for 1-page Femmto PDF without table
+  if (anchorM) {
+    const wMatch = p1.match(/(\d{2,3}\.\d)\s*\(\d{2}\.\d\s*-\s*\d{2}\.\d\)/);
+    if (wMatch) {
+      return [{ date: anchorM[0], time: '08:00', weight: parseFloat(wMatch[1]), mme: null, fatPct: null }];
+    }
+  }
+  return [];
+}
+
+function mergeBodyMetrics(newEntries) {
+  if (!Array.isArray(state.bodyMetrics)) state.bodyMetrics = [];
+  const byDate = {};
+  state.bodyMetrics.forEach(x => { if (x && x.date) byDate[x.date] = x; });
+  let added = 0, updated = 0;
+  newEntries.forEach(e => {
+    if (!e || !e.date || !isFinite(e.weight)) return;
+    if (byDate[e.date]) updated++; else added++;
+    byDate[e.date] = {
+      date: e.date,
+      time: e.time || '08:00',
+      weight: Math.round(e.weight * 10) / 10,
+      mme: e.mme != null && isFinite(e.mme) ? Math.round(e.mme * 10) / 10 : (byDate[e.date]?.mme ?? null),
+      fatPct: e.fatPct != null && isFinite(e.fatPct) ? Math.round(e.fatPct * 10) / 10 : (byDate[e.date]?.fatPct ?? null)
+    };
+  });
+  state.bodyMetrics = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
+  if (state.bodyMetrics.length) {
+    state.settings.bodyweightKg = state.bodyMetrics[state.bodyMetrics.length - 1].weight;
+  }
+  invalidatePrevCache();
+  persistState();
+  renderAll();
+  return { added, updated, total: state.bodyMetrics.length };
+}
+
+async function importFemmtoPDF(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  showToast('Leyendo reporte PDF de Femmto...');
+  try {
+    const pdfjs = await ensurePdfJsLoaded();
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjs.getDocument({ data: buf }).promise;
+    const pageTexts = [];
+    for (let p = 1; p <= pdf.numPages; p++) {
+      const page = await pdf.getPage(p);
+      const tc = await page.getTextContent();
+      const rowsMap = new Map();
+      tc.items.forEach(it => {
+        const y = Math.round((it.transform?.[5] || 0) / 3) * 3;
+        if (!rowsMap.has(y)) rowsMap.set(y, []);
+        rowsMap.get(y).push({ x: it.transform?.[4] || 0, str: it.str });
+      });
+      const lines = Array.from(rowsMap.entries())
+        .sort((a, b) => b[0] - a[0])
+        .map(([, items]) => items.sort((a, b) => a.x - b.x).map(i => i.str).join(' ').replace(/\s+/g, ' ').trim());
+      pageTexts.push(lines.join('\n'));
+    }
+    const entries = parseFemmtoText(pageTexts.join('\n'), pageTexts[0] || '');
+    if (!entries.length) {
+      showToast('No se detectaron pesajes en ese PDF');
+    } else {
+      const res = mergeBodyMetrics(entries);
+      showToast(`✓ Femmto: ${entries.length} pesajes importados (${res.total} totales)`);
+    }
+  } catch (e) {
+    showToast(e?.message || 'Error leyendo el PDF de Femmto');
+  }
+  input.value = '';
+}
+
+function openAddBodyMetricModal() {
+  const last = (state.bodyMetrics || []).slice(-1)[0];
+  openModal('+ Registrar medición corporal', `
+    <div class="field-row">
+      <div class="field-lbl">Fecha</div>
+      <input type="date" id="bmDate" value="${currentDate}" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">Peso (kg)</div>
+      <input type="number" step="0.1" id="bmWeight" class="num-in" value="${last ? last.weight : state.settings.bodyweightKg}" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">MME · Masa muscular (kg, opc.)</div>
+      <input type="number" step="0.1" id="bmMme" class="num-in" value="${last?.mme ?? ''}" placeholder="-" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">Grasa corporal (%, opc.)</div>
+      <input type="number" step="0.1" id="bmFat" class="num-in" value="${last?.fatPct ?? ''}" placeholder="-" />
+    </div>
+    <button class="chip-btn green" style="width:100%;justify-content:center;padding:10px;margin-top:10px" onclick="saveManualBodyMetric()">Guardar medición ✓</button>
+    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+      <div class="field-lbl" style="margin-bottom:4px">O pegar tabla/texto de Femmto (offline)</div>
+      <textarea id="bmPasteTxt" rows="3" style="width:100%;font-size:11.5px" placeholder="Ej: 2026-12-01 65.6 30.3 17.7"></textarea>
+      <button class="chip-btn blue" style="width:100%;justify-content:center;padding:8px;margin-top:6px" onclick="importBodyMetricPaste()">Importar texto</button>
+    </div>
+  `);
+}
+
+function saveManualBodyMetric() {
+  const date = document.getElementById('bmDate')?.value;
+  const weight = parseFloat(document.getElementById('bmWeight')?.value);
+  const mmeV = document.getElementById('bmMme')?.value;
+  const fatV = document.getElementById('bmFat')?.value;
+  if (!date || !isFinite(weight) || weight < 25) { showToast('Ingresá fecha y peso válido'); return; }
+  mergeBodyMetrics([{
+    date,
+    time: '08:00',
+    weight,
+    mme: mmeV !== '' ? parseFloat(mmeV) : null,
+    fatPct: fatV !== '' ? parseFloat(fatV) : null
+  }]);
+  closeModal();
+  showToast('Medición guardada ✓');
+}
+
+function importBodyMetricPaste() {
+  const txt = document.getElementById('bmPasteTxt')?.value || '';
+  const entries = parseFemmtoText(txt, txt);
+  if (!entries.length) { showToast('No se reconocieron datos de peso'); return; }
+  mergeBodyMetrics(entries);
+  closeModal();
+  showToast(`✓ ${entries.length} pesajes importados`);
+}
+
+function deleteBodyMetric(dt) {
+  if (!confirm(`¿Borrar la medición del ${dt}?`)) return;
+  state.bodyMetrics = (state.bodyMetrics || []).filter(x => x.date !== dt);
+  if (state.bodyMetrics.length) state.settings.bodyweightKg = state.bodyMetrics[state.bodyMetrics.length - 1].weight;
+  persistState();
+  renderAll();
+}
+
+/* -------------------- Diagnostics Engine (v2.8 Skipped Ranking + Context Crosses) -------------------- */
+function computeDiagnosticsData(weeksBack = 8) {
   const today = todayISO();
   const cutoff = addDaysISO(today, -weeksBack * 7);
   const allDates = Object.keys(state.workouts).filter(d => d >= cutoff && d <= today).sort();
-  const bwKg = state.settings.bodyweightKg || 70;
 
-  // 1. Adherence by day of week (Mon=0 .. Sun=6) and by exercise
   const dowLabels = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
   const dowStats = dowLabels.map(l => ({ label: l, sessions: 0, planned: 0, done: 0 }));
   const exAdh = {};
   let totalPlanned = 0, totalDone = 0;
 
-  // 2. Exercise progression / stagnation & RIR readiness
   const exSessions = {};
-  // 3. Unilateral L/R asymmetry
   const uniStats = {};
+  const climbDates = new Set();
+  const swimDates = new Set();
+
+  allDates.forEach(dt => {
+    (state.workouts[dt] || []).forEach(b => {
+      const cfg = state.exercises[b.ex] || {};
+      const hasDone = b.sets.some(s => s.done);
+      if (!hasDone) return;
+      if (isClimbingEx(cfg, b)) climbDates.add(dt);
+      if (isSwimmingEx(cfg, b)) swimDates.add(dt);
+    });
+  });
+
+  let pullAfterClimbDone = 0, pullAfterClimbPlan = 0, pullNormalDone = 0, pullNormalPlan = 0;
+  let swimDaySkipSets = 0, swimDayPlanSets = 0, gymOnlySkipSets = 0, gymOnlyPlanSets = 0;
 
   allDates.forEach(dt => {
     const blocks = state.workouts[dt] || [];
     if (!blocks.length) return;
+    const bwKg = getBodyweightForDate(dt);
     const dow = (parseISO(dt).getDay() + 6) % 7;
     dowStats[dow].sessions++;
+    const yest = addDaysISO(dt, -1);
+    const afterClimb = climbDates.has(yest);
+    const hasSwimToday = swimDates.has(dt);
 
     blocks.forEach(b => {
       const cfg = state.exercises[b.ex] || { cat: 'Espalda', type: 'wr' };
       const ph = getBlockPhase(b);
-      if (!exAdh[b.ex]) exAdh[b.ex] = { planned: 0, done: 0 };
+      if (!exAdh[b.ex]) exAdh[b.ex] = { planned: 0, done: 0, skipped: 0, dowSkip: [0,0,0,0,0,0,0], reasons: {} };
 
       let workDoneSets = [];
+      let blockSkipped = 0;
       b.sets.forEach(s => {
         totalPlanned++;
         dowStats[dow].planned++;
         exAdh[b.ex].planned++;
+        if (ph === 'main') {
+          if (hasSwimToday) swimDayPlanSets++; else gymOnlyPlanSets++;
+          if (['Espalda','Bíceps','Antebrazos'].includes(cfg.cat)) {
+            if (afterClimb) pullAfterClimbPlan++; else pullNormalPlan++;
+          }
+        }
         if (s.done) {
           totalDone++;
           dowStats[dow].done++;
           exAdh[b.ex].done++;
           if ((s.st || 'E') !== 'W') workDoneSets.push(s);
+          if (ph === 'main' && ['Espalda','Bíceps','Antebrazos'].includes(cfg.cat)) {
+            if (afterClimb) pullAfterClimbDone++; else pullNormalDone++;
+          }
+        } else {
+          exAdh[b.ex].skipped++;
+          exAdh[b.ex].dowSkip[dow]++;
+          blockSkipped++;
+          if (ph === 'main') {
+            if (hasSwimToday) swimDaySkipSets++; else gymOnlySkipSets++;
+          }
         }
       });
+
+      if (blockSkipped > 0 && b.skipReason) {
+        exAdh[b.ex].reasons[b.skipReason] = (exAdh[b.ex].reasons[b.skipReason] || 0) + 1;
+      }
 
       if (workDoneSets.length && ph !== 'warmup' && ph !== 'cooldown' && ph !== 'sport') {
         if (!exSessions[b.ex]) exSessions[b.ex] = [];
@@ -3699,7 +4732,6 @@ function computeDiagnosticsData(weeksBack = 6) {
     });
   });
 
-  // Stagnant (>=3 sessions without e1RM gain) & Ready to progress (last RIR >= 3 or RPE <= 7)
   const stagnant = [];
   const readyUp = [];
   const effMode = state.settings.effortMode || 'RIR';
@@ -3723,7 +4755,6 @@ function computeDiagnosticsData(weeksBack = 6) {
     }
   });
 
-  // Asymmetries
   const asymmetries = [];
   Object.entries(uniStats).forEach(([exName, u]) => {
     if (u.n < 2) return;
@@ -3736,7 +4767,6 @@ function computeDiagnosticsData(weeksBack = 6) {
     }
   });
 
-  // Cross-fatigue over last 7 days (gym pull/grip/push + climbing & swimming)
   const d7 = addDaysISO(today, -6);
   let pullGripSets = 0, pushShoulderSets = 0, climbMin = 0, swimMin = 0, swimM = 0;
   Object.keys(state.workouts).filter(d => d >= d7 && d <= today).forEach(dt => {
@@ -3759,23 +4789,45 @@ function computeDiagnosticsData(weeksBack = 6) {
     });
   });
 
-  const missedEx = Object.entries(exAdh)
-    .filter(([, v]) => v.planned >= 4 && (v.planned - v.done) >= 2)
-    .map(([ex, v]) => ({ ex, done: v.done, planned: v.planned, pct: Math.round((v.done / v.planned) * 100) }))
-    .sort((a, b) => a.pct - b.pct)
-    .slice(0, 5);
+  const skippedRanking = Object.entries(exAdh)
+    .filter(([, v]) => v.skipped > 0)
+    .map(([ex, v]) => {
+      let topDow = '';
+      const maxD = Math.max(...v.dowSkip);
+      if (maxD > 0) topDow = dowLabels[v.dowSkip.indexOf(maxD)];
+      const reasonTxt = Object.entries(v.reasons).map(([k, n]) => `${k}×${n}`).join(', ');
+      return {
+        ex,
+        skipped: v.skipped,
+        done: v.done,
+        planned: v.planned,
+        pct: Math.round((v.done / v.planned) * 100),
+        topDow,
+        reasonTxt
+      };
+    })
+    .sort((a, b) => b.skipped - a.skipped || a.pct - b.pct)
+    .slice(0, 10);
 
   return {
     weeksBack, cutoff, today, allDates,
     totalPlanned, totalDone,
     adhPct: totalPlanned ? Math.round((totalDone / totalPlanned) * 100) : 0,
-    dowStats, missedEx, stagnant, readyUp, asymmetries,
-    cross: { pullGripSets, pushShoulderSets, climbMin, swimMin, swimM }
+    dowStats, skippedRanking, stagnant, readyUp, asymmetries,
+    cross: { pullGripSets, pushShoulderSets, climbMin, swimMin, swimM },
+    contextCross: {
+      pullAfterClimbPlan,
+      pullAfterClimbPct: pullAfterClimbPlan ? Math.round((pullAfterClimbDone / pullAfterClimbPlan) * 100) : null,
+      pullNormalPct: pullNormalPlan ? Math.round((pullNormalDone / pullNormalPlan) * 100) : null,
+      swimDayPlanSets,
+      swimDaySkipPct: swimDayPlanSets ? Math.round((swimDaySkipSets / swimDayPlanSets) * 100) : null,
+      gymOnlySkipPct: gymOnlyPlanSets ? Math.round((gymOnlySkipSets / gymOnlyPlanSets) * 100) : null
+    }
   };
 }
 
 function copyDiagnosticSummary() {
-  const diag = computeDiagnosticsData(6);
+  const diag = computeDiagnosticsData(8);
   const baseMon = getMondayOfWeek(todayISO());
   const vol7 = {};
   ALL_MUSCLES.forEach(m => { vol7[m] = 0; });
@@ -3793,29 +4845,61 @@ function copyDiagnosticSummary() {
     });
   }
   const checkin = state.dayMeta?.[todayISO()]?.checkin || {};
+  const lastBm = (state.bodyMetrics || []).slice(-1)[0];
   const lines = [
     `RESUMEN FITNOTES+ (Últimas ${diag.weeksBack} semanas: ${diag.cutoff} a ${diag.today})`,
-    `• Sesiones registradas: ${diag.allDates.length} · Adherencia series: ${diag.totalDone}/${diag.totalPlanned} (${diag.adhPct}%)`,
-    `• Frecuencia por día: ${diag.dowStats.map(d => `${d.label}:${d.sessions}`).join(' | ')}`,
-    `• Volumen fraccional semana actual (series completadas): ${ALL_MUSCLES.map(m => `${m} ${vol7[m].toFixed(1)}`).join(', ')}`,
-    `• Carga últimos 7d (gimnasio + deportes): Tirón/Agarre ${diag.cross.pullGripSets} series + Escalada ${diag.cross.climbMin} min | Empuje/Hombros ${diag.cross.pushShoulderSets} series + Natación ${diag.cross.swimMin} min (${diag.cross.swimM}m)`,
-    diag.readyUp.length ? `• Listos para subir carga (${state.settings.effortMode} cómodo): ${diag.readyUp.map(x => `${x.ex} (${x.lastBrief} @${x.rir})`).join('; ')}` : `• Listos para subir carga: ninguno marcado con margen alto`,
-    diag.stagnant.length ? `• Estancados (≥3 sesiones sin mejora): ${diag.stagnant.map(x => `${x.ex} (${x.lastBrief})`).join('; ')}` : `• Estancados: sin estancamientos claros`,
-    diag.asymmetries.length ? `• Asimetrías Izq/Der: ${diag.asymmetries.map(x => `${x.ex} I:${x.avgL} vs D:${x.avgR} (menor ${x.weak})`).join('; ')}` : `• Asimetrías Izq/Der: equilibradas`,
-    diag.missedEx.length ? `• Ejercicios con más series pendientes sin hacer: ${diag.missedEx.map(x => `${x.ex} (${x.done}/${x.planned})`).join('; ')}` : '',
+    `• Sesiones: ${diag.allDates.length} · Adherencia: ${diag.totalDone}/${diag.totalPlanned} (${diag.adhPct}%)`,
+    `• Frecuencia L–D: ${diag.dowStats.map(d => `${d.label}:${d.sessions}`).join(' | ')}`,
+    lastBm ? `• Composición corporal (${lastBm.date}): Peso ${lastBm.weight} kg${lastBm.mme!=null?` · MME ${lastBm.mme} kg`:''}${lastBm.fatPct!=null?` · Grasa ${lastBm.fatPct}%`:''}` : '',
+    `• Volumen fraccional semana actual: ${ALL_MUSCLES.map(m => `${m} ${vol7[m].toFixed(1)}`).join(', ')}`,
+    `• Carga 7d: Tirón/Agarre ${diag.cross.pullGripSets} series + Escalada ${diag.cross.climbMin} min | Empuje/Hombros ${diag.cross.pushShoulderSets} series + Natación ${diag.cross.swimMin} min (${diag.cross.swimM} m)`,
+    diag.skippedRanking.length ? `• Ejercicios más salteados: ${diag.skippedRanking.slice(0, 6).map(x => `${x.ex} (${x.skipped} pend. · ${x.pct}% · máx ${x.topDow}${x.reasonTxt?' · '+x.reasonTxt:''})`).join('; ')}` : `• Ejercicios salteados: ninguno`,
+    diag.readyUp.length ? `• Listos para subir carga: ${diag.readyUp.map(x => `${x.ex} (${x.lastBrief} @${x.rir})`).join('; ')}` : '',
+    diag.stagnant.length ? `• Estancados (≥3 sesiones): ${diag.stagnant.map(x => `${x.ex} (${x.lastBrief})`).join('; ')}` : '',
+    diag.asymmetries.length ? `• Asimetrías I/D: ${diag.asymmetries.map(x => `${x.ex} I:${x.avgL} vs D:${x.avgR} (menor ${x.weak})`).join('; ')}` : '',
     (checkin.energy || checkin.pain) ? `• Check-in hoy: Energía=${checkin.energy || '-'}, Molestia=${checkin.pain || 'Ninguna'}` : ''
   ].filter(Boolean);
 
   const report = lines.join('\n');
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(report).then(() => {
-      showToast('Resumen copiado · Pegalo en el chat para analizarlo ✓');
+      showToast('Resumen copiado ✓');
     }).catch(() => {
       openModal('📋 Resumen para diagnóstico', `<textarea rows="12" style="width:100%;font-size:12px">${esc(report)}</textarea>`);
     });
   } else {
     openModal('📋 Resumen para diagnóstico', `<textarea rows="12" style="width:100%;font-size:12px">${esc(report)}</textarea>`);
   }
+}
+
+function buildMiniTrendSvg(points, color, unit) {
+  if (points.length < 2) return '<div class="empty-state" style="padding:18px">Necesitás al menos 2 registros para graficar</div>';
+  const W = 360, H = 140, pad = 26;
+  const ys = points.map(p => p.y);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const span = (maxY - minY) || 1;
+  const lo = minY - span * 0.15;
+  const hi = maxY + span * 0.15;
+  const coords = points.map((p, i) => {
+    const x = pad + (i / (points.length - 1)) * (W - pad * 2);
+    const y = H - pad - ((p.y - lo) / (hi - lo || 1)) * (H - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  return `
+    <svg class="chart-svg" style="height:150px" viewBox="0 0 ${W} ${H}">
+      <line x1="${pad}" y1="${pad}" x2="${W-pad}" y2="${pad}" stroke="#1f2937" stroke-dasharray="3"/>
+      <line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="#1f2937"/>
+      <polyline fill="none" stroke="${color}" stroke-width="2.4" points="${coords.join(' ')}" />
+      ${points.map((p, i) => {
+        const [cx, cy] = coords[i].split(',');
+        return `<circle cx="${cx}" cy="${cy}" r="3" fill="${color}"><title>${p.dt}: ${p.y.toFixed(2)}${unit}</title></circle>`;
+      }).join('')}
+      <text x="${pad}" y="15" fill="#94a3b8" font-size="10">Máx: ${maxY.toFixed(1)}${unit} · Mín: ${minY.toFixed(1)}${unit}</text>
+      <text x="${pad}" y="${H-6}" fill="#64748b" font-size="10">${points[0].dt}</text>
+      <text x="${W-pad-58}" y="${H-6}" fill="#64748b" font-size="10">${points[points.length-1].dt}</text>
+    </svg>
+  `;
 }
 
 function renderAnalyticsView() {
@@ -3853,15 +4937,14 @@ function renderAnalyticsView() {
         <div class="cal-head">
           <button class="date-nav-btn" onclick="analyticsWeekOffset--;renderAnalyticsView()">‹</button>
           <div style="text-align:center">
-            <div style="font-weight:800">Volumen Fraccional Semanal (L–D)</div>
-            <div style="font-size:11px;color:var(--muted)">${mon} al ${sun} · Primario 1,0 · Secundario 0,5</div>
+            <div style="font-weight:800">Volumen Semanal (L–D)</div>
+            <div style="font-size:11px;color:var(--muted)">${mon} al ${sun} · 1,0 prim · 0,5 sec</div>
           </div>
           <button class="date-nav-btn" onclick="analyticsWeekOffset++;renderAnalyticsView()">›</button>
         </div>
         <div style="display:flex;gap:12px;font-size:11px;color:var(--muted);margin-bottom:10px">
           <span><span class="cat-dot" style="background:var(--green)"></span> Completadas</span>
-          <span><span class="cat-dot" style="background:rgba(245,158,11,.7)"></span> Programadas pendientes</span>
-          <span>(Excluye W y Esc/Nat)</span>
+          <span><span class="cat-dot" style="background:rgba(245,158,11,.7)"></span> Pendientes</span>
         </div>
         ${ALL_MUSCLES.map(m => {
           const d = volDone[m], p = volPend[m], tot = d + p;
@@ -3869,7 +4952,7 @@ function renderAnalyticsView() {
             <div class="vol-row">
               <div class="vol-head">
                 <span><span class="cat-dot" style="background:${CAT_COLORS[m]};margin-right:6px"></span><strong>${m}</strong></span>
-                <span><strong style="color:var(--green)">${d.toFixed(1)}</strong> ${p>0?`+ <span style="color:var(--amber)">${p.toFixed(1)} pend.</span>`:''} = <strong>${tot.toFixed(1)}</strong></span>
+                <span><strong style="color:var(--green)">${d.toFixed(1)}</strong> ${p>0?`+ <span style="color:var(--amber)">${p.toFixed(1)}</span>`:''} = <strong>${tot.toFixed(1)}</strong></span>
               </div>
               <div class="vol-track">
                 <div class="vol-done" style="width:${(d/maxV)*100}%"></div>
@@ -3885,74 +4968,72 @@ function renderAnalyticsView() {
     if (!state.exercises[selectedChartEx]) selectedChartEx = exList[0];
     const cfg = state.exercises[selectedChartEx];
     const m = getExMetrics(cfg);
-    const bwKg = state.settings.bodyweightKg || 70;
+    const bwMode = getExBwMode(cfg);
+    const isBwEx = bwMode === 'weighted' || bwMode === 'assisted';
 
     const pts = [];
-    let best1RM = 0, bestW = 0;
+    let best1RM = 0, bestW = 0, bestRel = 0;
     Object.keys(state.workouts).sort().forEach(dt => {
+      const bwKg = getBodyweightForDate(dt);
       state.workouts[dt].forEach(b => {
         if (b.ex === selectedChartEx) {
           const done = b.sets.filter(s => s.done && (s.st||'E') !== 'W');
           if (!done.length) return;
           let maxE1rm = 0, maxW = 0;
           done.forEach(s => {
-            const load = (Number(s.w)||0) + (cfg.bw ? bwKg : 0);
-            const reps = Number(s.r)||0;
+            const rawW = Number(s.w) || 0;
+            const load = bwMode === 'weighted' ? (bwKg + rawW) : (bwMode === 'assisted' ? Math.max(0, bwKg - rawW) : rawW);
+            const reps = Number(s.r) || 0;
             const e1rm = reps > 0 ? load * (1 + reps/30) : load;
             if (e1rm > maxE1rm) maxE1rm = e1rm;
             if (load > maxW) maxW = load;
           });
+          const rel1rm = bwKg > 0 ? maxE1rm / bwKg : 0;
           if (maxE1rm > best1RM) best1RM = maxE1rm;
           if (maxW > bestW) bestW = maxW;
-          pts.push({ dt, y: (!m.w && m.t) ? parseTimeToSec(done[0].t) : maxE1rm, maxW });
+          if (rel1rm > bestRel) bestRel = rel1rm;
+          const yVal = (!m.w && m.t)
+            ? parseTimeToSec(done[0].t)
+            : ((isBwEx && progressMetricMode === 'rel') ? rel1rm : maxE1rm);
+          pts.push({ dt, y: yVal, maxW, rel1rm });
         }
       });
     });
 
     const recentPts = pts.slice(-30);
-    let svg = '<div class="empty-state">Sin sesiones completadas para graficar</div>';
-    if (recentPts.length >= 2) {
-      const W = 360, H = 170, pad = 26;
-      const ys = recentPts.map(p => p.y);
-      const minY = Math.min(...ys) * 0.95;
-      const maxY = Math.max(...ys) * 1.05 || 1;
-      const coords = recentPts.map((p, i) => {
-        const x = pad + (i / (recentPts.length - 1)) * (W - pad*2);
-        const y = H - pad - ((p.y - minY) / (maxY - minY || 1)) * (H - pad*2);
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      });
-      svg = `
-        <svg class="chart-svg" viewBox="0 0 ${W} ${H}">
-          <line x1="${pad}" y1="${pad}" x2="${W-pad}" y2="${pad}" stroke="#1f2937" stroke-dasharray="3"/>
-          <line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="#1f2937"/>
-          <polyline fill="none" stroke="#10b981" stroke-width="2.5" points="${coords.join(' ')}" />
-          ${recentPts.map((p,i) => {
-            const [cx, cy] = coords[i].split(',');
-            return `<circle cx="${cx}" cy="${cy}" r="3" fill="#34d399"><title>${p.dt}: ${p.y.toFixed(1)}</title></circle>`;
-          }).join('')}
-          <text x="${pad}" y="16" fill="#94a3b8" font-size="10">Máx: ${Math.max(...ys).toFixed(1)}</text>
-          <text x="${pad}" y="${H-6}" fill="#64748b" font-size="10">${recentPts[0].dt}</text>
-          <text x="${W-pad-58}" y="${H-6}" fill="#64748b" font-size="10">${recentPts[recentPts.length-1].dt}</text>
-        </svg>
-      `;
-    }
+    const unitLbl = (!m.w && m.t) ? 's' : ((isBwEx && progressMetricMode === 'rel') ? '×PC' : ' kg');
+    const svg = buildMiniTrendSvg(recentPts, '#10b981', unitLbl);
 
     body = `
       <div class="card">
-        <div class="card-title">Progreso histórico (${pts.length} sesiones)</div>
+        <div class="card-title">
+          <span>Progreso (${pts.length} sesiones)</span>
+          ${isBwEx ? `
+            <div style="display:flex;gap:4px">
+              <button class="chip-btn ${progressMetricMode==='abs'?'green':''}" style="padding:4px 8px;font-size:11px" onclick="progressMetricMode='abs';renderAnalyticsView()">kg totales</button>
+              <button class="chip-btn ${progressMetricMode==='rel'?'green':''}" style="padding:4px 8px;font-size:11px" onclick="progressMetricMode='rel';renderAnalyticsView()">× PC</button>
+            </div>
+          ` : ''}
+        </div>
         <select style="width:100%;margin-bottom:10px" onchange="selectedChartEx=this.value;renderAnalyticsView()">
           ${exList.map(e => `<option value="${esc(e)}" ${e===selectedChartEx?'selected':''}>${esc(e)}</option>`).join('')}
         </select>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;text-align:center">
-          <div style="background:var(--surface2);padding:8px;border-radius:10px">
+        <div style="display:grid;grid-template-columns:repeat(${isBwEx?4:3},1fr);gap:6px;margin-bottom:10px;text-align:center">
+          <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
             <div style="font-size:10px;color:var(--muted)">1RM Est. PR</div>
             <div style="font-weight:800;color:var(--green)">${best1RM.toFixed(1)} kg</div>
           </div>
-          <div style="background:var(--surface2);padding:8px;border-radius:10px">
+          <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
             <div style="font-size:10px;color:var(--muted)">Carga Máx</div>
             <div style="font-weight:800">${bestW.toFixed(1)} kg</div>
           </div>
-          <div style="background:var(--surface2);padding:8px;border-radius:10px">
+          ${isBwEx ? `
+            <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
+              <div style="font-size:10px;color:var(--muted)">Fuerza Rel.</div>
+              <div style="font-weight:800;color:var(--cyan)">${bestRel.toFixed(2)}× PC</div>
+            </div>
+          ` : ''}
+          <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
             <div style="font-size:10px;color:var(--muted)">Sesiones</div>
             <div style="font-weight:800;color:var(--blue)">${pts.length}</div>
           </div>
@@ -3960,98 +5041,193 @@ function renderAnalyticsView() {
         ${svg}
       </div>
     `;
+  } else if (analyticsSub === 'body') {
+    const bms = (state.bodyMetrics || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+    const latest = bms[bms.length - 1];
+    const first = bms[0];
+    const wPts = bms.map(x => ({ dt: x.date, y: x.weight }));
+    const mmePts = bms.filter(x => x.mme != null).map(x => ({ dt: x.date, y: x.mme }));
+    const fatPts = bms.filter(x => x.fatPct != null).map(x => ({ dt: x.date, y: x.fatPct }));
+
+    body = `
+      <div class="desktop-grid">
+        <div class="card span-2">
+          <div class="card-title">
+            <span>⚖️ Composición corporal (${bms.length})</span>
+            <div style="display:flex;gap:5px">
+              <label class="chip-btn green" style="cursor:pointer">
+                ⬆ PDF Femmto
+                <input type="file" accept=".pdf,application/pdf" style="display:none" onchange="importFemmtoPDF(this)" />
+              </label>
+              <button class="chip-btn blue" onclick="openAddBodyMetricModal()">+ Manual</button>
+            </div>
+          </div>
+          ${latest ? `
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center">
+              <div style="background:var(--surface2);padding:8px;border-radius:10px">
+                <div style="font-size:10px;color:var(--muted)">Peso (${latest.date.slice(5)})</div>
+                <div style="font-weight:800;font-size:15px;color:var(--blue)">${latest.weight.toFixed(1)} kg</div>
+                ${bms.length > 1 ? `<div style="font-size:10px;color:var(--muted)">${(latest.weight - first.weight >= 0 ? '+' : '')}${(latest.weight - first.weight).toFixed(1)} kg</div>` : ''}
+              </div>
+              <div style="background:var(--surface2);padding:8px;border-radius:10px">
+                <div style="font-size:10px;color:var(--muted)">MME</div>
+                <div style="font-weight:800;font-size:15px;color:var(--green)">${latest.mme != null ? latest.mme.toFixed(1) + ' kg' : '—'}</div>
+              </div>
+              <div style="background:var(--surface2);padding:8px;border-radius:10px">
+                <div style="font-size:10px;color:var(--muted)">Grasa (%)</div>
+                <div style="font-weight:800;font-size:15px;color:var(--amber)">${latest.fatPct != null ? latest.fatPct.toFixed(1) + '%' : '—'}</div>
+              </div>
+            </div>
+          ` : '<div class="empty-state" style="padding:20px">Importá tu reporte PDF de Femmto para graficar peso, MME y % grasa y recalcular tus dominadas/fondos por fecha.</div>'}
+        </div>
+
+        ${wPts.length >= 2 ? `
+          <div class="card">
+            <div class="card-title">Peso (kg)</div>
+            ${buildMiniTrendSvg(wPts, '#3b82f6', ' kg')}
+          </div>
+        ` : ''}
+        ${mmePts.length >= 2 ? `
+          <div class="card">
+            <div class="card-title">Masa Muscular Esquelética · MME (kg)</div>
+            ${buildMiniTrendSvg(mmePts, '#10b981', ' kg')}
+          </div>
+        ` : ''}
+        ${fatPts.length >= 2 ? `
+          <div class="card">
+            <div class="card-title">Porcentaje de Grasa (%)</div>
+            ${buildMiniTrendSvg(fatPts, '#f59e0b', '%')}
+          </div>
+        ` : ''}
+
+        ${bms.length ? `
+          <div class="card">
+            <div class="card-title">Últimas mediciones</div>
+            <div style="max-height:240px;overflow-y:auto">
+              ${bms.slice().reverse().slice(0, 25).map(x => `
+                <div class="list-item" style="padding:7px 9px">
+                  <div style="font-size:12px">
+                    <strong>${x.date}</strong> · <span style="color:var(--blue);font-weight:700">${x.weight.toFixed(1)} kg</span>
+                    ${x.mme != null ? ` · MME ${x.mme.toFixed(1)}` : ''}
+                    ${x.fatPct != null ? ` · ${x.fatPct.toFixed(1)}%` : ''}
+                  </div>
+                  <button class="ex-tbtn" style="width:26px;height:26px;font-size:11px" onclick="deleteBodyMetric('${x.date}')" title="Borrar">✕</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
   } else if (analyticsSub === 'diagnostics') {
-    const diag = computeDiagnosticsData(6);
+    const diag = computeDiagnosticsData(8);
     const ck = state.dayMeta?.[currentDate]?.checkin || {};
     const gripHigh = (diag.cross.pullGripSets >= 14 && diag.cross.climbMin >= 120) || diag.cross.climbMin >= 240;
     const shoulderHigh = (diag.cross.pushShoulderSets >= 14 && diag.cross.swimMin >= 60) || diag.cross.swimMin >= 150;
+    const cc = diag.contextCross;
 
     body = `
-      <div class="card" style="border-color:rgba(59,130,246,.4)">
-        <div class="card-title">🧠 Diagnóstico (6 semanas)</div>
-        <button class="chip-btn blue" style="width:100%;justify-content:center;padding:10px" onclick="copyDiagnosticSummary()">📋 Copiar resumen para diagnóstico</button>
-      </div>
-
-      <div class="card">
-        <div class="card-title">⚡ Check-in rápido · ${currentDate}</div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Energía del día:</div>
-        <div style="display:flex;gap:6px;margin-bottom:10px">
-          ${['Alta','Normal','Baja'].map(v => `<button class="chip-btn ${ck.energy===v?'green':''}" style="flex:1;justify-content:center" onclick="setTodayCheckin('energy','${v}')">${v}</button>`).join('')}
+      <div class="desktop-grid">
+        <div class="card span-2" style="border-color:rgba(59,130,246,.4)">
+          <div class="card-title">🧠 Diagnóstico (${diag.weeksBack} semanas)</div>
+          <button class="chip-btn blue" style="width:100%;justify-content:center;padding:10px" onclick="copyDiagnosticSummary()">📋 Copiar resumen para diagnóstico</button>
         </div>
-        <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Molestia puntual (opcional):</div>
-        <div style="display:flex;gap:5px;flex-wrap:wrap">
-          ${['Ninguna','Hombros','Antebrazos/Codo','Espalda baja','Rodillas','Dedos'].map(v => `<button class="chip-btn ${ck.pain===v?'amber':''}" onclick="setTodayCheckin('pain','${v}')">${v}</button>`).join('')}
-        </div>
-      </div>
 
-      <div class="card">
-        <div class="card-title">🧗🏊 Fatiga Cruzada (últimos 7 días)</div>
-        <div style="font-size:12px;line-height:1.55">
-          <div>• <strong>Agarre / Tirón:</strong> ${diag.cross.pullGripSets} series gym + <strong>${diag.cross.climbMin} min</strong> escalada ${gripHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
-          <div style="margin-top:4px">• <strong>Hombros / Empuje:</strong> ${diag.cross.pushShoulderSets} series gym + <strong>${diag.cross.swimMin} min</strong> natación (${diag.cross.swimM} m) ${shoulderHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">📈 Progresión y Estancamientos</div>
-        ${diag.readyUp.length ? `
-          <div style="font-size:11.5px;font-weight:700;color:var(--green);margin-bottom:4px">Listos para subir carga (último ${state.settings.effortMode} con margen):</div>
-          ${diag.readyUp.map(x => `<div style="font-size:12px;color:var(--muted);margin-bottom:3px">• <strong>${esc(x.ex)}</strong>: ${esc(x.lastBrief)} (@${esc(x.rir)})</div>`).join('')}
-        ` : '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">Ningún ejercicio marcado con RIR alto reciente.</div>'}
-        ${diag.stagnant.length ? `
-          <div style="font-size:11.5px;font-weight:700;color:var(--amber);margin:8px 0 4px">Sin progresión en ≥3 sesiones:</div>
-          ${diag.stagnant.map(x => `<div style="font-size:12px;color:var(--muted);margin-bottom:3px">• <strong>${esc(x.ex)}</strong> (${x.count} sesiones · último: ${esc(x.lastBrief)})</div>`).join('')}
-        ` : '<div style="font-size:12px;color:var(--muted);margin-top:6px">✓ Sin ejercicios estancados en las últimas semanas.</div>'}
-      </div>
-
-      ${diag.asymmetries.length ? `
         <div class="card">
-          <div class="card-title">⚖️ Asimetrías Izq / Der detectadas</div>
-          ${diag.asymmetries.map(x => `<div style="font-size:12px;color:var(--muted);margin-bottom:4px">• <strong>${esc(x.ex)}</strong>: promedio I <strong>${x.avgL}</strong> vs D <strong>${x.avgR}</strong> (−${x.pct}% lado ${x.weak})</div>`).join('')}
-        </div>
-      ` : ''}
-
-      <div class="card">
-        <div class="card-title">✓ Adherencia Semanal (L–D): ${diag.adhPct}%</div>
-        <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;margin-bottom:8px">
-          ${diag.dowStats.map(d => `
-            <div style="background:var(--surface2);padding:6px 2px;border-radius:8px">
-              <div style="font-size:10px;color:var(--muted)">${d.label}</div>
-              <div style="font-weight:800;font-size:12px;color:${d.sessions?'var(--green)':'var(--dim)'}">${d.sessions}</div>
+          <div class="card-title">⏭ Ejercicios más salteados</div>
+          ${diag.skippedRanking.length ? diag.skippedRanking.map((x, idx) => `
+            <div class="list-item" style="padding:8px 10px">
+              <div style="min-width:0;flex:1">
+                <div style="font-weight:700;font-size:12.5px">${idx + 1}. ${esc(x.ex)}</div>
+                <div style="font-size:11px;color:var(--muted)">
+                  ${x.skipped} series sin marcar · ${x.pct}% cumplido${x.topDow ? ` · más los ${x.topDow}` : ''}${x.reasonTxt ? ` · ${esc(x.reasonTxt)}` : ''}
+                </div>
+              </div>
+              <span class="mini-tag" style="color:${x.pct < 50 ? 'var(--red)' : 'var(--amber)'}">${x.done}/${x.planned}</span>
             </div>
-          `).join('')}
+          `).join('') : '<div style="font-size:12px;color:var(--muted)">✓ Sin series salteadas en las últimas semanas.</div>'}
         </div>
-        ${diag.missedEx.length ? `
-          <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px">Ejercicios con más series pendientes sin completar:</div>
-          ${diag.missedEx.map(x => `<div style="font-size:12px;color:var(--muted)">• ${esc(x.ex)}: ${x.done}/${x.planned} (${x.pct}%)</div>`).join('')}
+
+        <div class="card">
+          <div class="card-title">🧗🏊 Fatiga y Cruces de Contexto</div>
+          <div style="font-size:12px;line-height:1.55">
+            <div>• <strong>7d Tirón/Agarre:</strong> ${diag.cross.pullGripSets} series + <strong>${diag.cross.climbMin} min</strong> escalada ${gripHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
+            <div style="margin-top:4px">• <strong>7d Empuje/Hombros:</strong> ${diag.cross.pushShoulderSets} series + <strong>${diag.cross.swimMin} min</strong> natación (${diag.cross.swimM} m) ${shoulderHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
+            ${cc.pullAfterClimbPlan >= 3 ? `<div style="margin-top:6px;color:var(--muted)">• <strong>Tirón al día siguiente de escalar:</strong> ${cc.pullAfterClimbPct}% cumplido vs ${cc.pullNormalPct ?? '—'}% días normales.</div>` : ''}
+            ${cc.swimDayPlanSets >= 4 ? `<div style="margin-top:4px;color:var(--muted)">• <strong>Series salteadas en días con natación:</strong> ${cc.swimDaySkipPct}% vs ${cc.gymOnlySkipPct ?? '—'}% días solo gym.</div>` : ''}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">⚡ Check-in · ${currentDate}</div>
+          <div style="display:flex;gap:6px;margin-bottom:8px">
+            ${['Alta','Normal','Baja'].map(v => `<button class="chip-btn ${ck.energy===v?'green':''}" style="flex:1;justify-content:center" onclick="setTodayCheckin('energy','${v}')">${v}</button>`).join('')}
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            ${['Ninguna','Hombros','Antebrazos/Codo','Espalda baja','Rodillas','Dedos'].map(v => `<button class="chip-btn ${ck.pain===v?'amber':''}" onclick="setTodayCheckin('pain','${v}')">${v}</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📈 Progresión y Estancamientos</div>
+          ${diag.readyUp.length ? `
+            <div style="font-size:11.5px;font-weight:700;color:var(--green);margin-bottom:4px">Listos para subir carga:</div>
+            ${diag.readyUp.map(x => `<div style="font-size:12px;color:var(--muted);margin-bottom:3px">• <strong>${esc(x.ex)}</strong>: ${esc(x.lastBrief)} (@${esc(x.rir)})</div>`).join('')}
+          ` : '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">Ningún ejercicio marcado con margen alto reciente.</div>'}
+          ${diag.stagnant.length ? `
+            <div style="font-size:11.5px;font-weight:700;color:var(--amber);margin:8px 0 4px">Sin progresión en ≥3 sesiones:</div>
+            ${diag.stagnant.map(x => `<div style="font-size:12px;color:var(--muted);margin-bottom:3px">• <strong>${esc(x.ex)}</strong> (${x.count} ses. · ${esc(x.lastBrief)})</div>`).join('')}
+          ` : '<div style="font-size:12px;color:var(--muted);margin-top:6px">✓ Sin estancamientos recientes.</div>'}
+        </div>
+
+        ${diag.asymmetries.length ? `
+          <div class="card">
+            <div class="card-title">⚖️ Asimetrías Izq / Der</div>
+            ${diag.asymmetries.map(x => `<div style="font-size:12px;color:var(--muted);margin-bottom:4px">• <strong>${esc(x.ex)}</strong>: I <strong>${x.avgL}</strong> vs D <strong>${x.avgR}</strong> (−${x.pct}% ${x.weak})</div>`).join('')}
+          </div>
         ` : ''}
+
+        <div class="card">
+          <div class="card-title">✓ Adherencia (L–D): ${diag.adhPct}%</div>
+          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">
+            ${diag.dowStats.map(d => `
+              <div style="background:var(--surface2);padding:6px 2px;border-radius:8px">
+                <div style="font-size:10px;color:var(--muted)">${d.label}</div>
+                <div style="font-weight:800;font-size:12px;color:${d.sessions?'var(--green)':'var(--dim)'}">${d.sessions}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
       </div>
     `;
   } else {
     body = `
-      <div class="card">
-        <div class="card-title">Calculadora de 1RM y Aproximación</div>
-        <div style="display:flex;gap:8px;margin-bottom:10px">
-          <div style="flex:1"><div style="font-size:11px;color:var(--muted)">Peso de trabajo (kg)</div><input id="calcW" type="number" step="0.5" value="80" style="width:100%" oninput="updateCalcs()"/></div>
-          <div style="flex:1"><div style="font-size:11px;color:var(--muted)">Repeticiones</div><input id="calcR" type="number" value="6" style="width:100%" oninput="updateCalcs()"/></div>
+      <div class="desktop-grid">
+        <div class="card">
+          <div class="card-title">Calculadora de 1RM y Aproximación</div>
+          <div style="display:flex;gap:8px;margin-bottom:10px">
+            <div style="flex:1"><div style="font-size:11px;color:var(--muted)">Peso de trabajo (kg)</div><input id="calcW" type="number" step="0.5" value="80" style="width:100%" oninput="updateCalcs()"/></div>
+            <div style="flex:1"><div style="font-size:11px;color:var(--muted)">Repeticiones</div><input id="calcR" type="number" value="6" style="width:100%" oninput="updateCalcs()"/></div>
+          </div>
+          <div id="calcOut"></div>
         </div>
-        <div id="calcOut"></div>
-      </div>
-      <div class="card">
-        <div class="card-title">Calculadora de Discos (Barra 20 kg)</div>
-        <div style="display:flex;gap:8px;align-items:center">
-          <input id="plateW" type="number" step="2.5" value="80" style="width:110px" oninput="updatePlateCalc()"/>
-          <span style="font-size:12px;color:var(--muted)">kg totales → discos por lado:</span>
+        <div class="card">
+          <div class="card-title">Calculadora de Discos (Barra 20 kg)</div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="plateW" type="number" step="2.5" value="80" style="width:110px" oninput="updatePlateCalc()"/>
+            <span style="font-size:12px;color:var(--muted)">kg totales → discos por lado:</span>
+          </div>
+          <div id="plateOut" class="plate-chips"></div>
         </div>
-        <div id="plateOut" class="plate-chips"></div>
       </div>
     `;
   }
 
   el.innerHTML = `
-    <div class="seg-tabs four">
+    <div class="seg-tabs five">
       <button class="seg-btn ${analyticsSub==='volume'?'active':''}" onclick="analyticsSub='volume';renderAnalyticsView()">Volumen</button>
       <button class="seg-btn ${analyticsSub==='progress'?'active':''}" onclick="analyticsSub='progress';renderAnalyticsView()">Progreso</button>
+      <button class="seg-btn ${analyticsSub==='body'?'active':''}" onclick="analyticsSub='body';renderAnalyticsView()">Corporal</button>
       <button class="seg-btn ${analyticsSub==='diagnostics'?'active':''}" onclick="analyticsSub='diagnostics';renderAnalyticsView()">Diagnóstico</button>
       <button class="seg-btn ${analyticsSub==='tools'?'active':''}" onclick="analyticsSub='tools';renderAnalyticsView()">Cálculos</button>
     </div>
@@ -4059,7 +5235,6 @@ function renderAnalyticsView() {
   `;
   if (analyticsSub === 'tools') { updateCalcs(); updatePlateCalc(); }
 }
-
 
 function updateCalcs() {
   const w = Number(document.getElementById('calcW')?.value) || 0;
@@ -4103,8 +5278,9 @@ function renderLibraryView() {
     body = `
       <div class="card">
         <div class="card-title">
-          <span>Tus plantillas (${state.routines.length})</span>
-          <div style="display:flex;gap:5px">
+          <span>Tus rutinas (${state.routines.length})</span>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button class="chip-btn green" onclick="openImportRoutineModal()">⬇ Importar</button>
             <button class="chip-btn blue" onclick="openRoutineEditorModal(null)">+ Nueva</button>
             ${(state.workouts[currentDate]||[]).length ? `<button class="chip-btn amber" onclick="saveDayAsRoutine()">★ De hoy</button>` : ''}
           </div>
@@ -4117,12 +5293,12 @@ function renderLibraryView() {
               <div style="font-size:11px;color:var(--muted)">${r.items.length} ejercicios · ${r.items.reduce((a,x)=>a+(x.sets?x.sets.length:(x.count||3)),0)} series</div>
             </div>
             <div style="display:flex;gap:5px">
-              <button class="chip-btn green" onclick="loadRoutineToDate(${jsArg(r.id)},true);switchTab('workout')">Llamar</button>
-              <button class="ex-tbtn" onclick="openRoutineEditorModal(${jsArg(r.id)})" title="Editar plantilla">✎</button>
-              <button class="ex-tbtn" onclick="deleteRoutine(${i})" title="Eliminar plantilla">🗑</button>
+              <button class="chip-btn green" onclick="loadRoutineToDate(${jsArg(r.id)},true);switchTab('workout')">Cargar</button>
+              <button class="ex-tbtn" onclick="openRoutineEditorModal(${jsArg(r.id)})" title="Editar rutina">✎</button>
+              <button class="ex-tbtn" onclick="deleteRoutine(${i})" title="Eliminar rutina">🗑</button>
             </div>
           </div>
-        `).join('') || '<div class="empty-state">Todavía no tenés plantillas. Tocá <strong>+ Nueva</strong> para armar la primera.</div>'}
+        `).join('') || '<div class="empty-state">Todavía no tenés rutinas. Tocá <strong>+ Nueva</strong> o <strong>⬇ Importar</strong>.</div>'}
       </div>
     `;
   } else {
@@ -4192,6 +5368,178 @@ function openNewExerciseModal() {
   openExerciseFormModal(null, null, '');
 }
 
+/* -------------------- Fast Routine Importer (JSON or Plain Text, v2.8) -------------------- */
+function openImportRoutineModal() {
+  openModal('⬇ Importar rutina nueva', `
+    <div style="margin-bottom:8px">
+      <label class="chip-btn blue" style="cursor:pointer;width:100%;justify-content:center;padding:9px">
+        📂 Cargar desde archivo (.json / .txt)
+        <input type="file" accept=".json,.txt,application/json,text/plain" style="display:none" onchange="handleRoutineImportFile(this)" />
+      </label>
+    </div>
+    <div class="field-lbl" style="margin-bottom:4px">O pegá el bloque de rutina acá</div>
+    <textarea id="rtImportBox" rows="8" style="width:100%;font-size:11.5px;font-family:monospace" placeholder="Rutina: Empuje A&#10;[Calor] Movilidad Hombros | 2x10 | 30s&#10;[Sesión] Press Plano (Pecho) | 4x8 | 150s&#10;[Sesión] Vuelos Laterales (Hombros) | 3x12 | 75s | SS-A"></textarea>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="executeImportRoutine()">Importar rutina ✓</button>
+    </div>
+  `);
+}
+
+function handleRoutineImportFile(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    const box = document.getElementById('rtImportBox');
+    if (box) box.value = String(r.result || '');
+  };
+  r.readAsText(f);
+  input.value = '';
+}
+
+function parseRoutineImportText(rawText) {
+  const txt = String(rawText || '').trim();
+  if (!txt) return { routines: [], newExercises: [] };
+
+  if (txt.startsWith('{') || txt.startsWith('[')) {
+    try {
+      const obj = JSON.parse(txt);
+      const routines = [];
+      const newExercises = [];
+      if (obj.exercises && typeof obj.exercises === 'object') {
+        Object.values(obj.exercises).forEach(ex => { if (ex && ex.name) newExercises.push(ex); });
+      }
+      const list = Array.isArray(obj) ? obj : (Array.isArray(obj.routines) ? obj.routines : (obj.items ? [obj] : []));
+      list.forEach(rt => {
+        if (!rt || !rt.name || !Array.isArray(rt.items)) return;
+        const items = rt.items.map(it => {
+          const exName = (it.ex || it.name || '').trim();
+          const cnt = Math.max(1, parseInt(it.count || (it.sets ? it.sets.length : 3), 10) || 3);
+          const sets = Array.isArray(it.sets) && it.sets.length
+            ? it.sets.map(s => ({ w: s.w ?? null, r: s.r ?? null, t: s.t ?? null, d: s.d ?? null, st: s.st || 'E', com: s.com || '' }))
+            : Array.from({ length: cnt }, () => ({ w: it.w ?? 0, r: it.reps ?? 10, t: it.time || null, st: 'E', com: '' }));
+          if (it.cat && !state.exercises[exName]) {
+            newExercises.push({
+              name: exName, cat: CAT_COLORS[it.cat] ? it.cat : 'Espalda',
+              type: it.type || (it.time ? 't' : 'wr'), rest: it.rest || 90,
+              defaultPhase: it.phase || 'main', uni: !!it.uni, bw: !!it.bw, bwMode: it.bwMode || (it.bw ? 'weighted' : 'none'),
+              repRange: it.repRange || '', note: it.note || '', sec: it.sec || []
+            });
+          }
+          return { ex: exName, phase: it.phase || null, rest: it.rest || null, ss: it.ss || null, sets };
+        }).filter(x => x.ex);
+        if (items.length) routines.push({ id: 'rt_' + Date.now() + '_' + Math.floor(Math.random()*999), name: rt.name.trim(), items });
+      });
+      return { routines, newExercises };
+    } catch (e) {}
+  }
+
+  const routines = [];
+  const newExercises = [];
+  let curRt = null;
+  const phaseAlias = {
+    'calor': 'warmup', 'warmup': 'warmup', 'entrada en calor': 'warmup',
+    'sesión': 'main', 'sesion': 'main', 'entrenamiento': 'main', 'main': 'main',
+    'calma': 'cooldown', 'cooldown': 'cooldown', 'vuelta a la calma': 'cooldown',
+    'otras': 'sport', 'otras actividades': 'sport', 'sport': 'sport'
+  };
+
+  txt.split(/\r?\n/).forEach(line => {
+    const l = line.trim();
+    if (!l || l.startsWith('#') || l.startsWith('//')) return;
+    const rtHdr = l.match(/^(?:rutina|día|dia)\s*[:\-]\s*(.+)$/i);
+    if (rtHdr) {
+      curRt = { id: 'rt_' + Date.now() + '_' + Math.floor(Math.random()*999), name: rtHdr[1].trim(), items: [] };
+      routines.push(curRt);
+      return;
+    }
+    if (!curRt) {
+      curRt = { id: 'rt_' + Date.now(), name: 'Rutina importada', items: [] };
+      routines.push(curRt);
+    }
+    let restLine = l.replace(/^[-*•]\s*/, '');
+    let phase = 'main';
+    const phM = restLine.match(/^\[([^\]]+)\]\s*(.*)$/);
+    if (phM) {
+      phase = phaseAlias[phM[1].trim().toLowerCase()] || 'main';
+      restLine = phM[2].trim();
+    }
+    const parts = restLine.split('|').map(p => p.trim()).filter(Boolean);
+    if (!parts.length) return;
+    let exRaw = parts[0];
+    let cat = phase === 'warmup' ? 'Movilidad' : (phase === 'cooldown' ? 'Estiramiento' : 'Espalda');
+    const catM = exRaw.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+    if (catM && CAT_COLORS[catM[2].trim()]) {
+      exRaw = catM[1].trim();
+      cat = catM[2].trim();
+    }
+    let count = 3, reps = 10, repRange = '', restSec = 90, ss = null, timeStr = null, note = '';
+    parts.slice(1).forEach(p => {
+      const srM = p.match(/^(\d+)\s*[x×]\s*(\d+(?:\s*[-–]\s*\d+)?)\s*(s|seg|m|min)?$/i);
+      const ssM = p.match(/^SS[-\s]?([A-H])$/i);
+      const restM = p.match(/^(?:desc(?:anso)?\s*)?(\d+)\s*(s|seg|m|min)$/i);
+      const noteM = p.match(/^nota\s*:\s*(.+)$/i);
+      if (srM) {
+        count = parseInt(srM[1], 10) || 3;
+        if (srM[3]) {
+          const val = parseInt(srM[2], 10) || 30;
+          timeStr = secToFitNotesTime(/m/i.test(srM[3]) ? val * 60 : val);
+          reps = null;
+        } else {
+          repRange = srM[2].replace(/\s+/g, '');
+          reps = parseInt(srM[2], 10) || 10;
+        }
+      } else if (ssM) {
+        ss = ssM[1].toUpperCase();
+      } else if (restM) {
+        const rv = parseInt(restM[1], 10) || 90;
+        restSec = /m/i.test(restM[2]) ? rv * 60 : rv;
+      } else if (noteM) {
+        note = noteM[1].trim();
+      }
+    });
+
+    if (!state.exercises[exRaw]) {
+      const tCode = timeStr ? 't' : 'wr';
+      newExercises.push({
+        name: exRaw, cat, type: tCode, metrics: typeToMetrics(tCode),
+        wUnit: 'kgs', dUnit: 'm', bw: false, bwMode: 'none', uni: false,
+        sec: [], rest: restSec, defaultPhase: phase, repRange, note
+      });
+    }
+    const sets = Array.from({ length: count }, () => ({
+      w: timeStr ? null : 0, r: reps, t: timeStr, d: null, st: 'E', com: ''
+    }));
+    curRt.items.push({ ex: exRaw, phase, rest: restSec, ss, sets });
+  });
+
+  return { routines: routines.filter(r => r.items.length > 0), newExercises };
+}
+
+function executeImportRoutine() {
+  const txt = document.getElementById('rtImportBox')?.value || '';
+  const { routines, newExercises } = parseRoutineImportText(txt);
+  if (!routines.length) { showToast('No se detectó ninguna rutina válida'); return; }
+  let createdEx = 0;
+  newExercises.forEach(ex => {
+    if (ex.name && !state.exercises[ex.name]) {
+      state.exercises[ex.name] = {
+        ...ex,
+        metrics: ex.metrics || typeToMetrics(ex.type || 'wr'),
+        wUnit: 'kgs'
+      };
+      createdEx++;
+    }
+  });
+  routines.forEach(rt => state.routines.unshift(rt));
+  persistState();
+  closeModal();
+  renderAll();
+  showToast(`✓ ${routines.length} rutina${routines.length>1?'s':''} importada${routines.length>1?'s':''}${createdEx ? ` (+${createdEx} ej. nuevos)` : ''}`);
+}
+
+
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -4199,122 +5547,136 @@ function renderSettingsView() {
   const totalDays = Object.keys(state.workouts).length;
   let totalSets = 0, doneSets = 0;
   Object.values(state.workouts).forEach(bs => bs.forEach(b => b.sets.forEach(st => { totalSets++; if (st.done) doneSets++; })));
+  const bmCount = (state.bodyMetrics || []).length;
+  const lastBm = bmCount ? state.bodyMetrics[bmCount - 1] : null;
 
   el.innerHTML = `
-    <div class="card">
-      <div class="card-title">
-        <span>☁ Google Drive</span>
-        <button class="help-q-btn" onclick="openDriveGuideModal()" title="¿Cómo configurar Google Drive?">?</button>
+    <div class="desktop-grid">
+      <div class="card">
+        <div class="card-title">
+          <span>☁ Google Drive (Celular ↔ PC)</span>
+          <button class="help-q-btn" onclick="openDriveGuideModal()" title="Cómo configurar Google Drive">?</button>
+        </div>
+        <div class="field-row">
+          <div><div class="field-lbl">Sincronización automática</div><div class="field-help">Último: ${s.lastDriveSync ? new Date(s.lastDriveSync).toLocaleString() : 'Nunca'}</div></div>
+          <button class="switch ${s.driveAutoSync?'on':''}" onclick="state.settings.driveAutoSync=!state.settings.driveAutoSync;persistState(false);renderSettingsView();"></button>
+        </div>
+        <div style="margin-top:8px">
+          <div class="field-lbl" style="margin-bottom:4px">Gmail predeterminado</div>
+          <input type="email" style="width:100%;font-size:12px" value="${esc(s.driveEmail||'')}" placeholder="tuemail@gmail.com"
+            oninput="state.settings.driveEmail=this.value.trim();persistState(false);"
+            onchange="state.settings.driveEmail=this.value.trim();persistState(false);" />
+        </div>
+        <div style="margin-top:8px">
+          <div class="field-lbl" style="margin-bottom:4px">Google OAuth Client ID</div>
+          <input type="text" style="width:100%;font-size:12px" value="${esc(s.driveClientId||'')}" placeholder="xxxxx.apps.googleusercontent.com"
+            onchange="state.settings.driveClientId=this.value.trim();persistState(false);updateSyncBadge();" />
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+          <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">☁ Subir ahora</button>
+          <button class="chip-btn" onclick="connectAndSyncDrive('pull')">⬇ Traer</button>
+          <button class="chip-btn red" onclick="resetDriveSyncLock()">↻ Destrabar</button>
+        </div>
+        ${lastDriveLog ? `<div id="driveStatusBox" style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:11px;color:var(--muted)">${esc(lastDriveLog)}</div>` : '<div id="driveStatusBox" style="display:none"></div>'}
       </div>
-      <div class="field-row">
-        <div><div class="field-lbl">Sincronización automática</div><div class="field-help">Último: ${s.lastDriveSync ? new Date(s.lastDriveSync).toLocaleString() : 'Nunca'}</div></div>
-        <button class="switch ${s.driveAutoSync?'on':''}" onclick="state.settings.driveAutoSync=!state.settings.driveAutoSync;persistState(false);renderSettingsView();"></button>
-      </div>
-      <div style="margin-top:8px">
-        <div class="field-lbl" style="margin-bottom:4px">Gmail predeterminado</div>
-        <input type="email" style="width:100%;font-size:12px" value="${esc(s.driveEmail||'')}" placeholder="tuemail@gmail.com"
-          oninput="state.settings.driveEmail=this.value.trim();persistState(false);"
-          onchange="state.settings.driveEmail=this.value.trim();persistState(false);" />
-      </div>
-      <div style="margin-top:8px">
-        <div class="field-lbl" style="margin-bottom:4px">Google OAuth Client ID</div>
-        <input type="text" style="width:100%;font-size:12px" value="${esc(s.driveClientId||'')}" placeholder="xxxxx.apps.googleusercontent.com"
-          onchange="state.settings.driveClientId=this.value.trim();persistState(false);updateSyncBadge();" />
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
-        <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">☁ Subir ahora</button>
-        <button class="chip-btn" onclick="connectAndSyncDrive('pull')">⬇ Traer</button>
-        <button class="chip-btn red" onclick="resetDriveSyncLock()">↻ Destrabar</button>
-      </div>
-      ${lastDriveLog ? `<div id="driveStatusBox" style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:11px;color:var(--muted)">${esc(lastDriveLog)}</div>` : '<div id="driveStatusBox" style="display:none"></div>'}
-    </div>
 
-    <div class="card">
-      <div class="card-title">💾 Respaldo Local</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
-        <strong>${totalSets.toLocaleString()} series</strong> (${doneSets.toLocaleString()} ✓) · <strong>${totalDays} días</strong>
+      <div class="card">
+        <div class="card-title">⚖️ Peso Corporal y Reportes Femmto</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
+          ${lastBm ? `Último: <strong>${lastBm.weight.toFixed(1)} kg</strong> (${lastBm.date}) · ${bmCount} mediciones` : `Peso base actual: <strong>${s.bodyweightKg} kg</strong>`}
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Peso corporal base (kg)</div>
+          <input type="number" step="0.1" class="num-in" value="${s.bodyweightKg}" onchange="state.settings.bodyweightKg=+this.value||70;persistState();renderWorkoutView();" />
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+          <label class="chip-btn green" style="cursor:pointer">
+            ⬆ Importar PDF Femmto
+            <input type="file" accept=".pdf,application/pdf" style="display:none" onchange="importFemmtoPDF(this)" />
+          </label>
+          <button class="chip-btn blue" onclick="openAddBodyMetricModal()">+ Registrar manual</button>
+        </div>
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="chip-btn green" onclick="exportCSV(false)">⬇ Exportar CSV</button>
-        <button class="chip-btn blue" onclick="exportBackupJSON()">⬇ Respaldo JSON</button>
-        <label class="chip-btn" style="cursor:pointer">
-          ⬆ Restaurar JSON
-          <input type="file" accept=".json" style="display:none" onchange="restoreBackupJSON(this)" />
-        </label>
-      </div>
-    </div>
 
-    <div class="card">
-      <div class="card-title">🔋 Pantalla y Ahorro OLED</div>
-      <div class="field-row">
-        <div class="field-lbl">Mantener pantalla encendida</div>
-        <button class="switch ${s.wakeLockEnabled?'on':''}" onclick="toggleWakeLock();renderSettingsView();"></button>
+      <div class="card">
+        <div class="card-title">💾 Respaldo Local</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
+          <strong>${totalSets.toLocaleString()} series</strong> (${doneSets.toLocaleString()} ✓) · <strong>${totalDays} días</strong>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="chip-btn green" onclick="exportCSV(false)">⬇ Exportar CSV</button>
+          <button class="chip-btn blue" onclick="exportBackupJSON()">⬇ Respaldo JSON</button>
+          <label class="chip-btn" style="cursor:pointer">
+            ⬆ Restaurar JSON
+            <input type="file" accept=".json" style="display:none" onchange="restoreBackupJSON(this)" />
+          </label>
+        </div>
       </div>
-      <div class="field-row">
-        <div class="field-lbl">Atenuación OLED (${Math.round(s.oledDimOpacity*100)}%)</div>
-        <input type="range" min="0" max="0.72" step="0.04" value="${s.oledDimOpacity}" style="width:120px"
-          oninput="state.settings.oledDimOpacity=+this.value;applyWakeLock();persistState(false);" />
-      </div>
-      <div class="field-row">
-        <div class="field-lbl">Modo Reposo OLED</div>
-        <button class="chip-btn" onclick="enterOledSleep()">☾ Activar</button>
-      </div>
-    </div>
 
-    <div class="card">
-      <div class="card-title">
-        <span>🏋️ Entrenamiento y Timers</span>
-        <button class="help-q-btn" onclick="openSeriesHelpModal()" title="Guía de series y RIR">?</button>
+      <div class="card">
+        <div class="card-title">🔋 Pantalla y Ahorro OLED</div>
+        <div class="field-row">
+          <div class="field-lbl">Mantener pantalla encendida</div>
+          <button class="switch ${s.wakeLockEnabled?'on':''}" onclick="toggleWakeLock();renderSettingsView();"></button>
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Atenuación OLED (${Math.round(s.oledDimOpacity*100)}%)</div>
+          <input type="range" min="0" max="0.72" step="0.04" value="${s.oledDimOpacity}" style="width:120px"
+            oninput="state.settings.oledDimOpacity=+this.value;applyWakeLock();persistState(false);" />
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Modo Reposo OLED</div>
+          <button class="chip-btn" onclick="enterOledSleep()">☾ Activar</button>
+        </div>
       </div>
-      <div class="field-row">
-        <div class="field-lbl">Peso corporal (kg)</div>
-        <input type="number" step="0.1" class="num-in" value="${s.bodyweightKg}" onchange="state.settings.bodyweightKg=+this.value||70;persistState();renderWorkoutView();" />
-      </div>
-      <div class="field-row">
-        <div class="field-lbl">Escala de esfuerzo</div>
-        <select onchange="state.settings.effortMode=this.value;persistState();renderWorkoutView();">
-          <option value="RIR" ${s.effortMode==='RIR'?'selected':''}>RIR</option>
-          <option value="RPE" ${s.effortMode==='RPE'?'selected':''}>RPE</option>
-        </select>
-      </div>
-      <div class="field-row">
-        <div class="field-lbl">Descanso por defecto (seg)</div>
-        <input type="number" class="num-in" value="${s.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);persistState();" />
-      </div>
-      <div class="field-row">
-        <div class="field-lbl">Margen alerta exceso (seg)</div>
-        <input type="number" class="num-in" value="${s.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);persistState();" />
-      </div>
-      <div class="field-row">
-        <div class="field-lbl">Dividir en 4 secciones</div>
-        <button class="switch ${s.groupWarmupStretch?'on':''}" onclick="state.settings.groupWarmupStretch=!state.settings.groupWarmupStretch;persistState();renderSettingsView();renderWorkoutView();"></button>
-      </div>
-      <div class="field-row">
-        <div class="field-lbl">Superseries: descansar al final</div>
-        <button class="switch ${s.supersetRestAtEnd?'on':''}" onclick="state.settings.supersetRestAtEnd=!state.settings.supersetRestAtEnd;persistState();renderSettingsView();"></button>
-      </div>
-      <div class="field-row">
-        <div class="field-lbl">Timer activo en 2.º plano</div>
-        <button class="switch ${s.bgTimerKeepalive?'on':''}" onclick="state.settings.bgTimerKeepalive=!state.settings.bgTimerKeepalive;persistState(false);renderSettingsView();"></button>
-      </div>
-      <div class="field-row">
-        <div class="field-lbl">Encadenar descanso tras timer ej.</div>
-        <button class="switch ${s.chainRestAfterExTimer?'on':''}" onclick="state.settings.chainRestAfterExTimer=!state.settings.chainRestAfterExTimer;persistState(false);renderSettingsView();"></button>
-      </div>
-      <div class="field-row">
-        <div class="field-lbl">Sonido y vibración</div>
-        <button class="switch ${s.soundEnabled?'on':''}" onclick="state.settings.soundEnabled=!state.settings.soundEnabled;state.settings.vibrateEnabled=state.settings.soundEnabled;persistState(false);renderSettingsView();"></button>
-      </div>
-      <div class="field-row">
-        <div class="field-lbl">Notificaciones</div>
-        <button class="chip-btn blue" onclick="requestNotifPerm()">Activar</button>
-      </div>
-    </div>
 
-    <div class="card">
-      <div class="card-title">
-        <span>📜 Historial de versiones</span>
-        <button class="chip-btn" onclick="openChangelogModal()">Ver v2.7</button>
+      <div class="card">
+        <div class="card-title">
+          <span>🏋️ Sesión y Timers</span>
+          <button class="help-q-btn" onclick="openSeriesHelpModal()" title="Guía de series y RIR">?</button>
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Escala de esfuerzo</div>
+          <select onchange="state.settings.effortMode=this.value;persistState();renderWorkoutView();">
+            <option value="RIR" ${s.effortMode==='RIR'?'selected':''}>RIR</option>
+            <option value="RPE" ${s.effortMode==='RPE'?'selected':''}>RPE</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Tope de sesión (min · 0 = sin tope)</div>
+          <input type="number" class="num-in" value="${s.sessionLimitMin || 0}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';persistState(false);tickSessionClock();" />
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Descanso por defecto (seg)</div>
+          <input type="number" class="num-in" value="${s.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);persistState();" />
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Margen alerta exceso (seg)</div>
+          <input type="number" class="num-in" value="${s.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);persistState();" />
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Dividir en secciones</div>
+          <button class="switch ${s.groupWarmupStretch?'on':''}" onclick="state.settings.groupWarmupStretch=!state.settings.groupWarmupStretch;persistState();renderSettingsView();renderWorkoutView();"></button>
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Encadenar descanso tras timer ej.</div>
+          <button class="switch ${s.chainRestAfterExTimer?'on':''}" onclick="state.settings.chainRestAfterExTimer=!state.settings.chainRestAfterExTimer;persistState(false);renderSettingsView();"></button>
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Sonido y vibración</div>
+          <button class="switch ${s.soundEnabled?'on':''}" onclick="state.settings.soundEnabled=!state.settings.soundEnabled;state.settings.vibrateEnabled=state.settings.soundEnabled;persistState(false);renderSettingsView();"></button>
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Notificaciones</div>
+          <button class="chip-btn blue" onclick="requestNotifPerm()">Activar</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>📜 Historial de versiones</span>
+          <button class="chip-btn" onclick="openChangelogModal()">Ver v2.8</button>
+        </div>
       </div>
     </div>
   `;
@@ -4323,52 +5685,34 @@ function renderSettingsView() {
 function openChangelogModal() {
   const releases = [
     {
+      v: 'v2.8',
+      items: [
+        'Nueva pestaña fija Timer: temporizador de intervalos programable (Tabata, EMOM, AMRAP y programas guardables) + cronómetro libre en pantalla completa OLED legible a 2 metros.',
+        'Integración con reportes PDF de Femmto: historial de Peso, MME y % Grasa con gráficos en Análisis → Corporal, fuerza relativa (× PC) y recálculo automático de peso corporal por fecha.',
+        'Importador rápido de rutinas nuevas (texto o archivo) con creación automática de ejercicios nuevos.',
+        'Ranking dedicado de ejercicios más salteados, cruces de contexto (escalada/natación vs. gimnasio) y etiqueta rápida de motivo (Tiempo / Fatiga / Molestia).',
+        'Interfaz más limpia: sin tira semanal en Sesión, sin botón ✓ Todo, sección Otras actividades oculta cuando está vacía, paleta PPL + Core, 100 % métrico (kg y m), vocabulario rioplatense y vista ancha de 2 columnas para PC.',
+        'Flujo optimizado: Copiar día siempre trae una sesión anterior, RIR solo en ejercicios de fuerza, descanso únicamente en el último ejercicio de cada superserie, propagación en 1 toque ("Aplicar a las restantes"), unilaterales por tiempo (I/D), reloj de sesión con tope opcional e indicador de progresión ↑.',
+        'Drive mejorado (subida en 1 toque desde la píldora superior y comparación Local vs. Drive antes de sobrescribir) y eliminación del audio silencioso en 2.º plano.'
+      ]
+    },
+    {
       v: 'v2.7',
       items: [
-        'Colapso automático permanente: todo ejercicio con sus series completadas queda plegado automáticamente (al tildar la última serie, usar ✓ Todo, recargar o abrir cualquier día); tocándolo se despliega.',
-        'Interfaz más limpia: eliminación de textos explicativos innecesarios, concentrando las aclaraciones en botones ? puntuales.',
-        'Changelog integrado dentro de la aplicación (tocando la etiqueta de versión o desde Ajustes).'
+        'Colapso automático permanente de ejercicios completados.',
+        'Limpieza general de textos explicativos en la interfaz y Changelog integrado.'
       ]
     },
     {
       v: 'v2.6',
       items: [
-        '4.ª sección del día para Escalada y Natación (2 h por defecto en escalada, 1 h en natación, con grado/bloques/estilo y ritmo /100m).',
-        'Métricas configurables con casillas tildables (Peso, Repeticiones, Tiempo, Distancia, Pendiente %, Velocidad km/h) combinables libremente.',
-        'Timer contextual ubicado justo arriba del ejercicio activo, descanso manual y timer manos libres para ejercicios por tiempo con sonido estilo FitNotes.',
-        'Salto automático en superseries y triseries (excluido en series W o Entrada en calor).',
-        'Descanso independiente por ejercicio y día, botón ↻ Actualizar plantilla, escritura rápida de tiempo (2 = 2m, 0.02 = 2s), 7 días L–D visibles sin deslizar y pestaña Diagnóstico.'
+        '4.ª sección para Escalada y Natación, casillas tildables de métricas, timer contextual, manos libres por tiempo y salto automático en superseries (excluido en W).'
       ]
     },
     {
-      v: 'v2.5',
+      v: 'v2.5 – v2.1',
       items: [
-        'Movimiento libre de ejercicios entre Entrada en calor, Entrenamiento y Vuelta a la calma.',
-        'Refuerzo del temporizador en segundo plano y guía de Google Client ID movida a botón ?.'
-      ]
-    },
-    {
-      v: 'v2.4',
-      items: [
-        'Apertura siempre en la fecha de hoy con botón Hoy, cuenta de Gmail predeterminada para Drive y bloques desplegados por defecto.'
-      ]
-    },
-    {
-      v: 'v2.3',
-      items: [
-        'Sincronización rápida con Google Drive en paralelo, respaldo JSON compacto y manejo resiliente de ventana OAuth.'
-      ]
-    },
-    {
-      v: 'v2.2',
-      items: [
-        'Soporte completo para superseries y triseries en pantalla, plantillas y columnas del CSV.'
-      ]
-    },
-    {
-      v: 'v2.1',
-      items: [
-        'Base PWA offline-first en IndexedDB con modo ahorro OLED, volumen fraccional semanal, Smart Swap y exportación CSV con columna Completed.'
+        'Base PWA offline-first en IndexedDB, modo ahorro OLED, volumen fraccional semanal, superseries, reemplazo de ejercicios, Drive rápido y exportación CSV.'
       ]
     }
   ];
@@ -4414,8 +5758,8 @@ function buildCSVString() {
   const lines = [
     'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment,Completed,SetType,Effort,LeftReps,RightReps,Partials,BodyweightAddedKg,SupersetGroup,SupersetOrder,SupersetRound,Phase,InclinePct,SpeedKmh,SportDetail'
   ];
-  const bwKg = state.settings.bodyweightKg || 70;
   Object.keys(state.workouts).sort().forEach(dt => {
+    const bwKg = getBodyweightForDate(dt);
     const dayBlocks = state.workouts[dt] || [];
     const ssByIdx = getDaySupersetMeta(dayBlocks).byIdx;
     dayBlocks.forEach((b, bIdx) => {
@@ -4547,14 +5891,29 @@ function setDriveLog(msg, isError = false) {
 }
 
 function updateSyncBadge(status, text) {
+  const pill = document.getElementById('syncPillBtn');
   const dot = document.getElementById('syncDot');
   const lbl = document.getElementById('syncText');
   if (!dot || !lbl) return;
   dot.className = 'sync-dot';
+  if (pill) pill.classList.remove('pending');
   if (status === 'ok') { dot.classList.add('ok'); lbl.textContent = text || 'Drive OK'; }
   else if (status === 'busy') { dot.classList.add('busy'); lbl.textContent = text || 'Sync...'; }
   else if (status === 'err') { dot.classList.add('err'); lbl.textContent = text || 'Error'; }
+  else if (state?.settings?.driveClientId && hasDrivePendingChanges) {
+    dot.classList.add('pending');
+    if (pill) pill.classList.add('pending');
+    lbl.textContent = 'Sin subir';
+  }
   else { lbl.textContent = state?.settings?.driveClientId ? 'Drive listo' : 'Local'; }
+}
+
+function onSyncPillClick() {
+  if (state?.settings?.driveClientId && hasDrivePendingChanges) {
+    connectAndSyncDrive('push');
+  } else {
+    switchTab('settings');
+  }
 }
 
 function resetDriveSyncLock() {
@@ -4682,6 +6041,8 @@ function serializeStateCompact(st) {
           if (s.p != null) cs.p = s.p;
           if (s.d != null) cs.d = s.d;
           if (s.t) cs.t = s.t;
+          if (s.tL) cs.tL = s.tL;
+          if (s.tR) cs.tR = s.tR;
           if (s.inc != null) cs.inc = s.inc;
           if (s.spd != null) cs.spd = s.spd;
           if (s.grade) cs.grade = s.grade;
@@ -4698,6 +6059,7 @@ function serializeStateCompact(st) {
       if (b.ss) cb.ss = b.ss;
       if (b.phase) cb.phase = b.phase;
       if (b.rest != null) cb.rest = b.rest;
+      if (b.skipReason) cb.skipReason = b.skipReason;
       return cb;
     });
   });
@@ -4708,7 +6070,9 @@ function serializeStateCompact(st) {
     exercises: st.exercises,
     workouts: compactWorkouts,
     routines: st.routines,
-    dayMeta: st.dayMeta || {}
+    dayMeta: st.dayMeta || {},
+    bodyMetrics: st.bodyMetrics || [],
+    intervalPresets: st.intervalPresets || []
   });
 }
 
@@ -4833,17 +6197,51 @@ async function syncPullFromDrive(interactive = false) {
     }, 25000);
     if (!r.ok) throw new Error(`Error leyendo Drive (${r.status})`);
     const remote = await r.json();
-    if (remote && remote.updatedAt && remote.updatedAt > state.updatedAt) {
-      state = migrateState(remote);
-      state.settings.driveJsonId = fileId;
-      await idbSet(IDB_KEY, state);
-      invalidatePrevCache();
-      renderAll();
-      setDriveLog(`✓ Datos actualizados desde Drive · ${new Date().toLocaleTimeString()}`);
-      showToast('Datos actualizados desde Google Drive ✓');
+    if (!interactive) {
+      if (remote && remote.updatedAt && remote.updatedAt > state.updatedAt) {
+        state = migrateState(remote);
+        state.settings.driveJsonId = fileId;
+        await idbSet(IDB_KEY, state);
+        invalidatePrevCache();
+        renderAll();
+        setDriveLog(`✓ Actualizado desde Drive · ${new Date().toLocaleTimeString()}`);
+        showToast('Actualizado desde Google Drive ✓');
+      }
     } else {
-      setDriveLog(`✓ Tu copia local ya está al día · ${new Date().toLocaleTimeString()}`);
-      if (interactive) showToast('Tu copia local ya está al día ✓');
+      const countStats = (stObj) => {
+        const days = Object.keys(stObj?.workouts || {}).length;
+        let sets = 0;
+        Object.values(stObj?.workouts || {}).forEach(bs => bs.forEach(b => sets += (b.sets || []).length));
+        return {
+          days, sets,
+          rts: (stObj?.routines || []).length,
+          bms: (stObj?.bodyMetrics || []).length,
+          ts: stObj?.updatedAt ? new Date(stObj.updatedAt).toLocaleString() : 'Desconocida'
+        };
+      };
+      const locS = countStats(state);
+      const remS = countStats(remote);
+      window._pendingDrivePull = { remote, fileId };
+      openModal('⬇ Confirmar descarga desde Drive', `
+        <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:8px">
+          <div style="font-weight:800;font-size:12.5px;margin-bottom:4px">📱 Copia local actual</div>
+          <div style="font-size:12px;color:var(--muted)">
+            Último cambio: <strong>${esc(locS.ts)}</strong><br/>
+            ${locS.days} días · ${locS.sets.toLocaleString()} series · ${locS.rts} rutinas · ${locS.bms} pesajes
+          </div>
+        </div>
+        <div class="card" style="padding:10px;background:var(--surface2);border-color:rgba(59,130,246,.5);margin-bottom:12px">
+          <div style="font-weight:800;font-size:12.5px;color:#93c5fd;margin-bottom:4px">☁ Copia en Google Drive</div>
+          <div style="font-size:12px;color:var(--muted)">
+            Último cambio: <strong>${esc(remS.ts)}</strong><br/>
+            ${remS.days} días · ${remS.sets.toLocaleString()} series · ${remS.rts} rutinas · ${remS.bms} pesajes
+          </div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="window._pendingDrivePull=null;closeModal()">Cancelar</button>
+          <button class="chip-btn blue" style="flex:2;justify-content:center;padding:10px" onclick="confirmApplyDrivePull()">Reemplazar local con Drive ✓</button>
+        </div>
+      `);
     }
     updateSyncBadge('ok', 'Drive OK');
   } catch (e) {
@@ -4890,17 +6288,52 @@ function closeModal(e) {
 }
 
 let toastTimer = null;
-function showToast(msg) {
+async function confirmApplyDrivePull() {
+  const p = window._pendingDrivePull;
+  window._pendingDrivePull = null;
+  if (!p || !p.remote) { closeModal(); return; }
+  state = migrateState(p.remote);
+  state.settings.driveJsonId = p.fileId;
+  hasDrivePendingChanges = false;
+  await idbSet(IDB_KEY, state);
+  invalidatePrevCache();
+  closeModal();
+  applyWakeLock();
+  renderAll();
+  updateSyncBadge('ok', 'Drive OK');
+  setDriveLog(`✓ Datos traídos desde Drive · ${new Date().toLocaleTimeString()}`);
+  showToast('Datos actualizados desde Google Drive ✓');
+}
+
+let _toastActionCb = null;
+function runToastAction() {
+  const cb = _toastActionCb;
+  _toastActionCb = null;
   const el = document.getElementById('toast');
-  el.textContent = msg;
-  el.classList.add('show');
+  if (el) el.classList.remove('show', 'has-action');
+  if (cb) cb();
+}
+function showToast(msg, action = null) {
+  const el = document.getElementById('toast');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  _toastActionCb = null;
+  el.classList.remove('has-action');
+  if (action && action.label && action.onClick) {
+    _toastActionCb = action.onClick;
+    el.innerHTML = `<span>${esc(msg)}</span><button class="toast-action-btn" onclick="runToastAction()">${esc(action.label)}</button>`;
+    el.classList.add('has-action', 'show');
+    toastTimer = setTimeout(() => { el.classList.remove('show', 'has-action'); _toastActionCb = null; }, 4800);
+  } else {
+    el.textContent = msg;
+    el.classList.add('show');
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }
 }
 
 function renderAll() {
   renderWeekStrip();
   if (currentTab === 'workout') renderWorkoutView();
+  else if (currentTab === 'timer') renderTimerView();
   else if (currentTab === 'calendar') renderCalendarView();
   else if (currentTab === 'analytics') renderAnalyticsView();
   else if (currentTab === 'library') renderLibraryView();
@@ -4951,10 +6384,15 @@ async function boot() {
   }
 
   // Lifecycle listeners: re-acquire wake lock, recalculate timer accurately, auto-export on hide/close only when changed
+  if (!sessionClockInterval) sessionClockInterval = setInterval(tickSessionClock, 1000);
+  tickSessionClock();
+
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       applyWakeLock();
       tickTimer();
+      tickSessionClock();
+      if (ivRun.active) { ivAcquireWakeLock(); ivTick(); }
     } else {
       flushPersist();
       if (state.settings.driveAutoSync && state.settings.driveClientId && driveToken && hasDrivePendingChanges) {

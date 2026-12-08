@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fitnotes-plus-v2-7-clean';
+const CACHE_NAME = 'fitnotes-plus-v2-8-clean';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 let swReadyTimer = null;
@@ -51,7 +51,7 @@ self.addEventListener('message', event => {
     const overDelay = Math.max(0, (msg.overtimeAt || now) - now);
     if (readyDelay > 0 && readyDelay < 1800000) {
       swReadyTimer = setTimeout(() => {
-        self.registration.showNotification('✓ Descanso cumplido', {
+        self.registration.showNotification('✓ Fin del descanso', {
           body: `Listo para la siguiente serie de ${ex}.`,
           tag: 'fitnotes-timer',
           renotify: true,
