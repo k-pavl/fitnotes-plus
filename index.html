@@ -128,10 +128,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .date-nav-btn {
   width: 38px; height: 36px; border-radius: 10px; background: var(--surface2);
   border: 1px solid var(--border); font-size: 16px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; line-height: 1;
 }
 .date-center {
-  flex: 1; text-align: center; background: var(--surface); border: 1px solid var(--border);
-  border-radius: 10px; padding: 7px 10px; font-weight: 700; font-size: 14px;
+  flex: 1; height: 36px; text-align: center; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 0 10px; font-weight: 700; font-size: 14px;
   display: flex; align-items: center; justify-content: center; gap: 6px;
 }
 @keyframes overtimePulse {
@@ -200,9 +201,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 }
 .num-in.xs { width: 52px; height: 28px; font-size: 12px; padding: 2px 4px; }
 .today-jump-btn {
-  padding: 0 9px; height: 36px; border-radius: 10px;
+  padding: 0 10px; height: 36px; border-radius: 10px;
   background: rgba(59,130,246,.16); border: 1px solid rgba(59,130,246,.45);
   color: #93c5fd; font-size: 11.5px; font-weight: 700; white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; line-height: 1;
 }
 .help-q-btn {
   width: 22px; height: 22px; border-radius: 50%;
@@ -4406,7 +4408,7 @@ function updateSetField(bIdx, sIdx, field, val) {
   const s = state.workouts[currentDate][bIdx].sets[sIdx];
   s[field] = val;
   if (field === 'rir') {
-    s.effScale = (val !== '' && val != null) ? (state.settings.effortMode || 'RIR') : '';
+    s.effScale = (val !== '' && val != null) ? (parseFloat(val) >= 6 ? 'RPE' : 'RIR') : '';
   }
   persistState();
   if (field === 'w' || field === 'rir') renderWorkoutView();
@@ -7060,6 +7062,9 @@ function renderAnalyticsView() {
     const wPts = bms.map(x => ({ dt: x.date, y: x.weight }));
     const mmePts = bms.filter(x => x.mme != null).map(x => ({ dt: x.date, y: x.mme }));
     const fatPts = bms.filter(x => x.fatPct != null).map(x => ({ dt: x.date, y: x.fatPct }));
+    const fatKgPts = bms
+      .filter(x => x.weight != null && x.fatPct != null)
+      .map(x => ({ dt: x.date, y: Math.round(x.weight * (x.fatPct / 100) * 100) / 100 }));
 
     body = `
       <div class="desktop-grid">
@@ -7095,6 +7100,7 @@ function renderAnalyticsView() {
               <div style="background:var(--surface2);padding:8px;border-radius:10px">
                 <div style="font-size:10px;color:var(--muted)">Grasa (%)</div>
                 <div style="font-weight:800;font-size:15px;color:var(--amber)">${latest.fatPct != null ? fmtDec(latest.fatPct, 1) + '%' : '—'}</div>
+                ${(latest.fatPct != null && latest.weight != null) ? `<div style="font-size:10px;color:var(--muted)">${fmtDec(latest.weight * latest.fatPct / 100, 1)} kg</div>` : ''}
               </div>
             </div>
           ` : '<div class="empty-state" style="padding:20px">Importá tu reporte PDF de Femmto para graficar peso, MME y % grasa y recalcular tus dominadas/fondos por fecha.</div>'}
@@ -7118,6 +7124,12 @@ function renderAnalyticsView() {
             ${buildMiniTrendSvg(fatPts, '#f59e0b', '%')}
           </div>
         ` : ''}
+        ${fatKgPts.length >= 2 ? `
+          <div class="card">
+            <div class="card-title">Masa Grasa Corporal · MGC (kg)</div>
+            ${buildMiniTrendSvg(fatKgPts, '#f97316', ' kg')}
+          </div>
+        ` : ''}
 
         ${bms.length ? `
           <div class="card">
@@ -7128,7 +7140,7 @@ function renderAnalyticsView() {
                   <div style="font-size:12px">
                     <strong>${x.date}</strong> · <span style="color:var(--blue);font-weight:700">${fmtDec(x.weight, 1)} kg</span>
                     ${x.mme != null ? ` · MME ${fmtDec(x.mme, 1)}` : ''}
-                    ${x.fatPct != null ? ` · ${fmtDec(x.fatPct, 1)}%` : ''}
+                    ${x.fatPct != null ? ` · ${fmtDec(x.fatPct, 1)}%${x.weight != null ? ` (${fmtDec(x.weight * x.fatPct / 100, 1)} kg)` : ''}` : ''}
                   </div>
                   <button class="ex-tbtn" style="width:26px;height:26px;font-size:11px" onclick="deleteBodyMetric('${x.date}')" title="Borrar">✕</button>
                 </div>
