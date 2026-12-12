@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fitnotes-plus-v2-12-clean';
+const CACHE_NAME = 'fitnotes-plus-v2-13-clean';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', event => {
