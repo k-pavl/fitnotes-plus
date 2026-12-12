@@ -1,5 +1,17 @@
-const CACHE_NAME = 'fitnotes-plus-v2-13-clean';
-const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
+const CACHE_NAME = 'fitnotes-plus-v2-14-clean';
+const ASSETS = [
+  './',
+  './index.html',
+  './styles.css',
+  './core.js',
+  './timers.js',
+  './workout.js',
+  './library.js',
+  './analytics.js',
+  './sync.js',
+  './manifest.json',
+  './icon.svg'
+];
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(c => c.addAll(ASSETS)));

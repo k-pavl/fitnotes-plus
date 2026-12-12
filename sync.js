@@ -1,0 +1,901 @@
+/* FitNotes+ v2.14 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive Merge) */
+/* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
+function renderSettingsView() {
+  const el = document.getElementById('view-settings');
+  const s = state.settings;
+  const totalDays = Object.keys(state.workouts).length;
+  let totalSets = 0, doneSets = 0;
+  Object.values(state.workouts).forEach(bs => bs.forEach(b => b.sets.forEach(st => { totalSets++; if (st.done) doneSets++; })));
+
+  let body = '';
+  if (settingsSub === 'prefs') {
+    body = `
+      <div class="desktop-grid">
+        <div class="card">
+          <div class="card-title">🏋️ Sesión y descansos</div>
+          <div class="field-row">
+            <div style="display:flex;align-items:center;gap:6px">
+              <div class="field-lbl">Escala de esfuerzo</div>
+              <button class="help-q-btn" onclick="openEffortHelpModal()" title="Diferencia entre RIR y RPE">?</button>
+            </div>
+            <select onchange="state.settings.effortMode=this.value;persistState();renderWorkoutView();">
+              <option value="RIR" ${s.effortMode==='RIR'?'selected':''}>RIR</option>
+              <option value="RPE" ${s.effortMode==='RPE'?'selected':''}>RPE</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">Tope de sesión (min · 0 = sin tope)</div>
+            <input type="number" class="num-in" value="${s.sessionLimitMin || 0}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';persistState(false);tickSessionClock();" />
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">Descanso por defecto (seg)</div>
+            <input type="number" class="num-in" value="${s.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);persistState();" />
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">Aviso extra al pasarse (seg)</div>
+            <input type="number" class="num-in" value="${s.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);persistState();" />
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">Preparación timer ej. (seg)</div>
+            <input type="number" class="num-in" value="${s.exPrepSec ?? 5}" onchange="state.settings.exPrepSec=Math.max(0,+this.value||0);persistState(false);" />
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">Cambio de lado unilateral (seg)</div>
+            <input type="number" class="num-in" value="${s.uniSwitchSec ?? 5}" onchange="state.settings.uniSwitchSec=Math.max(0,+this.value||0);persistState(false);" />
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">Dividir en secciones</div>
+            <button class="switch ${s.groupWarmupStretch?'on':''}" onclick="state.settings.groupWarmupStretch=!state.settings.groupWarmupStretch;persistState();renderSettingsView();renderWorkoutView();"></button>
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">Encadenar descanso tras timer ej.</div>
+            <button class="switch ${s.chainRestAfterExTimer?'on':''}" onclick="state.settings.chainRestAfterExTimer=!state.settings.chainRestAfterExTimer;persistState(false);renderSettingsView();"></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🔋 Pantalla y alertas</div>
+          <div class="field-row">
+            <div class="field-lbl">Mantener pantalla encendida</div>
+            <button class="switch ${s.wakeLockEnabled?'on':''}" onclick="toggleWakeLock();renderSettingsView();"></button>
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">Atenuación de pantalla (<span id="dimPctVal">${Math.round(s.oledDimOpacity*100)}%</span>)</div>
+            <input type="range" min="0" max="0.72" step="0.04" value="${s.oledDimOpacity}" style="width:120px"
+              oninput="state.settings.oledDimOpacity=+this.value;const lbl=document.getElementById('dimPctVal');if(lbl)lbl.textContent=Math.round(this.value*100)+'%';applyWakeLock();persistState(false);" />
+          </div>
+          <div class="field-row">
+            <div class="field-lbl">Sonido y vibración</div>
+            <button class="switch ${s.soundEnabled?'on':''}" onclick="state.settings.soundEnabled=!state.settings.soundEnabled;state.settings.vibrateEnabled=state.settings.soundEnabled;persistState(false);renderSettingsView();"></button>
+          </div>
+        </div>
+      </div>
+    `;
+  } else {
+    body = `
+      <div class="desktop-grid">
+        <div class="card">
+          <div class="card-title">
+            <span>☁ Google Drive (Celular ↔ PC)</span>
+            <button class="help-q-btn" onclick="openDriveGuideModal()" title="Cómo configurar Google Drive">?</button>
+          </div>
+          <div class="field-row">
+            <div><div class="field-lbl">Sincronización automática</div><div class="field-help">Último: ${s.lastDriveSync ? new Date(s.lastDriveSync).toLocaleString() : 'Nunca'}</div></div>
+            <button class="switch ${s.driveAutoSync?'on':''}" onclick="state.settings.driveAutoSync=!state.settings.driveAutoSync;persistState(false);renderSettingsView();"></button>
+          </div>
+          <div style="margin-top:8px">
+            <div class="field-lbl" style="margin-bottom:4px">Gmail predeterminado</div>
+            <input type="email" style="width:100%;font-size:12px" value="${esc(s.driveEmail||'')}" placeholder="tuemail@gmail.com"
+              oninput="state.settings.driveEmail=this.value.trim();persistState(false);"
+              onchange="state.settings.driveEmail=this.value.trim();persistState(false);" />
+          </div>
+          <div style="margin-top:8px">
+            <div class="field-lbl" style="margin-bottom:4px">Google OAuth Client ID</div>
+            <input type="text" style="width:100%;font-size:12px" value="${esc(s.driveClientId||'')}" placeholder="xxxxx.apps.googleusercontent.com"
+              onchange="state.settings.driveClientId=this.value.trim();persistState(false);updateSyncBadge();" />
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
+            <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">☁ Subir ahora</button>
+            <button class="chip-btn" onclick="connectAndSyncDrive('pull')">⬇ Traer</button>
+            <button class="chip-btn red" onclick="resetDriveSyncLock()">↻ Destrabar</button>
+          </div>
+          ${lastDriveLog ? `<div id="driveStatusBox" style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:11px;color:var(--muted)">${esc(lastDriveLog)}</div>` : '<div id="driveStatusBox" style="display:none"></div>'}
+        </div>
+
+        <div class="card">
+          <div class="card-title">💾 Respaldo Local</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
+            <strong>${totalSets.toLocaleString()} series</strong> (${doneSets.toLocaleString()} ✓) · <strong>${totalDays} días</strong>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="chip-btn green" onclick="exportCSV(false)">⬇ Exportar CSV</button>
+            <button class="chip-btn blue" onclick="exportBackupJSON()">⬇ Respaldo JSON</button>
+            <label class="chip-btn" style="cursor:pointer">
+              ⬆ Restaurar JSON
+              <input type="file" accept=".json" style="display:none" onchange="restoreBackupJSON(this)" />
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="version-foot">
+        FitNotes+ v2.14 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+      </div>
+    `;
+  }
+
+  el.innerHTML = `
+    <div class="seg-tabs" style="grid-template-columns:1fr 1fr">
+      <button class="seg-btn ${settingsSub==='prefs'?'active':''}" onclick="settingsSub='prefs';renderSettingsView()">Preferencias</button>
+      <button class="seg-btn ${settingsSub==='data'?'active':''}" onclick="settingsSub='data';renderSettingsView()">Datos y Drive</button>
+    </div>
+    ${body}
+  `;
+}
+
+function openChangelogModal() {
+  const releases = [
+    {
+      v: 'v2.14',
+      items: [
+        'Separación modular completa en archivos planos (index.html, styles.css, core.js, timers.js, workout.js, library.js, analytics.js, sync.js y sw.js) sin herramientas de compilación y 100 % offline-first.',
+        'Auditoría de sincronización y datos: actualización de dayMeta.updatedAt en copia de días, pendientes a Extras, copiar anterior y reemplazo; limpieza de marcas de borrado al usar Deshacer.',
+        'Refactorización de controles internos en modales (detalle de serie y horarios deportivos) a funciones seguras con guardado en vivo y desglose de Análisis en 4 funciones dedicadas.',
+        'Limpieza y deduplicación de estilos CSS (reglas duplicadas y selectores sin uso eliminados) y retiro de variables locales muertas y globales ad-hoc.'
+      ]
+    },
+    {
+      v: 'v2.13',
+      items: [
+        'Motor unificado en ⚡ Modo entrenamiento: se retiran el Timer independiente, sus presets y la métrica Intervalos / Tabata; todo corre sobre filas normales con descanso desde 0 s (EMOM), reloj grande a distancia, controles ‹ / ⏸ / › y el interruptor condicional «Secuencia manos libres» en ⚙ Editar ejercicio (preactivado al migrar tus ejercicios de Elongación e Intervalos).',
+        'Edición simplificada en superseries (Opción A): cada ejercicio dentro de la superserie muestra su propio ⋮ de 1 nivel (igual que una tarjeta normal + Sacar de la superserie), y el botón 🔗 en la cabecera concentra acciones del grupo incluyendo sumar ejercicios directo desde el catálogo o desde el día.',
+        'Auto-colapso inteligente por día: al completar la última serie de una sección se pliega sola, y al navegar entre días cada sección abre desplegada si tiene pendientes o colapsada si está terminada (sin arrastrar el estado manual de otra fecha).',
+        'Etiquetas más claras en series (reps donde no aprieta la fila y m:ss / h:mm:ss en tiempo) y guardado instantáneo al tipear sin esperar a perder el foco ni redibujar la tarjeta.',
+        'Reordenamiento por arrastre (≡) en Android y Mac (sesión y editor de rutinas), modales OLED propios en lugar de prompt()/confirm() nativos, botón Volver (←) en modales encadenados y registro de eliminaciones en Google Drive para evitar borrados zombi.'
+      ]
+    },
+    {
+      v: 'v2.12',
+      items: [
+        'Nueva sección Cardio antes de Elongación (ex Vuelta a la calma), con métricas configurables por ejercicio (Grado, Estilo de natación, Pendiente y Velocidad) apagadas por defecto.',
+        'Superseries unificadas en una sola tarjeta por rondas con alineación al final en aproximaciones (W) y series efectivas, botón + Ronda y misma cola en Modo entrenamiento (⚡).',
+        'Modo entrenamiento editable directo en pantalla negra (peso, reps y RIR/RPE), secuencia continua de Elongación con Wake Lock dedicado, pitidos 3·2·1 y descanso por ejercicio migrado a 5 s.',
+        'Estética intermedia para el Timer / Tabata integrada al Modo entrenamiento, gráficos táctiles interactivos en Progreso y Corporal, acordeón en Volumen y nota general del día (📝 Nota).',
+        'Sincronización con Google Drive por fusión (merge), cancelación de inicio accidental de sesión, acumulador de cambios en «Aplicar a las restantes», botones ↑ ↓ ⋮ fijos al colapsar, borrado independiente en unilaterales I/D y retiro de notificaciones del sistema.'
+      ]
+    },
+    {
+      v: 'v2.11',
+      items: [
+        'Navegación simplificada: botón ⚡ (Modo entrenamiento) y ⏱ (abre directo el Timer de Intervalos y Cronómetro) arriba a la derecha; barra inferior más cómoda con 5 pestañas.',
+        'Funciones manos libres: nueva métrica Intervalos / Tabata (Trabajo, Descanso y Rondas) en ejercicios y secuencia continua en Vuelta a la calma con pausa de transición configurable, cambio de lado I/D y tildado automático.',
+        'Tarjetas de sesión más limpias: progreso arriba en la barra fija, colapso tocando el título (▾/▸), flechas ↑/↓ siempre fijas con protección antirebote, menú ⋮ para acciones secundarias, + Ejercicio en modo Automático y accesos rápidos a rutinas en días vacíos.',
+        'Calendario con 2 niveles de círculos (músculos arriba, actividades abajo, sin Movilidad ni Estiramiento), vista previa del día debajo del mes y leyenda de colores colapsable.',
+        'Análisis en 4 pestañas (sin Cálculos ni Check-in): Progreso con buscador modal, rangos 1S–Todo, múltiples gráficos estilo FitNotes e historial unificado de 25 sesiones + Ver todas; Corporal centralizando peso corporal base y Femmto.',
+        'Rutinas en 3 subpestañas (Rutinas, Ejercicios y Categorías, sin ★ De hoy) con editor en 2 renglones; Ajustes en 2 subpestañas (Preferencias y Datos y Drive), corrección en vivo del % de Atenuación de pantalla y limpieza interna de código.'
+      ]
+    },
+    {
+      v: 'v2.10',
+      items: [
+        'Grupos musculares y Actividades editables desde Ajustes: arranque limpio con 11 grupos musculares (Pecho, Espalda, Hombros, Bíceps, Tríceps, Antebrazos, Abdominales, Cuádriceps, Isquiotibiales, Glúteos, Gemelos) + Movilidad y Estiramiento; migración segura que conserva todas tus categorías y actividades previas sin borrar nada.',
+        'Nueva sección dinámica Extras entre Entrenamiento y Vuelta a la calma (mismo comportamiento que Entrenamiento), las 5 secciones se ocultan automáticamente cuando están vacías y atajo «Pendientes a Extras» con selección por casillas.',
+        'Carga fiel de rutinas: prioriza la última vez que hiciste esa misma rutina y replica la estructura exacta serie por serie (pesos ascendentes, repeticiones descendentes y tipos W/E/D/M/F).',
+        'Volumen semanal mejorado con promedio móvil de 4 semanas y meta semanal editable por músculo (con marca visual en la barra).',
+        'Corrección definitiva del importador PDF de Femmto (reconstrucción de fechas y decimales partidos por cambio de fuente), aviso diferenciando pesajes nuevos vs. ya cargados y 3 columnas corporales (BodyWeightKg, BodyMMEKg, BodyFatPct) sumadas al CSV estándar.',
+        'Coma decimal (,) en toda la interfaz aceptando tanto "." como "," al escribir, botón ⧉ para duplicar rutinas en 1 toque, mover superseries en bloque con ↑ / ↓ y textos estándar «Seleccionar todo» / «Deseleccionar todo».',
+        'Modo Reposo OLED continuo (▶ Empezar serie → ✓ Terminé la serie con descanso automático sin salir del reposo, botón con menos contraste y reloj más legible), barra rápida − / + flotando siempre por encima del teclado, botón ☀ movido solo a Ajustes, preparación/cambio unilateral configurable en Timer ej., confirmación (sin Deshacer) al quitar ejercicios y ↩ Deshacer (sin confirmación) al borrar series.'
+      ]
+    },
+    {
+      v: 'v2.9',
+      items: [
+        'Inicio y finalización de sesión con hora exacta (HH:MM) editables a mano, inicio automático al marcar la primera serie y cierre guiado para pendientes con motivo 🚪 Imprevisto en 1 toque y resumen final con subida directa a Drive.',
+        'Turnos independientes en el mismo día: la sesión principal de gimnasio y cada actividad en Otras actividades registran sus propios horarios de inicio y fin sin mezclarse.',
+        'Timer de descanso automático en ámbar debajo del reloj de sesión (con mitad del descanso en series W, paso a rojo ascendente al pasarse y freno con ▶ Arranqué serie).',
+        'Selección parcial con casillas al usar Cargar rutina y Copiar día, calendario con círculos llenos/vacíos, candado 🔒 en días pasados, barra rápida − / +, atajo + Aprox., detección de 🏆 PR y columna EffortScale en el CSV.'
+      ]
+    },
+    {
+      v: 'v2.8',
+      items: [
+        'Pestaña fija Timer (intervalos programables + cronómetro OLED), integración Femmto, importador rápido de rutinas, ranking de salteados y cruces de contexto, vista ancha de 2 columnas para PC y mejoras de Drive.'
+      ]
+    },
+    {
+      v: 'v2.7 – v2.1',
+      items: [
+        'Base PWA offline-first en IndexedDB, modo ahorro OLED, colapso automático, volumen fraccional semanal, superseries, reemplazo de ejercicios, Drive rápido y exportación CSV.'
+      ]
+    }
+  ];
+
+  openModal('📜 Changelog · FitNotes+', `
+    <div style="display:flex;flex-direction:column;gap:8px">
+      ${releases.map((r, i) => `
+        <div class="card" style="padding:10px;margin-bottom:0;${i===0?'border-color:rgba(16,185,129,.45)':''}">
+          <div style="font-weight:800;font-size:13.5px;color:${i===0?'var(--green)':'var(--text)'};margin-bottom:5px">${r.v}</div>
+          <ul style="margin:0;padding-left:17px;font-size:12px;color:var(--muted);line-height:1.45">
+            ${r.items.map(it => `<li style="margin-bottom:3px">${esc(it)}</li>`).join('')}
+          </ul>
+        </div>
+      `).join('')}
+    </div>
+  `);
+}
+
+function openDriveGuideModal() {
+  openModal('? Cómo obtener tu Google Client ID (gratis)', `
+    <div style="font-size:12.5px;color:var(--muted);line-height:1.5">
+      <p style="margin-top:0">Este código se configura una sola vez en tu cuenta de Google Cloud (plan gratuito, sin tarjeta) y te permite guardar <strong>FitNotesPlus_Export.csv</strong> y <strong>FitNotesPlus_State.json</strong> en tu propio Drive.</p>
+      <ol style="padding-left:18px;margin:8px 0">
+        <li style="margin-bottom:6px">Entrá a <code>console.cloud.google.com</code> → creá un proyecto (ej. <em>FitNotesPlus</em>).</li>
+        <li style="margin-bottom:6px">En <strong>APIs &amp; Services → Library</strong>, buscá y activá <strong>Google Drive API</strong>.</li>
+        <li style="margin-bottom:6px">En <strong>OAuth consent screen → Audience</strong>, elegí <em>External</em> y tocá <strong>Publish app</strong> (o agregá tu Gmail en <em>Test users</em>).</li>
+        <li style="margin-bottom:6px">En <strong>Clients / Credentials → Create OAuth client ID → Web application</strong>, agregá en <em>Authorized JavaScript origins</em> solo la base de tu enlace (ej. <code>https://tuusuario.github.io</code>, sin barra final).</li>
+        <li style="margin-bottom:6px">Copiá el <strong>Client ID</strong> (termina en <code>.apps.googleusercontent.com</code>), pegalo en Ajustes junto con tu Gmail predeterminado y tocá <strong>Conectar y Subir ahora</strong>.</li>
+      </ol>
+      <button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px;margin-top:8px" onclick="closeModal()">Entendido</button>
+    </div>
+  `);
+}
+
+/* -------------------- CSV Export (with Completed: YES/NO) & JSON Backup -------------------- */
+function csvEsc(v) {
+  const s = v == null ? '' : String(v);
+  if (/[",\n\r]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+
+function buildCSVString() {
+  const lines = [
+    'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment,Completed,SetType,Effort,EffortScale,LeftReps,RightReps,Partials,BodyweightAddedKg,SupersetGroup,SupersetOrder,SupersetRound,Phase,InclinePct,SpeedKmh,SportDetail,SkipReason,SessionStart,SessionEnd,BodyWeightKg,BodyMMEKg,BodyFatPct'
+  ];
+  Object.keys(state.workouts).sort().forEach(dt => {
+    const bm = getBodyMetricsForDate(dt);
+    const bwKg = bm && Number(bm.weight) > 0 ? Number(bm.weight) : (Number(state.settings.bodyweightKg) || 70);
+    const bmWeightCol = bm && bm.weight != null ? bm.weight : bwKg;
+    const bmMmeCol = bm && bm.mme != null ? bm.mme : '';
+    const bmFatCol = bm && bm.fatPct != null ? bm.fatPct : '';
+    const dm = state.dayMeta?.[dt] || {};
+    const mainStart = dm.sessionStartTs ? formatClockHHMM(dm.sessionStartTs) : '';
+    const mainEnd = dm.sessionEndTs ? formatClockHHMM(dm.sessionEndTs) : '';
+    const dayBlocks = state.workouts[dt] || [];
+    const ssByIdx = getDaySupersetMeta(dayBlocks).byIdx;
+    dayBlocks.forEach((b, bIdx) => {
+      const cfg = state.exercises[b.ex] || { cat: '', type: 'wr', bw: false };
+      const m = getExMetrics(cfg);
+      const ssMeta = ssByIdx[bIdx] || null;
+      const ssGroup = (ssMeta && ssMeta.size >= 2) ? ('SS-' + ssMeta.ss) : '';
+      const ssOrder = (ssMeta && ssMeta.size >= 2) ? `${ssMeta.pos + 1}/${ssMeta.size}` : '';
+      const ph = getBlockPhase(b);
+      const phaseCsv = PHASE_META[ph].csv;
+      const wu = getExWeightUnit(cfg);
+      const du = getExDistUnit(cfg);
+      const bwMode = getExBwMode(cfg);
+      const rowStart = ph === 'sport' ? (b.startTs ? formatClockHHMM(b.startTs) : '') : mainStart;
+      const rowEnd = ph === 'sport' ? (b.endTs ? formatClockHHMM(b.endTs) : '') : mainEnd;
+      b.sets.forEach((s, sIdx) => {
+        const w = m.w && s.w != null ? s.w : (cfg.type === 'wr' ? '0.0' : '');
+        const wUnit = w !== '' ? wu : '';
+        const reps = m.r && s.r != null ? s.r : '';
+        const dist = m.d && s.d != null ? s.d : (['dt','d'].includes(cfg.type) ? '0.0' : '');
+        const dUnit = dist !== '' ? du : '';
+        const tm = s.t || '';
+        const ssRound = ssGroup ? (sIdx + 1) : '';
+        const bwCsv = bwMode === 'weighted' ? bwKg : (bwMode === 'assisted' ? -bwKg : '');
+        const sportDet = [
+          s.grade ? `Grado:${s.grade}` : '',
+          s.routes != null && s.routes !== '' ? `Bloques:${s.routes}` : '',
+          s.style ? `Estilo:${s.style}` : ''
+        ].filter(Boolean).join(' | ');
+        const effScale = (s.rir !== '' && s.rir != null) ? (getSetEffortScale(s) || 'RIR') : '';
+        const skipVal = !s.done && b.skipReason ? b.skipReason : '';
+        const row = [
+          dt, b.ex, cfg.cat, w, wUnit, reps, dist, dUnit, tm, s.com || '',
+          s.done ? 'YES' : 'NO',
+          s.st || 'E',
+          s.rir || '',
+          effScale,
+          s.rL != null ? s.rL : '',
+          s.rR != null ? s.rR : '',
+          s.p != null ? s.p : '',
+          bwCsv,
+          ssGroup,
+          ssOrder,
+          ssRound,
+          phaseCsv,
+          s.inc != null ? s.inc : '',
+          s.spd != null ? s.spd : '',
+          sportDet,
+          skipVal,
+          rowStart,
+          rowEnd,
+          bmWeightCol,
+          bmMmeCol,
+          bmFatCol
+        ];
+        lines.push(row.map(csvEsc).join(','));
+      });
+    });
+  });
+  return lines.join('\n');
+}
+
+function downloadFile(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 300);
+}
+
+function exportCSV(silent = false) {
+  const csv = buildCSVString();
+  const stamp = new Date().toISOString().slice(0,16).replace(/[:T]/g,'_');
+  downloadFile(`FitNotesPlus_Export_${stamp}.csv`, csv, 'text/csv;charset=utf-8');
+  if (!silent) showToast('CSV exportado (Completed + Superseries) ✓');
+}
+
+function exportBackupJSON() {
+  const stamp = new Date().toISOString().slice(0,10);
+  downloadFile(`FitNotesPlus_Backup_${stamp}.json`, JSON.stringify(state), 'application/json');
+  showToast('Respaldo JSON descargado ✓');
+}
+
+function restoreBackupJSON(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!parsed || !parsed.workouts || !parsed.exercises) throw new Error('Formato inválido');
+      openConfirmModal({
+        title: '⬆ Restaurar respaldo JSON',
+        message: '¿Restaurar este respaldo JSON de FitNotes+? Reemplazará el estado local actual.',
+        confirmLabel: 'Restaurar respaldo',
+        danger: true,
+        onConfirm: async () => {
+          state = migrateState(parsed);
+          await idbSet(IDB_KEY, state);
+          localStorage.setItem(LS_META_KEY, JSON.stringify({
+            schemaVersion: state.schemaVersion,
+            updatedAt: state.updatedAt,
+            daysCount: Object.keys(state.workouts).length
+          }));
+          invalidatePrevCache();
+          currentDate = todayISO();
+          resetPhaseOverrideForDate(currentDate);
+          const cd = parseISO(currentDate);
+          calYear = cd.getFullYear(); calMonth = cd.getMonth();
+          applyWakeLock();
+          switchTab('workout');
+          let restoredSets = 0;
+          Object.values(state.workouts).forEach(bs => bs.forEach(b => restoredSets += b.sets.length));
+          showToast(`Historial cargado: ${restoredSets.toLocaleString()} series ✓`);
+        }
+      });
+    } catch (e) {
+      showToast('Error al leer el archivo JSON');
+    }
+  };
+  reader.readAsText(file);
+  input.value = '';
+}
+
+/* -------------------- Google Drive Sync (v2.3 Fast & Resilient) -------------------- */
+const SS_TOKEN_KEY = 'fitnotes_plus_gdrive_tok_v1';
+let lastDriveLog = '';
+let activeDriveAbort = null;
+
+// Restore short-lived token (~1h) across PWA reloads so Google doesn't ask again within the hour
+try {
+  const cachedTok = JSON.parse(localStorage.getItem(SS_TOKEN_KEY) || sessionStorage.getItem(SS_TOKEN_KEY) || 'null');
+  if (cachedTok && cachedTok.tok && cachedTok.exp > Date.now() + 60000) {
+    driveToken = cachedTok.tok;
+    driveTokenExp = cachedTok.exp;
+  }
+} catch (e) {}
+
+function setDriveLog(msg, isError = false) {
+  lastDriveLog = msg;
+  const box = document.getElementById('driveStatusBox');
+  if (box) {
+    box.style.display = msg ? 'block' : 'none';
+    box.textContent = msg;
+    box.style.color = isError ? '#fca5a5' : 'var(--muted)';
+    box.style.borderColor = isError ? 'rgba(239,68,68,.5)' : 'var(--border)';
+  }
+}
+
+function updateSyncBadge(status, text) {
+  const pill = document.getElementById('syncPillBtn');
+  const dot = document.getElementById('syncDot');
+  const lbl = document.getElementById('syncText');
+  if (!dot || !lbl) return;
+  dot.className = 'sync-dot';
+  if (pill) pill.classList.remove('pending');
+  if (status === 'ok') { dot.classList.add('ok'); lbl.textContent = text || 'Drive OK'; }
+  else if (status === 'busy') { dot.classList.add('busy'); lbl.textContent = text || 'Sync...'; }
+  else if (status === 'err') { dot.classList.add('err'); lbl.textContent = text || 'Error'; }
+  else if (state?.settings?.driveClientId && hasDrivePendingChanges) {
+    dot.classList.add('pending');
+    if (pill) pill.classList.add('pending');
+    lbl.textContent = 'Sin subir';
+  }
+  else { lbl.textContent = state?.settings?.driveClientId ? 'Drive listo' : 'Local'; }
+}
+
+function onSyncPillClick() {
+  if (state?.settings?.driveClientId && hasDrivePendingChanges) {
+    connectAndSyncDrive('push');
+  } else {
+    switchTab('settings');
+  }
+}
+
+function resetDriveSyncLock() {
+  if (activeDriveAbort) {
+    try { activeDriveAbort.abort(); } catch (e) {}
+    activeDriveAbort = null;
+  }
+  driveSyncBusy = false;
+  driveToken = null;
+  driveTokenExp = 0;
+  try { localStorage.removeItem(SS_TOKEN_KEY); sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
+  updateSyncBadge();
+  setDriveLog('Conexión reiniciada. Tocá "Conectar y Subir ahora" para reintentar.');
+  showToast('Conexión de Drive reiniciada ✓');
+}
+
+function loadGIS() {
+  return new Promise((resolve, reject) => {
+    if (gisLoaded && window.google?.accounts?.oauth2) return resolve();
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client';
+    s.async = true;
+    const t = setTimeout(() => reject(new Error('Tiempo agotado cargando Google Sign-In')), 15000);
+    s.onload = () => { clearTimeout(t); gisLoaded = true; resolve(); };
+    s.onerror = () => { clearTimeout(t); reject(new Error('Sin conexión para cargar Google Sign-In')); };
+    document.head.appendChild(s);
+  });
+}
+
+async function ensureDriveToken(interactive = true) {
+  if (driveToken && Date.now() < driveTokenExp - 60000) return driveToken;
+  const cid = (state.settings.driveClientId || '').trim();
+  if (!cid) throw new Error('Configurá tu Google Client ID en Ajustes');
+  if (interactive) setDriveLog('1/3 Autorizando con Google...');
+  await loadGIS();
+  const timeoutMs = interactive ? 45000 : 7000;
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (ok, val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timerId);
+      if (ok) resolve(val);
+      else reject(val);
+    };
+    const isStandalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+    const timerId = setTimeout(() => {
+      finish(false, new Error(
+        interactive
+          ? (isStandalone
+              ? 'Google no devolvió la autorización en modo app instalada. Abrí el enlace en Chrome normal para autorizar la primera vez.'
+              : 'Tiempo agotado esperando la ventana de Google. Tocá "Conectar y Subir ahora" de nuevo.')
+          : 'Sin sesión silenciosa activa'
+      ));
+    }, timeoutMs);
+
+    try {
+      const emailHint = (state.settings.driveEmail || '').trim();
+      const clientCfg = {
+        client_id: cid,
+        scope: 'https://www.googleapis.com/auth/drive.file',
+        callback: resp => {
+          if (!resp || resp.error) {
+            return finish(false, new Error(resp?.error_description || resp?.error || 'Error de autorización'));
+          }
+          driveToken = resp.access_token;
+          driveTokenExp = Date.now() + (resp.expires_in || 3500) * 1000;
+          try { const _p = JSON.stringify({ tok: driveToken, exp: driveTokenExp }); localStorage.setItem(SS_TOKEN_KEY, _p); sessionStorage.setItem(SS_TOKEN_KEY, _p); } catch (e) {}
+          finish(true, driveToken);
+        },
+        error_callback: err => {
+          const et = err?.type || 'popup_error';
+          if (et === 'popup_closed') {
+            finish(false, new Error(
+              isStandalone
+                ? 'La ventana de Google se cerró sin devolver el permiso (limitación de Android en modo pantalla completa). Probá abriendo tu link directo en Chrome.'
+                : 'Se cerró la ventana de Google antes de completar el permiso.'
+            ));
+          } else if (et === 'popup_failed_to_open') {
+            finish(false, new Error('El navegador bloqueó la ventana de Google. Permití ventanas emergentes e intentá de nuevo.'));
+          } else {
+            finish(false, new Error(err?.message || ('Error de Google Sign-In: ' + et)));
+          }
+        }
+      };
+      if (emailHint) clientCfg.hint = emailHint;
+      const client = google.accounts.oauth2.initTokenClient(clientCfg);
+      const reqOpts = { prompt: interactive ? '' : 'none' };
+      if (emailHint) reqOpts.hint = emailHint;
+      client.requestAccessToken(reqOpts);
+    } catch (e) {
+      finish(false, e);
+    }
+  });
+}
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 25000) {
+  const ctrl = new AbortController();
+  activeDriveAbort = ctrl;
+  const id = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } catch (e) {
+    if (e.name === 'AbortError') throw new Error('Tiempo agotado subiendo a Drive (>25s). Revisá tu conexión.');
+    throw e;
+  } finally {
+    clearTimeout(id);
+    if (activeDriveAbort === ctrl) activeDriveAbort = null;
+  }
+}
+
+function serializeStateCompact(st) {
+  // Strips null/default keys from sets -> ~3x smaller JSON (e.g. 2.4 MB -> ~850 KB), 100% lossless
+  const compactWorkouts = {};
+  Object.keys(st.workouts || {}).forEach(dt => {
+    compactWorkouts[dt] = st.workouts[dt].map(b => {
+      const cb = {
+        ex: b.ex,
+        sets: b.sets.map(s => {
+          const cs = {};
+          if (s.w != null) cs.w = s.w;
+          if (s.r != null) cs.r = s.r;
+          if (s.rL != null) cs.rL = s.rL;
+          if (s.rR != null) cs.rR = s.rR;
+          if (s.p != null) cs.p = s.p;
+          if (s.d != null) cs.d = s.d;
+          if (s.t) cs.t = s.t;
+          if (s.tL) cs.tL = s.tL;
+          if (s.tR) cs.tR = s.tR;
+          if (s.inc != null) cs.inc = s.inc;
+          if (s.spd != null) cs.spd = s.spd;
+          if (s.grade) cs.grade = s.grade;
+          if (s.routes != null) cs.routes = s.routes;
+          if (s.style) cs.style = s.style;
+          if (s.com) cs.com = s.com;
+          if (s.done) cs.done = 1;
+          if (s.st && s.st !== 'E') cs.st = s.st;
+          if (s.rir) { cs.rir = s.rir; if (s.effScale) cs.effScale = s.effScale; }
+          if (s.pr) cs.pr = s.pr;
+          return cs;
+        })
+      };
+      if (b.ss) cb.ss = b.ss;
+      if (b.phase) cb.phase = b.phase;
+      if (b.rest != null) cb.rest = b.rest;
+      if (b.skipReason) cb.skipReason = b.skipReason;
+      if (b.startTs) cb.startTs = b.startTs;
+      if (b.endTs) cb.endTs = b.endTs;
+      return cb;
+    });
+  });
+  return JSON.stringify({
+    schemaVersion: st.schemaVersion,
+    updatedAt: st.updatedAt,
+    settings: st.settings,
+    exercises: st.exercises,
+    workouts: compactWorkouts,
+    routines: st.routines,
+    categories: st.categories || defaultCategories(),
+    dayMeta: st.dayMeta || {},
+    bodyMetrics: st.bodyMetrics || [],
+    deleted: ensureDeletedMap(st)
+  });
+}
+
+async function driveFindFile(name, token) {
+  const q = encodeURIComponent(`name='${name}' and trashed=false`);
+  const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
+    headers: { Authorization: 'Bearer ' + token }
+  }, 15000);
+  if (r.status === 401) {
+    driveToken = null; driveTokenExp = 0;
+    try { localStorage.removeItem(SS_TOKEN_KEY); sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
+    throw new Error('Sesión de Google vencida. Tocá "Conectar y Subir ahora" de nuevo.');
+  }
+  if (!r.ok) {
+    const txt = await r.text().catch(() => '');
+    throw new Error(`Error Drive (${r.status}): ${txt.slice(0, 120)}`);
+  }
+  const j = await r.json();
+  return j.files && j.files[0] ? j.files[0] : null;
+}
+
+async function driveUploadText(name, content, mime, token, cachedIdKey) {
+  let fileId = cachedIdKey ? (state.settings[cachedIdKey] || '') : '';
+  if (!fileId) {
+    const existing = await driveFindFile(name, token);
+    if (existing) fileId = existing.id;
+  }
+
+  const doUpload = async (idToPatch) => {
+    const metadata = { name, mimeType: mime };
+    const boundary = 'fitnotes_boundary_' + Date.now() + '_' + Math.floor(Math.random()*1e6);
+    const body =
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
+      `--${boundary}\r\nContent-Type: ${mime}\r\n\r\n${content}\r\n--${boundary}--`;
+    const url = idToPatch
+      ? `https://www.googleapis.com/upload/drive/v3/files/${idToPatch}?uploadType=multipart&fields=id`
+      : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
+    return fetchWithTimeout(url, {
+      method: idToPatch ? 'PATCH' : 'POST',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Content-Type': `multipart/related; boundary=${boundary}`
+      },
+      body
+    }, 30000);
+  };
+
+  let r = await doUpload(fileId);
+  // If cached file was deleted in Drive (404), recreate it automatically
+  if (r.status === 404 && fileId) {
+    fileId = '';
+    r = await doUpload('');
+  }
+  if (r.status === 401) {
+    driveToken = null; driveTokenExp = 0;
+    try { localStorage.removeItem(SS_TOKEN_KEY); sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
+    throw new Error('Sesión de Google vencida. Volvé a tocar Conectar.');
+  }
+  if (!r.ok) {
+    const txt = await r.text().catch(() => '');
+    throw new Error(`Error subiendo ${name} (${r.status}): ${txt.slice(0, 140)}`);
+  }
+  const resJson = await r.json().catch(() => ({}));
+  if (cachedIdKey && resJson.id) {
+    state.settings[cachedIdKey] = resJson.id;
+  }
+}
+
+async function syncPushToDrive(interactive = false) {
+  if (driveSyncBusy || !state.settings.driveClientId) return;
+  driveSyncBusy = true;
+  const t0 = Date.now();
+  updateSyncBadge('busy', 'Subiendo...');
+  try {
+    const token = await ensureDriveToken(interactive);
+    setDriveLog('2/3 Preparando CSV y respaldo compacto...');
+    const csvStr = buildCSVString();
+    const jsonStr = serializeStateCompact(state);
+    const totalKB = Math.round((csvStr.length + jsonStr.length) / 1024);
+    setDriveLog(`3/3 Subiendo a Drive (${totalKB} KB en paralelo)...`);
+    await Promise.all([
+      driveUploadText('FitNotesPlus_Export.csv', csvStr, 'text/csv', token, 'driveCsvId'),
+      driveUploadText('FitNotesPlus_State.json', jsonStr, 'application/json', token, 'driveJsonId')
+    ]);
+    state.settings.lastDriveSync = Date.now();
+    hasDrivePendingChanges = false;
+    await idbSet(IDB_KEY, state);
+    const secs = ((Date.now() - t0) / 1000).toFixed(1);
+    updateSyncBadge('ok', 'Drive OK');
+    setDriveLog(`✓ Guardado en Google Drive en ${secs}s (${totalKB} KB) · ${new Date().toLocaleTimeString()}`);
+    if (interactive) showToast(`Guardado en Drive en ${secs}s ✓`);
+  } catch (e) {
+    updateSyncBadge('err', 'Sin sync');
+    const msg = e?.message || 'Error al sincronizar con Drive';
+    setDriveLog('⚠️ ' + msg, true);
+    if (interactive) showToast(msg);
+  } finally {
+    driveSyncBusy = false;
+  }
+}
+
+function mergeStates(localSt, remoteRaw) {
+  const loc = migrateState(JSON.parse(JSON.stringify(localSt)));
+  const rem = migrateState(JSON.parse(JSON.stringify(remoteRaw)));
+  const merged = { ...loc, updatedAt: Math.max(loc.updatedAt || 0, rem.updatedAt || 0) };
+
+  // Merge deletion tombstones (keep newest timestamp per key, prune > 180 days)
+  const pruneCutoff = Date.now() - 180 * 86400000;
+  const mergedDel = { workouts: {}, routines: {}, exercises: {}, categories: {}, bodyMetrics: {} };
+  const locDel = ensureDeletedMap(loc);
+  const remDel = ensureDeletedMap(rem);
+  Object.keys(mergedDel).forEach(kind => {
+    const allKeys = new Set([...Object.keys(locDel[kind] || {}), ...Object.keys(remDel[kind] || {})]);
+    allKeys.forEach(k => {
+      const ts = Math.max(Number(locDel[kind]?.[k]) || 0, Number(remDel[kind]?.[k]) || 0);
+      if (ts > pruneCutoff) mergedDel[kind][k] = ts;
+    });
+  });
+  merged.deleted = mergedDel;
+
+  // Merge workouts & dayMeta by date (respecting tombstones)
+  const allDates = new Set([...Object.keys(loc.workouts || {}), ...Object.keys(rem.workouts || {})]);
+  merged.workouts = {};
+  merged.dayMeta = { ...(rem.dayMeta || {}), ...(loc.dayMeta || {}) };
+  allDates.forEach(dt => {
+    const lb = loc.workouts?.[dt];
+    const rb = rem.workouts?.[dt];
+    const lm = loc.dayMeta?.[dt] || {};
+    const rm = rem.dayMeta?.[dt] || {};
+    const lTs = lm.updatedAt || 0;
+    const rTs = rm.updatedAt || 0;
+    const delTs = mergedDel.workouts[dt] || 0;
+
+    if (lb && !rb) {
+      if (delTs > lTs) { delete merged.dayMeta[dt]; return; }
+      merged.workouts[dt] = lb; merged.dayMeta[dt] = lm;
+    } else if (rb && !lb) {
+      if (delTs > rTs) { delete merged.dayMeta[dt]; return; }
+      merged.workouts[dt] = rb; merged.dayMeta[dt] = rm;
+    } else if (lb && rb) {
+      const bestTs = Math.max(lTs, rTs);
+      if (delTs > bestTs) { delete merged.dayMeta[dt]; return; }
+      const lDone = lb.reduce((a, b) => a + b.sets.filter(s => s.done).length, 0);
+      const rDone = rb.reduce((a, b) => a + b.sets.filter(s => s.done).length, 0);
+      const pickRemote = rTs > lTs || (rTs === lTs && rDone > lDone);
+      merged.workouts[dt] = pickRemote ? rb : lb;
+      merged.dayMeta[dt] = pickRemote ? { ...lm, ...rm } : { ...rm, ...lm };
+    }
+  });
+
+  // Merge exercises (tombstone-aware, newest updatedAt wins)
+  merged.exercises = {};
+  const allExNames = new Set([...Object.keys(rem.exercises || {}), ...Object.keys(loc.exercises || {})]);
+  allExNames.forEach(name => {
+    const le = loc.exercises?.[name];
+    const re = rem.exercises?.[name];
+    const delTs = mergedDel.exercises[name] || 0;
+    const lTs = le?.updatedAt || 0;
+    const rTs = re?.updatedAt || 0;
+    if (delTs > Math.max(lTs, rTs)) return;
+    if (le && re) merged.exercises[name] = rTs > lTs ? re : le;
+    else if (le) merged.exercises[name] = le;
+    else if (re) merged.exercises[name] = re;
+  });
+
+  // Merge routines (tombstone-aware, newest updatedAt wins)
+  const rtById = {};
+  const locRts = new Map((loc.routines || []).filter(r => r && r.id).map(r => [r.id, r]));
+  const remRts = new Map((rem.routines || []).filter(r => r && r.id).map(r => [r.id, r]));
+  const allRtIds = new Set([...locRts.keys(), ...remRts.keys()]);
+  allRtIds.forEach(id => {
+    const lr = locRts.get(id), rr = remRts.get(id);
+    const delTs = mergedDel.routines[id] || 0;
+    const lTs = lr?.updatedAt || 0, rTs = rr?.updatedAt || 0;
+    if (delTs > Math.max(lTs, rTs)) return;
+    rtById[id] = (lr && rr) ? (rTs > lTs ? rr : lr) : (lr || rr);
+  });
+  merged.routines = Object.values(rtById);
+
+  // Merge categories (tombstone-aware, newest updatedAt wins)
+  const catByName = {};
+  const locCats = new Map((loc.categories || []).filter(c => c && c.name).map(c => [c.name, c]));
+  const remCats = new Map((rem.categories || []).filter(c => c && c.name).map(c => [c.name, c]));
+  const allCatNames = new Set([...locCats.keys(), ...remCats.keys()]);
+  allCatNames.forEach(name => {
+    const lc = locCats.get(name), rc = remCats.get(name);
+    const delTs = mergedDel.categories[name] || 0;
+    const lTs = lc?.updatedAt || 0, rTs = rc?.updatedAt || 0;
+    if (delTs > Math.max(lTs, rTs)) return;
+    catByName[name] = (lc && rc) ? (rTs > lTs ? rc : lc) : (lc || rc);
+  });
+  merged.categories = Object.values(catByName);
+  if (!merged.categories.length) merged.categories = defaultCategories();
+
+  // Merge bodyMetrics (tombstone-aware)
+  const bmByDate = {};
+  const locBm = new Map((loc.bodyMetrics || []).filter(x => x && x.date).map(x => [x.date, x]));
+  const remBm = new Map((rem.bodyMetrics || []).filter(x => x && x.date).map(x => [x.date, x]));
+  const allBmDates = new Set([...locBm.keys(), ...remBm.keys()]);
+  allBmDates.forEach(dt => {
+    const lb = locBm.get(dt), rb = remBm.get(dt);
+    const delTs = mergedDel.bodyMetrics[dt] || 0;
+    const lTs = lb?.updatedAt || 0, rTs = rb?.updatedAt || 0;
+    if (delTs > Math.max(lTs, rTs)) return;
+    if (lb && rb) bmByDate[dt] = rTs > lTs ? { ...lb, ...rb } : { ...rb, ...lb };
+    else bmByDate[dt] = lb || rb;
+  });
+  merged.bodyMetrics = Object.values(bmByDate).sort((a, b) => a.date.localeCompare(b.date));
+
+  return migrateState(merged);
+}
+
+async function syncPullFromDrive(interactive = false) {
+  if (driveSyncBusy || !state.settings.driveClientId) return;
+  driveSyncBusy = true;
+  updateSyncBadge('busy', 'Leyendo...');
+  try {
+    const token = await ensureDriveToken(interactive);
+    setDriveLog('2/3 Buscando respaldo en Drive...');
+    let fileId = state.settings.driveJsonId || '';
+    if (!fileId) {
+      const f = await driveFindFile('FitNotesPlus_State.json', token);
+      if (f) fileId = f.id;
+    }
+    if (!fileId) {
+      if (interactive) showToast('No hay respaldo previo en Drive; subiendo actual...');
+      driveSyncBusy = false;
+      return syncPushToDrive(interactive);
+    }
+    setDriveLog('3/3 Descargando respaldo desde Drive...');
+    const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+      headers: { Authorization: 'Bearer ' + token }
+    }, 25000);
+    if (!r.ok) throw new Error(`Error leyendo Drive (${r.status})`);
+    const remote = await r.json();
+    if (!interactive) {
+      if (remote && remote.updatedAt && remote.updatedAt > state.updatedAt) {
+        state = mergeStates(state, remote);
+        state.settings.driveJsonId = fileId;
+        await idbSet(IDB_KEY, state);
+        invalidatePrevCache();
+        renderAll();
+        setDriveLog(`✓ Fusionado con Drive · ${new Date().toLocaleTimeString()}`);
+        showToast('Fusionado con Google Drive ✓');
+      }
+    } else {
+      const countStats = (stObj) => {
+        const days = Object.keys(stObj?.workouts || {}).length;
+        let sets = 0;
+        Object.values(stObj?.workouts || {}).forEach(bs => bs.forEach(b => sets += (b.sets || []).length));
+        return {
+          days, sets,
+          rts: (stObj?.routines || []).length,
+          bms: (stObj?.bodyMetrics || []).length,
+          ts: stObj?.updatedAt ? new Date(stObj.updatedAt).toLocaleString() : 'Desconocida'
+        };
+      };
+      const locS = countStats(state);
+      const remS = countStats(remote);
+      _pendingDrivePull = { remote, fileId };
+      openModal('⬇ Confirmar descarga desde Drive', `
+        <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:8px">
+          <div style="font-weight:800;font-size:12.5px;margin-bottom:4px">📱 Copia local actual</div>
+          <div style="font-size:12px;color:var(--muted)">
+            Último cambio: <strong>${esc(locS.ts)}</strong><br/>
+            ${locS.days} días · ${locS.sets.toLocaleString()} series · ${locS.rts} rutinas · ${locS.bms} pesajes
+          </div>
+        </div>
+        <div class="card" style="padding:10px;background:var(--surface2);border-color:rgba(59,130,246,.5);margin-bottom:12px">
+          <div style="font-weight:800;font-size:12.5px;color:#93c5fd;margin-bottom:4px">☁ Copia en Google Drive</div>
+          <div style="font-size:12px;color:var(--muted)">
+            Último cambio: <strong>${esc(remS.ts)}</strong><br/>
+            ${remS.days} días · ${remS.sets.toLocaleString()} series · ${remS.rts} rutinas · ${remS.bms} pesajes
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(true)">🔀 Fusionar con local ✓</button>
+          <button class="chip-btn blue" style="flex:1;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(false)">Reemplazar</button>
+        </div>
+      `);
+    }
+    updateSyncBadge('ok', 'Drive OK');
+  } catch (e) {
+    if (!interactive) {
+      // Silent open check failed (normal when token expired) -> stay quietly ready without error badge
+      updateSyncBadge();
+    } else {
+      updateSyncBadge('err', 'Sin sync');
+      const msg = e?.message || 'Error al leer Drive';
+      setDriveLog('⚠️ ' + msg, true);
+      showToast(msg);
+    }
+  } finally {
+    driveSyncBusy = false;
+  }
+}
+
+function connectAndSyncDrive(dir) {
+  if (driveSyncBusy) {
+    resetDriveSyncLock();
+  }
+  if (dir === 'pull') syncPullFromDrive(true);
+  else syncPushToDrive(true);
+}

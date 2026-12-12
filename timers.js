@@ -1,0 +1,1508 @@
+/* FitNotes+ v2.14 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
+let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
+let oledLoopId = null;
+
+async function applyWakeLock() {
+  const dim = document.getElementById('oledDimmer');
+  if (dim) dim.style.opacity = state.settings.wakeLockEnabled ? String(state.settings.oledDimOpacity) : '0';
+
+  if (state.settings.wakeLockEnabled) {
+    if ('wakeLock' in navigator) {
+      try {
+        if (!wakeLockSentinel) {
+          wakeLockSentinel = await navigator.wakeLock.request('screen');
+          wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+        }
+      } catch (e) { /* browser restriction */ }
+    }
+  } else {
+    if (wakeLockSentinel) {
+      try { await wakeLockSentinel.release(); } catch(e) {}
+      wakeLockSentinel = null;
+    }
+  }
+}
+
+function toggleWakeLock() {
+  state.settings.wakeLockEnabled = !state.settings.wakeLockEnabled;
+  persistState(false);
+  applyWakeLock();
+  showToast(state.settings.wakeLockEnabled
+    ? `Pantalla activa + Atenuación (${Math.round(state.settings.oledDimOpacity*100)}%)`
+    : 'Pantalla activa desactivada');
+}
+
+let oledWakeSentinel = null;
+async function acquireOledWakeLock() {
+  if ('wakeLock' in navigator) {
+    try {
+      if (!oledWakeSentinel) {
+        oledWakeSentinel = await navigator.wakeLock.request('screen');
+        oledWakeSentinel.addEventListener('release', () => { oledWakeSentinel = null; });
+      }
+    } catch (e) {}
+  }
+}
+function releaseOledWakeLock() {
+  if (oledWakeSentinel) {
+    try { oledWakeSentinel.release(); } catch (e) {}
+    oledWakeSentinel = null;
+  }
+}
+function getNextPendingSetForOled(preferAfterBIdx = null) {
+  const dayBlocks = state.workouts[currentDate] || [];
+  if (!dayBlocks.length) return null;
+  const ssByIdx = getDaySupersetMeta(dayBlocks).byIdx;
+
+  const findInSuperset = (ssMeta) => {
+    const sched = buildSupersetSchedule(ssMeta.idxs, dayBlocks);
+    for (const rnd of sched) {
+      for (const it of rnd.items) {
+        const b = dayBlocks[it.bIdx];
+        if (b && b.sets[it.sIdx] && !b.sets[it.sIdx].done) {
+          return { bIdx: it.bIdx, sIdx: it.sIdx, block: b, set: b.sets[it.sIdx], cfg: state.exercises[b.ex] || { type: 'wr' } };
+        }
+      }
+    }
+    return null;
+  };
+
+  if (preferAfterBIdx != null && dayBlocks[preferAfterBIdx]) {
+    const ssMeta = ssByIdx[preferAfterBIdx];
+    if (ssMeta && ssMeta.size >= 2) {
+      const hit = findInSuperset(ssMeta);
+      if (hit) return hit;
+    } else {
+      const curB = dayBlocks[preferAfterBIdx];
+      const curS = curB.sets.findIndex(s => !s.done);
+      if (curS !== -1) return { bIdx: preferAfterBIdx, sIdx: curS, block: curB, set: curB.sets[curS], cfg: state.exercises[curB.ex] || { type: 'wr' } };
+    }
+  }
+
+  const orderedIdxs = [];
+  if (state.settings.groupWarmupStretch) {
+    PHASE_LIST.forEach(pKey => {
+      dayBlocks.forEach((b, i) => { if (getBlockPhase(b) === pKey) orderedIdxs.push(i); });
+    });
+  } else {
+    dayBlocks.forEach((_, i) => orderedIdxs.push(i));
+  }
+  const seenSS = new Set();
+  for (const bIdx of orderedIdxs) {
+    const ssMeta = ssByIdx[bIdx];
+    if (ssMeta && ssMeta.size >= 2) {
+      if (seenSS.has(ssMeta.ss)) continue;
+      seenSS.add(ssMeta.ss);
+      const hit = findInSuperset(ssMeta);
+      if (hit) return hit;
+    } else {
+      const b = dayBlocks[bIdx];
+      const sIdx = b.sets.findIndex(s => !s.done);
+      if (sIdx !== -1) return { bIdx, sIdx, block: b, set: b.sets[sIdx], cfg: state.exercises[b.ex] || { type: 'wr' } };
+    }
+  }
+  return null;
+}
+function oledAdjustSet(bIdx, sIdx, field, delta) {
+  const blk = (state.workouts[currentDate] || [])[bIdx];
+  const s = blk?.sets?.[sIdx];
+  if (!s) return;
+  if (field === 'w') {
+    s.w = Math.max(0, Math.round(((Number(s.w) || 0) + delta) * 100) / 100);
+  } else if (field === 'r') {
+    s.r = Math.max(0, (parseInt(s.r, 10) || 0) + delta);
+  }
+  markDayUpdated(currentDate);
+  persistState();
+  updateOledSleepDisplay();
+  renderWorkoutView();
+}
+function oledSetRir(bIdx, sIdx, val) {
+  const blk = (state.workouts[currentDate] || [])[bIdx];
+  const s = blk?.sets?.[sIdx];
+  if (!s) return;
+  s.rir = val;
+  s.effScale = val ? (parseFloat(val) >= 6 ? 'RPE' : 'RIR') : '';
+  markDayUpdated(currentDate);
+  persistState();
+  updateOledSleepDisplay();
+  renderWorkoutView();
+}
+function renderOledEditRow(bIdx, sIdx) {
+  const row = document.getElementById('sleepEditRow');
+  if (!row) return;
+  const blk = (state.workouts[currentDate] || [])[bIdx];
+  const s = blk?.sets?.[sIdx];
+  if (!blk || !s) { row.classList.remove('open'); row.innerHTML = ''; return; }
+  const cfg = state.exercises[blk.ex] || { type: 'wr' };
+  const m = getExMetrics(cfg);
+  const showRir = shouldShowRir(blk, cfg);
+  if (!m.w && !m.r && !showRir) { row.classList.remove('open'); row.innerHTML = ''; return; }
+  const effMode = state.settings.effortMode || 'RIR';
+  const rirOpts = effMode === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '10', '9', '8', '7', '6'];
+  let h = '';
+  if (m.w) {
+    h += `<button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'w',-2.5)">−2,5kg</button>`;
+    h += `<button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'w',2.5)">+2,5kg</button>`;
+  }
+  if (m.r) {
+    h += `<button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'r',-1)">−1r</button>`;
+    h += `<button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'r',1)">+1r</button>`;
+  }
+  if (showRir) {
+    h += `<select class="sleep-ed-sel" onchange="oledSetRir(${bIdx},${sIdx},this.value)">${rirOpts.map(v => `<option value="${v}" ${String(s.rir||'')===v?'selected':''}>${v===''?effMode:effMode+' '+v}</option>`).join('')}</select>`;
+  }
+  row.innerHTML = h;
+  row.classList.add('open');
+}
+
+function getOrderedDayWorkItems(dt = currentDate) {
+  const dayBlocks = state.workouts[dt] || [];
+  if (!dayBlocks.length) return [];
+  const ssByIdx = getDaySupersetMeta(dayBlocks).byIdx;
+  const orderedIdxs = [];
+  if (state.settings.groupWarmupStretch) {
+    PHASE_LIST.forEach(pKey => {
+      dayBlocks.forEach((b, i) => { if (getBlockPhase(b) === pKey) orderedIdxs.push(i); });
+    });
+  } else {
+    dayBlocks.forEach((_, i) => orderedIdxs.push(i));
+  }
+  const items = [];
+  const seenSS = new Set();
+  for (const bIdx of orderedIdxs) {
+    const ssMeta = ssByIdx[bIdx];
+    if (ssMeta && ssMeta.size >= 2) {
+      if (seenSS.has(ssMeta.ss)) continue;
+      seenSS.add(ssMeta.ss);
+      const sched = buildSupersetSchedule(ssMeta.idxs, dayBlocks);
+      sched.forEach(rnd => {
+        rnd.items.forEach(it => items.push({ bIdx: it.bIdx, sIdx: it.sIdx }));
+      });
+    } else {
+      const b = dayBlocks[bIdx];
+      (b.sets || []).forEach((_, sIdx) => items.push({ bIdx, sIdx }));
+    }
+  }
+  return items;
+}
+
+function buildHandsFreeQueue(dt, startBIdx, startSIdx, restrictPhase = null) {
+  const dayBlocks = state.workouts[dt] || [];
+  const allItems = getOrderedDayWorkItems(dt);
+  const queue = [];
+  let started = (startBIdx == null);
+  for (const it of allItems) {
+    const blk = dayBlocks[it.bIdx];
+    if (!blk || !blk.sets[it.sIdx]) continue;
+    if (restrictPhase && getBlockPhase(blk) !== restrictPhase) {
+      if (started && queue.length) break;
+      continue;
+    }
+    if (!started) {
+      if (it.bIdx === startBIdx && it.sIdx === startSIdx) started = true;
+      else continue;
+    }
+    if (blk.sets[it.sIdx].done) continue;
+    const cfg = state.exercises[blk.ex] || {};
+    if (isExerciseHandsFree(cfg)) {
+      queue.push({ bIdx: it.bIdx, sIdx: it.sIdx });
+    } else if (queue.length > 0) {
+      // Stop hands-free chain as soon as a manual exercise is reached
+      break;
+    }
+  }
+  return queue;
+}
+
+function enterOledSleep() {
+  document.getElementById('oledSleep').classList.add('active');
+  acquireOledWakeLock();
+  if (!oledLoopId) oledLoopId = setInterval(updateOledSleepDisplay, 250);
+  updateOledSleepDisplay();
+}
+
+function wakeFromOledSleep() {
+  document.getElementById('oledSleep').classList.remove('active');
+  oledActiveSet = null;
+  if (oledLoopId) { clearInterval(oledLoopId); oledLoopId = null; }
+  if (!timer.seqActive) releaseOledWakeLock();
+}
+
+function isHandsFreeTimerMode() {
+  return ['prep', 'exercise', 'switch_side', 'exercise_r', 'seq_gap'].includes(timer.mode);
+}
+
+function toggleTimerPause() {
+  if (timer.mode === 'idle') return;
+  if (!timer.paused) {
+    timer.paused = true;
+    timer.pausedAt = Date.now();
+  } else {
+    const delta = Date.now() - timer.pausedAt;
+    timer.startTs += delta;
+    timer.paused = false;
+    timer.pausedAt = 0;
+  }
+  tickTimer();
+  updateOledSleepDisplay();
+}
+
+function stepHandsFreePhase(dir) {
+  if (!isHandsFreeTimerMode()) return;
+  timer.paused = false;
+  timer.pausedAt = 0;
+  if (dir > 0) {
+    if (timer.mode === 'prep' || timer.mode === 'switch_side' || timer.mode === 'seq_gap') {
+      skipExercisePrep();
+    } else if (timer.mode === 'exercise' && timer.isUniTimer) {
+      beginSwitchSidePrep();
+    } else {
+      finishTimedExerciseSet();
+    }
+    updateOledSleepDisplay();
+    return;
+  }
+  // dir < 0: if > 3s elapsed in current phase, restart current phase; else step back in queue
+  const elapsed = (Date.now() - timer.startTs) / 1000;
+  if (elapsed > 3 || !timer.seqActive || timer.seqPos <= 0) {
+    timer.startTs = Date.now();
+    timer.prepLastBeep = -1;
+    tickTimer();
+    updateOledSleepDisplay();
+    return;
+  }
+  // Step back to previous item in sequence and unmark it so it can be repeated cleanly
+  timer.seqPos = Math.max(0, timer.seqPos - 1);
+  const prevItem = timer.seqQueue[timer.seqPos];
+  const dt = timer.date || currentDate;
+  const prevBlk = (state.workouts[dt] || [])[prevItem.bIdx];
+  if (prevBlk && prevBlk.sets[prevItem.sIdx]) {
+    prevBlk.sets[prevItem.sIdx].done = false;
+    delete prevBlk.sets[prevItem.sIdx].pr;
+    prevBlk._expanded = true;
+    openPhaseForDate(dt, getBlockPhase(prevBlk));
+    persistState();
+    renderAll();
+    startExerciseTimer(prevItem.bIdx, { sIdx: prevItem.sIdx, date: dt, keepSequence: true, skipPrep: true });
+  }
+  updateOledSleepDisplay();
+}
+
+function onOledSleepActionBtn() {
+  unlockAudioCtx();
+  if (timer.mode === 'prep' || timer.mode === 'switch_side' || timer.mode === 'seq_gap') {
+    skipExercisePrep();
+    updateOledSleepDisplay();
+    return;
+  }
+  if (timer.mode === 'exercise' || timer.mode === 'exercise_r') {
+    if (timer.mode === 'exercise' && timer.isUniTimer) beginSwitchSidePrep();
+    else finishTimedExerciseSet();
+    updateOledSleepDisplay();
+    return;
+  }
+
+  if (oledActiveSet) {
+    const { bIdx, sIdx } = oledActiveSet;
+    oledActiveSet = null;
+    const blk = (state.workouts[currentDate] || [])[bIdx];
+    if (blk && blk.sets[sIdx] && !blk.sets[sIdx].done) {
+      toggleSetDone(bIdx, sIdx, { fromOled: true });
+    }
+    updateOledSleepDisplay();
+    return;
+  }
+
+  const preferBIdx = timer.blockIdx;
+  if (timer.mode === 'rest') stopTimer();
+  const next = getNextPendingSetForOled(preferBIdx);
+  if (!next) {
+    updateOledSleepDisplay();
+    return;
+  }
+  if (isExerciseHandsFree(next.cfg)) {
+    startHandsFreeSequence(next.bIdx, { sIdx: next.sIdx, openTrainingMode: true });
+    updateOledSleepDisplay();
+    return;
+  }
+  oledActiveSet = { bIdx: next.bIdx, sIdx: next.sIdx, startTs: Date.now() };
+  vibrate([60]);
+  updateOledSleepDisplay();
+}
+
+function updateOledSleepDisplay() {
+  const el = document.getElementById('oledSleep');
+  if (!el || !el.classList.contains('active')) return;
+  const clk = document.getElementById('sleepClock');
+  const st = document.getElementById('sleepStatus');
+  const nxt = document.getElementById('sleepNext');
+  const btn = document.getElementById('sleepActionBtn');
+  const progWrap = document.getElementById('sleepProgWrap');
+  const progFill = document.getElementById('sleepProgFill');
+  const hfCtrls = document.getElementById('sleepHfControls');
+  const hfPauseBtn = document.getElementById('sleepHfPauseBtn');
+  el.classList.remove('overtime', 'ready', 'active-set', 'handsfree', 'hf-prep', 'hf-work', 'hf-rest', 'hf-switch', 'hf-paused');
+  if (progWrap) progWrap.classList.remove('open');
+  if (hfCtrls) hfCtrls.classList.remove('open');
+
+  if (oledActiveSet) {
+    const blk = (state.workouts[currentDate] || [])[oledActiveSet.bIdx];
+    const setObj = blk?.sets?.[oledActiveSet.sIdx];
+    if (!blk || !setObj || setObj.done) {
+      oledActiveSet = null;
+    } else {
+      const cfg = state.exercises[blk.ex] || { type: 'wr' };
+      const elapsed = (Date.now() - oledActiveSet.startTs) / 1000;
+      el.classList.add('active-set');
+      clk.textContent = formatSec(elapsed);
+      st.textContent = `En serie · ${blk.ex}`;
+      const stLbl = (setObj.st && setObj.st !== 'E') ? ` [${setObj.st}]` : '';
+      nxt.textContent = `Serie ${oledActiveSet.sIdx + 1}${stLbl}: ${formatSetBrief(setObj, cfg)}`;
+      renderOledEditRow(oledActiveSet.bIdx, oledActiveSet.sIdx);
+      if (btn) {
+        btn.style.display = 'inline-block';
+        btn.className = 'sleep-btn finish-set';
+        btn.textContent = '✓ Terminé la serie';
+      }
+      return;
+    }
+  }
+
+  const nextInfo = getNextPendingSetForOled(timer.blockIdx);
+  const editRowEl = document.getElementById('sleepEditRow');
+  if (editRowEl) { editRowEl.classList.remove('open'); editRowEl.innerHTML = ''; }
+
+  const nowTs = timer.paused ? timer.pausedAt : Date.now();
+  const isHf = isHandsFreeTimerMode();
+
+  if (isHf) {
+    el.classList.add('handsfree');
+    if (timer.paused) el.classList.add('hf-paused');
+    if (progWrap) progWrap.classList.add('open');
+    if (hfCtrls) hfCtrls.classList.add('open');
+    if (hfPauseBtn) hfPauseBtn.textContent = timer.paused ? '▶ Reanudar' : '⏸ Pausar';
+    if (btn) btn.style.display = 'none';
+
+    const elapsed = Math.max(0, (nowTs - timer.startTs) / 1000);
+    const rem = Math.max(0, timer.targetSec - elapsed);
+    const pct = timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100;
+    if (progFill) progFill.style.width = pct + '%';
+    clk.textContent = formatSec(Math.ceil(rem));
+
+    const blkCur = (state.workouts[timer.date || currentDate] || [])[timer.blockIdx];
+    const totalSetsInEx = blkCur ? blkCur.sets.length : 1;
+    const setNum = (timer.setIdx ?? 0) + 1;
+    const seqBadge = timer.seqActive && timer.seqQueue.length > 1 ? ` · ${timer.seqPos + 1}/${timer.seqQueue.length}` : '';
+    const pauseTag = timer.paused ? ' (PAUSA)' : '';
+
+    if (timer.mode === 'prep') {
+      el.classList.add('hf-prep');
+      st.textContent = `PREPARATE${timer.isUniTimer ? ' · IZQ' : ''}${pauseTag}`;
+      nxt.textContent = `${timer.exerciseName || ''} · Ronda ${setNum}/${totalSetsInEx}${seqBadge}`;
+    } else if (timer.mode === 'seq_gap') {
+      el.classList.add('hf-rest');
+      st.textContent = `DESCANSO${pauseTag}`;
+      nxt.textContent = `Sigue: ${timer.exerciseName || ''} · Ronda ${setNum}/${totalSetsInEx}${seqBadge}`;
+    } else if (timer.mode === 'switch_side') {
+      el.classList.add('hf-switch');
+      st.textContent = `CAMBIÁ DE LADO · DER${pauseTag}`;
+      nxt.textContent = `${timer.exerciseName || ''} · Ronda ${setNum}/${totalSetsInEx}${seqBadge}`;
+    } else {
+      el.classList.add('hf-work');
+      const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'IZQ · ' : 'DER · ') : '';
+      st.textContent = `${sideLbl}TRABAJO${pauseTag}`;
+      let nextHint = `${timer.exerciseName || ''} · Ronda ${setNum}/${totalSetsInEx}${seqBadge}`;
+      if (timer.seqActive && timer.seqPos + 1 < timer.seqQueue.length) {
+        const nxtItem = timer.seqQueue[timer.seqPos + 1];
+        const nxtBlk = (state.workouts[timer.date || currentDate] || [])[nxtItem.bIdx];
+        if (nxtBlk && nxtBlk.ex !== timer.exerciseName) nextHint += ` · Luego: ${nxtBlk.ex}`;
+      }
+      nxt.textContent = nextHint;
+    }
+    return;
+  }
+
+  if (timer.mode === 'rest') {
+    const elapsed = Math.max(0, (nowTs - timer.startTs) / 1000);
+    const rem = timer.targetSec - elapsed;
+    if (progWrap && timer.targetSec > 0) {
+      progWrap.classList.add('open');
+      if (progFill) progFill.style.width = Math.min(100, (elapsed / timer.targetSec) * 100) + '%';
+    }
+    if (rem <= 0) {
+      el.classList.add('overtime');
+      clk.textContent = '+' + formatSec(Math.abs(rem));
+      st.textContent = 'Fin del descanso · Pasado de tiempo';
+    } else {
+      clk.textContent = formatSec(Math.ceil(rem));
+      st.textContent = `${timer.isWarmupRest ? 'Descanso aprox. (½)' : 'Descansando'} · ${timer.exerciseName || ''}`;
+    }
+  } else {
+    const now = new Date();
+    clk.textContent = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+    st.textContent = 'Modo entrenamiento';
+  }
+
+  if (nextInfo) {
+    const stLbl = (nextInfo.set.st && nextInfo.set.st !== 'E') ? ` [${nextInfo.set.st}]` : '';
+    const isAuto = isExerciseHandsFree(nextInfo.cfg);
+    nxt.textContent = `Siguiente: ${nextInfo.block.ex} · Serie ${nextInfo.sIdx + 1}${stLbl} (${formatSetBrief(nextInfo.set, nextInfo.cfg)})`;
+    if (!isAuto && (timer.mode === 'rest' || timer.mode === 'idle')) renderOledEditRow(nextInfo.bIdx, nextInfo.sIdx);
+    if (btn) {
+      btn.style.display = 'inline-block';
+      btn.className = 'sleep-btn';
+      btn.textContent = isAuto ? '▶ Iniciar manos libres' : '▶ Empezar serie';
+    }
+  } else {
+    nxt.textContent = '¡Sesión del día completada!';
+    if (btn) btn.style.display = 'none';
+  }
+}
+
+/* -------------------- Rest, Unified Hands-Free & Session Timers -------------------- */
+let audioCtx = null;
+
+function unlockAudioCtx() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  } catch (e) {}
+}
+
+function playBeep(kind) {
+  if (!state.settings.soundEnabled) return;
+  try {
+    unlockAudioCtx();
+    const now = audioCtx.currentTime;
+    const specs = {
+      tick:       { type: 'sine',     notes: [[523, 0, 0.08, 0.16]] },
+      ex_start:   { type: 'triangle', notes: [[659, 0, 0.12, 0.25], [880, 0.14, 0.18, 0.28]] },
+      ex_switch:  { type: 'triangle', notes: [[784, 0, 0.11, 0.24], [659, 0.13, 0.14, 0.24]] },
+      ex_done:    { type: 'triangle', notes: [[880, 0, 0.12, 0.28], [1046, 0.14, 0.12, 0.28], [1318, 0.28, 0.24, 0.30]] },
+      seq_rest:   { type: 'triangle', notes: [[659, 0, 0.14, 0.26], [494, 0.16, 0.22, 0.26]] },
+      seq_finish: { type: 'triangle', notes: [[523, 0, 0.12, 0.28], [659, 0.13, 0.12, 0.28], [784, 0.26, 0.14, 0.30], [1046, 0.42, 0.32, 0.34]] },
+      overtime:   { type: 'sawtooth', notes: [[880, 0, 0.14, 0.24], [660, 0.16, 0.14, 0.24], [880, 0.32, 0.14, 0.24], [660, 0.48, 0.18, 0.24]] },
+      ready:      { type: 'triangle', notes: [[587, 0, 0.13, 0.22], [880, 0.15, 0.20, 0.24]] }
+    };
+    const cfg = specs[kind] || specs.ready;
+    cfg.notes.forEach(([freq, offset, dur, gainVal]) => {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = cfg.type;
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.001, now + offset);
+      g.gain.exponentialRampToValueAtTime(gainVal, now + offset + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(now + offset);
+      osc.stop(now + offset + dur + 0.02);
+    });
+  } catch (e) {}
+}
+
+function vibrate(pattern) {
+  if (state.settings.vibrateEnabled && navigator.vibrate) {
+    try { navigator.vibrate(pattern); } catch (e) {}
+  }
+}
+
+function startRestTimer(sec, exName, blockIdx = null, isWarmupRest = false) {
+  const target = resolveRestSec(sec, resolveRestSec(state.settings.defaultRestSec, 90));
+  if (target <= 0) return;
+  unlockAudioCtx();
+  timer.mode = 'rest';
+  timer.startTs = Date.now();
+  timer.targetSec = target;
+  timer.paused = false;
+  timer.pausedAt = 0;
+  timer.exerciseName = exName || '';
+  timer.blockIdx = blockIdx;
+  timer.setIdx = null;
+  timer.date = currentDate;
+  timer.isUniTimer = false;
+  timer.seqActive = false;
+  timer.seqQueue = [];
+  timer.seqPos = 0;
+  timer.isWarmupRest = !!isWarmupRest;
+  timer.readyAlerted = false;
+  timer.overtimeAlerted = false;
+  timer.lastBeepTs = 0;
+  ensureTimerLoop();
+  tickTimer();
+}
+
+function startHandsFreeSequence(startBIdx, opts = {}) {
+  const dt = opts.date || currentDate;
+  const blocks = state.workouts[dt] || [];
+  const blk = blocks[startBIdx];
+  if (!blk) return;
+  let sIdx = (opts.sIdx != null) ? opts.sIdx : blk.sets.findIndex(s => !s.done);
+  if (sIdx < 0) sIdx = 0;
+  const queue = buildHandsFreeQueue(dt, startBIdx, sIdx, opts.restrictPhase || null);
+  if (!queue.length) {
+    startExerciseTimer(startBIdx, { sIdx, date: dt, openTrainingMode: opts.openTrainingMode !== false });
+    return;
+  }
+  unlockAudioCtx();
+  acquireOledWakeLock();
+  timer.seqActive = true;
+  timer.seqQueue = queue;
+  timer.seqPos = 0;
+  startExerciseTimer(queue[0].bIdx, { sIdx: queue[0].sIdx, date: dt, keepSequence: true, openTrainingMode: opts.openTrainingMode !== false });
+  showToast(`⚡ Secuencia manos libres (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
+}
+
+function startPhaseHandsFreeSequence(pKey, openTrainingMode = true) {
+  const queue = buildHandsFreeQueue(currentDate, null, null, pKey);
+  if (!queue.length) {
+    showToast(`No hay series manos libres pendientes en ${PHASE_META[pKey]?.label || pKey}`);
+    return;
+  }
+  unlockAudioCtx();
+  acquireOledWakeLock();
+  timer.seqActive = true;
+  timer.seqQueue = queue;
+  timer.seqPos = 0;
+  startExerciseTimer(queue[0].bIdx, { sIdx: queue[0].sIdx, date: currentDate, keepSequence: true, openTrainingMode });
+  showToast(`⚡ Secuencia iniciada (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
+}
+
+function startExerciseTimer(bIdx, opts = {}) {
+  const dt = opts.date || currentDate;
+  const blocks = state.workouts[dt] || [];
+  const block = blocks[bIdx];
+  if (!block) return;
+  const cfg = state.exercises[block.ex] || {};
+  unlockAudioCtx();
+  let sIdx = (opts.sIdx != null) ? opts.sIdx : block.sets.findIndex(s => !s.done);
+  if (sIdx < 0) sIdx = 0;
+  const s = block.sets[sIdx];
+
+  if (!opts.keepSequence) {
+    if (isExerciseHandsFree(cfg) && !opts.singleOnly) {
+      startHandsFreeSequence(bIdx, { sIdx, date: dt, openTrainingMode: opts.openTrainingMode !== false });
+      return;
+    }
+    timer.seqActive = false;
+    timer.seqQueue = [];
+    timer.seqPos = 0;
+  }
+
+  const isUni = !!cfg.uni;
+  const durL = Math.max(3, parseTimeToSec(isUni ? (s?.tL || s?.t) : s?.t) || 30);
+  const durR = isUni ? Math.max(3, parseTimeToSec(s?.tR || s?.tL || s?.t) || durL) : 0;
+
+  timer.exerciseName = block.ex;
+  timer.blockIdx = bIdx;
+  timer.setIdx = sIdx;
+  timer.date = dt;
+  timer.paused = false;
+  timer.pausedAt = 0;
+  timer.isWarmupRest = false;
+  timer.chainRestSec = getBlockRestSec(block);
+  timer.isUniTimer = isUni;
+  timer.exTargetSec = durL;
+  timer.exRightSec = durR;
+  timer.prepLastBeep = -1;
+  timer.readyAlerted = false;
+  timer.overtimeAlerted = false;
+
+  ensureTimerLoop();
+  if (opts.openTrainingMode) enterOledSleep();
+
+  const prepSec = opts.skipPrep ? 0 : Math.max(0, Number(state.settings.exPrepSec ?? 5));
+  if (prepSec === 0) {
+    beginActiveTimedExercise();
+  } else {
+    timer.mode = 'prep';
+    timer.startTs = Date.now();
+    timer.targetSec = prepSec;
+    tickTimer();
+  }
+}
+
+function skipExercisePrep() {
+  timer.paused = false;
+  timer.pausedAt = 0;
+  if (timer.mode === 'prep') beginActiveTimedExercise();
+  else if (timer.mode === 'switch_side') beginRightTimedExercise();
+  else if (timer.mode === 'seq_gap') {
+    const item = timer.seqQueue[timer.seqPos];
+    if (item) startExerciseTimer(item.bIdx, { sIdx: item.sIdx, date: timer.date, keepSequence: true, skipPrep: true });
+    else stopTimer();
+  }
+}
+
+function beginActiveTimedExercise() {
+  timer.mode = 'exercise';
+  timer.startTs = Date.now();
+  timer.paused = false;
+  timer.pausedAt = 0;
+  timer.targetSec = Math.max(3, timer.exTargetSec || 30);
+  timer.prepLastBeep = -1;
+  playBeep('ex_start');
+  vibrate([120, 60, 180]);
+  tickTimer();
+}
+
+function beginSwitchSidePrep() {
+  const swSec = Math.max(0, Number(state.settings.uniSwitchSec ?? 5));
+  if (swSec === 0) {
+    beginRightTimedExercise();
+    return;
+  }
+  timer.mode = 'switch_side';
+  timer.startTs = Date.now();
+  timer.paused = false;
+  timer.pausedAt = 0;
+  timer.targetSec = swSec;
+  timer.prepLastBeep = -1;
+  playBeep('ex_switch');
+  vibrate([140, 70, 140]);
+  tickTimer();
+}
+
+function beginRightTimedExercise() {
+  timer.mode = 'exercise_r';
+  timer.startTs = Date.now();
+  timer.paused = false;
+  timer.pausedAt = 0;
+  timer.targetSec = Math.max(3, timer.exRightSec || timer.exTargetSec || 30);
+  timer.prepLastBeep = -1;
+  playBeep('ex_start');
+  vibrate([120, 60, 180]);
+  tickTimer();
+}
+
+function finishTimedExerciseSet() {
+  const bIdx = timer.blockIdx;
+  const sIdx = timer.setIdx;
+  const exName = timer.exerciseName;
+  const dt = timer.date || currentDate;
+  const baseRestSec = resolveRestSec(timer.chainRestSec, resolveRestSec(state.settings.defaultRestSec, 90));
+  const wasSeq = !!timer.seqActive;
+
+  let shouldChainRest = !!state.settings.chainRestAfterExTimer && !wasSeq && baseRestSec > 0;
+  let isW = false;
+  if (dt && bIdx != null && sIdx != null && state.workouts[dt]?.[bIdx]?.sets?.[sIdx]) {
+    const dayBlocks = state.workouts[dt];
+    const blk = dayBlocks[bIdx];
+    const stObj = blk.sets[sIdx];
+    stObj.done = true;
+    isW = (stObj.st || 'E') === 'W';
+    const ph = getBlockPhase(blk);
+    if (ph === 'sport') startSportTurnIfNeeded(blk, dt);
+    else startSessionClockIfNeeded(dt);
+    if (!isMainLikePhase(ph)) shouldChainRest = false;
+    if (isMainLikePhase(ph) && !isW) {
+      const prHit = evaluateSetPR(blk.ex, stObj, dt);
+      if (prHit) stObj.pr = prHit;
+    }
+    if (blk.sets.every(x => x.done)) blk._expanded = false;
+    checkAutoCollapsePhase(dt, ph);
+    if (!isLastInSupersetRound(dayBlocks, bIdx, sIdx)) shouldChainRest = false;
+    markDayUpdated(dt);
+    invalidatePrevCache();
+    persistState();
+  }
+
+  if (wasSeq) {
+    timer.seqPos++;
+    if (timer.seqPos < timer.seqQueue.length) {
+      const nextItem = timer.seqQueue[timer.seqPos];
+      const nextBlk = (state.workouts[dt] || [])[nextItem.bIdx];
+      const prevBlk = (state.workouts[dt] || [])[bIdx];
+      const gapSec = prevBlk ? getBlockRestSec(prevBlk) : 0;
+      renderAll();
+      if (gapSec > 0 && nextBlk) {
+        playBeep('seq_rest');
+        vibrate([140, 70, 140]);
+        timer.mode = 'seq_gap';
+        timer.startTs = Date.now();
+        timer.paused = false;
+        timer.pausedAt = 0;
+        timer.targetSec = gapSec;
+        timer.exerciseName = nextBlk.ex;
+        timer.blockIdx = nextItem.bIdx;
+        timer.setIdx = nextItem.sIdx;
+        timer.prepLastBeep = -1;
+        tickTimer();
+      } else if (nextBlk) {
+        // 0s rest (EMOM / continuous): jump directly to next work round with audio cue
+        startExerciseTimer(nextItem.bIdx, { sIdx: nextItem.sIdx, date: dt, keepSequence: true, skipPrep: true });
+      } else {
+        stopTimer();
+      }
+      return;
+    }
+    playBeep('seq_finish');
+    vibrate([220, 90, 220, 90, 380]);
+    stopTimer();
+    renderAll();
+    showToast('✓ Secuencia completada');
+    return;
+  }
+
+  playBeep('ex_done');
+  vibrate([200, 90, 200, 90, 320]);
+
+  if (shouldChainRest) {
+    const restSec = isW ? Math.max(5, Math.round(baseRestSec / 2)) : baseRestSec;
+    startRestTimer(restSec, exName, bIdx, isW);
+    renderAll();
+    showToast(`✓ Serie completada · Descanso ${formatSec(restSec)}`);
+  } else {
+    stopTimer();
+    renderAll();
+    showToast('✓ Serie completada');
+  }
+}
+
+function startNextSetFromTimer() {
+  stopTimer();
+  showToast('▶ Serie en curso');
+}
+
+function stopTimer() {
+  timer.mode = 'idle';
+  timer.paused = false;
+  timer.pausedAt = 0;
+  if (!document.getElementById('oledSleep')?.classList.contains('active')) releaseOledWakeLock();
+  timer.blockIdx = null;
+  timer.setIdx = null;
+  timer.isUniTimer = false;
+  timer.seqActive = false;
+  timer.seqQueue = [];
+  timer.seqPos = 0;
+  timer.isWarmupRest = false;
+  if (timer.intervalId) { clearInterval(timer.intervalId); timer.intervalId = null; }
+  const slot = document.getElementById('restTimerSlot');
+  if (slot) { slot.style.display = 'none'; slot.innerHTML = ''; }
+  updateOledSleepDisplay();
+}
+
+function adjustTimer(delta) {
+  if (!['rest', 'exercise', 'exercise_r', 'seq_gap'].includes(timer.mode)) return;
+  timer.targetSec = Math.max(3, timer.targetSec + delta);
+  tickTimer();
+}
+
+function ensureTimerLoop() {
+  if (!timer.intervalId) {
+    timer.intervalId = setInterval(tickTimer, 200);
+  }
+}
+
+function renderRestBarHtml() {
+  return `
+    <div id="restTimerBar" class="rest-bar">
+      <div class="rb-top">
+        <div class="rb-clock" id="rbClock">00:00</div>
+        <div class="rb-info">
+          <div class="rb-title" id="rbTitle">Descanso</div>
+          <div class="rb-sub" id="rbSub"></div>
+        </div>
+        <button class="rb-btn" onclick="stopTimer()" title="Cerrar">✕</button>
+      </div>
+      <div class="rb-prog"><div class="rb-bar" id="rbBar" style="width:0%"></div></div>
+      <div class="rb-actions">
+        <button class="rb-btn" id="rbMinusBtn" onclick="adjustTimer(-15)">−15s</button>
+        <button class="rb-btn" id="rbPlusBtn" onclick="adjustTimer(15)">+15s</button>
+        <button class="rb-btn" id="rbPauseBtn" style="display:none" onclick="toggleTimerPause()">⏸</button>
+        <button class="rb-btn" onclick="enterOledSleep()" title="Modo entrenamiento">⚡</button>
+        <button class="rb-btn go" id="rbGoBtn" onclick="startNextSetFromTimer()">▶ Arranqué serie</button>
+      </div>
+    </div>
+  `;
+}
+
+function tickTimer() {
+  const slot = document.getElementById('restTimerSlot');
+  if (timer.mode === 'idle') {
+    if (slot) { slot.style.display = 'none'; slot.innerHTML = ''; }
+    return;
+  }
+
+  if (slot) {
+    slot.style.display = 'block';
+    if (!document.getElementById('restTimerBar')) {
+      slot.innerHTML = renderRestBarHtml();
+    }
+  }
+  const barCard = document.getElementById('restTimerBar');
+  if (!barCard) return;
+
+  barCard.classList.remove('overtime','exercise-mode','prep-mode');
+
+  const clk = document.getElementById('rbClock');
+  const title = document.getElementById('rbTitle');
+  const sub = document.getElementById('rbSub');
+  const bar = document.getElementById('rbBar');
+  const goBtn = document.getElementById('rbGoBtn');
+  const pauseBtn = document.getElementById('rbPauseBtn');
+
+  const isHf = isHandsFreeTimerMode();
+  if (pauseBtn) {
+    pauseBtn.style.display = isHf ? 'inline-block' : 'none';
+    pauseBtn.textContent = timer.paused ? '▶' : '⏸';
+  }
+
+  const nowTs = timer.paused ? timer.pausedAt : Date.now();
+  const elapsed = Math.max(0, (nowTs - timer.startTs) / 1000);
+  const pauseTag = timer.paused ? ' (Pausa)' : '';
+
+  if (timer.mode === 'prep' || timer.mode === 'switch_side' || timer.mode === 'seq_gap') {
+    const rem = Math.max(0, timer.targetSec - elapsed);
+    const ceilRem = Math.ceil(rem);
+    barCard.classList.add('prep-mode');
+    clk.textContent = formatSec(ceilRem);
+    title.textContent = (timer.mode === 'switch_side'
+      ? '⇄ Cambiá al lado Derecho...'
+      : (timer.mode === 'seq_gap'
+          ? `⏱ Descanso · sigue ${timer.seqPos + 1}/${timer.seqQueue.length}`
+          : `⏳ Preparate${timer.isUniTimer ? ' (Lado Izq)' : ''}...`)) + pauseTag;
+    sub.textContent = `${timer.exerciseName} · Serie ${(timer.setIdx ?? 0) + 1}`;
+    bar.style.width = (timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100) + '%';
+    goBtn.className = 'rb-btn go';
+    goBtn.textContent = '▶ Arrancar ya';
+    goBtn.onclick = () => skipExercisePrep();
+    if (!timer.paused && ceilRem <= 3 && ceilRem >= 1 && timer.prepLastBeep !== ceilRem) {
+      timer.prepLastBeep = ceilRem;
+      playBeep('tick');
+    }
+    if (!timer.paused && rem <= 0) {
+      skipExercisePrep();
+      return;
+    }
+  } else if (timer.mode === 'exercise' || timer.mode === 'exercise_r') {
+    const rem = Math.max(0, timer.targetSec - elapsed);
+    const ceilRem = Math.ceil(rem);
+    barCard.classList.add('exercise-mode');
+    clk.textContent = formatSec(ceilRem);
+    const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'Lado Izquierdo' : 'Lado Derecho') : 'Trabajo';
+    const seqTxt = timer.seqActive ? ` (${timer.seqPos + 1}/${timer.seqQueue.length})` : '';
+    title.textContent = `🔥 ${sideLbl}${seqTxt}${pauseTag}`;
+    sub.textContent = timer.exerciseName;
+    bar.style.width = (timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100) + '%';
+    goBtn.className = 'rb-btn go';
+    goBtn.textContent = (timer.mode === 'exercise' && timer.isUniTimer) ? '⇄ Pasar a Der' : '✓ Terminar';
+    goBtn.onclick = () => {
+      if (timer.mode === 'exercise' && timer.isUniTimer) beginSwitchSidePrep();
+      else finishTimedExerciseSet();
+    };
+    if (!timer.paused && ceilRem <= 3 && ceilRem >= 1 && timer.prepLastBeep !== ceilRem) {
+      timer.prepLastBeep = ceilRem;
+      playBeep('tick');
+    }
+    if (!timer.paused && rem <= 0) {
+      if (timer.mode === 'exercise' && timer.isUniTimer) beginSwitchSidePrep();
+      else finishTimedExerciseSet();
+      return;
+    }
+  } else {
+    const rem = timer.targetSec - elapsed;
+    const grace = state.settings.overtimeGraceSec || 30;
+    const pct = timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100;
+    bar.style.width = pct + '%';
+    goBtn.onclick = () => startNextSetFromTimer();
+
+    if (rem <= 0) {
+      const over = Math.abs(rem);
+      barCard.classList.add('overtime');
+      clk.textContent = '+' + formatSec(over);
+      title.textContent = elapsed >= timer.targetSec + grace ? '⚠️ ¡Pasado de descanso!' : '✓ Fin del descanso';
+      sub.textContent = `${timer.exerciseName || 'Serie'} · Objetivo ${formatSec(timer.targetSec)}`;
+      goBtn.className = 'rb-btn go-urgent';
+      goBtn.textContent = '▶ Arranqué serie';
+
+      if (!timer.readyAlerted) {
+        timer.readyAlerted = true;
+        playBeep('ready');
+        vibrate([180, 80, 180]);
+      }
+      if (elapsed >= timer.targetSec + grace) {
+        if (!timer.overtimeAlerted) {
+          timer.overtimeAlerted = true;
+          timer.lastBeepTs = Date.now();
+          playBeep('overtime');
+          vibrate([250, 120, 250, 120, 400]);
+        } else if (Date.now() - timer.lastBeepTs > 20000) {
+          timer.lastBeepTs = Date.now();
+          playBeep('overtime');
+          vibrate([200, 100, 200]);
+        }
+      }
+    } else {
+      clk.textContent = formatSec(Math.ceil(rem));
+      title.textContent = timer.isWarmupRest ? '⏱ Descanso aprox. (½)' : '⏱ Descanso';
+      sub.textContent = `${timer.exerciseName || 'Serie'} · ${formatSec(timer.targetSec)}`;
+      goBtn.className = 'rb-btn go';
+      goBtn.textContent = '▶ Arranqué serie';
+    }
+  }
+  updateOledSleepDisplay();
+}
+
+/* -------------------- Main Session Start / End / Guided Closing & Independent Sport Turns (v2.9) -------------------- */
+let sessionClockInterval = null;
+let sessionWarnedDate = '';
+
+function ensureDayMeta(iso) {
+  if (!state.dayMeta) state.dayMeta = {};
+  if (!state.dayMeta[iso]) state.dayMeta[iso] = {};
+  return state.dayMeta[iso];
+}
+function markDayUpdated(iso = currentDate) {
+  ensureDayMeta(iso).updatedAt = Date.now();
+  if (state.workouts[iso] && state.workouts[iso].length) clearDeletion('workouts', iso);
+}
+
+function startSessionExplicit(iso = currentDate) {
+  const dm = ensureDayMeta(iso);
+  dm.sessionStartTs = Date.now();
+  dm.autoStarted = false;
+  delete dm.sessionEndTs;
+  dm.updatedAt = Date.now();
+  persistState();
+  renderSessionBar();
+  showToast(`▶ Sesión iniciada (${formatClockHHMM(dm.sessionStartTs)})`);
+}
+
+function startSessionClockIfNeeded(iso) {
+  if (!state || iso !== todayISO()) return;
+  const dm = ensureDayMeta(iso);
+  if (!dm.sessionStartTs) {
+    dm.sessionStartTs = Date.now();
+    dm.autoStarted = true;
+    delete dm.sessionEndTs;
+    dm.updatedAt = Date.now();
+    persistState();
+    renderSessionBar();
+  }
+}
+
+function cancelAccidentalSession(iso = currentDate) {
+  const dm = state.dayMeta?.[iso];
+  if (!dm || !dm.sessionStartTs) return;
+  const prevStart = dm.sessionStartTs;
+  const prevAuto = dm.autoStarted;
+  delete dm.sessionStartTs;
+  delete dm.sessionEndTs;
+  delete dm.autoStarted;
+  dm.updatedAt = Date.now();
+  if (timer.mode === 'rest') stopTimer();
+  persistState();
+  renderSessionBar();
+  showToast('Inicio de sesión cancelado', {
+    label: '↩ Deshacer',
+    onClick: () => {
+      const d = ensureDayMeta(iso);
+      d.sessionStartTs = prevStart;
+      d.autoStarted = prevAuto;
+      d.updatedAt = Date.now();
+      persistState();
+      renderSessionBar();
+    }
+  }, 5000);
+}
+
+function openDayNoteModal(iso = currentDate) {
+  const cur = state.dayMeta?.[iso]?.note || '';
+  openModal(`📝 Nota del día · ${iso}`, `
+    <textarea id="dayNoteInput" rows="4" style="width:100%;font-size:13px" placeholder="Ej: Dormí 6h, molestia leve en hombro izq, buena energía...">${esc(cur)}</textarea>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      ${cur ? `<button class="chip-btn red" onclick="saveDayNote('${iso}','')">Borrar</button>` : ''}
+      <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="saveDayNote('${iso}', document.getElementById('dayNoteInput').value)">Guardar nota ✓</button>
+    </div>
+  `);
+}
+
+function saveDayNote(iso, text) {
+  const dm = ensureDayMeta(iso);
+  const clean = String(text || '').trim();
+  if (clean) dm.note = clean;
+  else delete dm.note;
+  dm.updatedAt = Date.now();
+  persistState();
+  closeModal();
+  renderAll();
+  showToast(clean ? 'Nota guardada ✓' : 'Nota borrada');
+}
+
+function reopenSession(iso = currentDate) {
+  const dm = ensureDayMeta(iso);
+  delete dm.sessionEndTs;
+  if (!dm.sessionStartTs) dm.sessionStartTs = Date.now();
+  persistState();
+  renderSessionBar();
+  showToast('Sesión reabierta ▶');
+}
+
+function startSportTurn(bIdx) {
+  const blk = (state.workouts[currentDate] || [])[bIdx];
+  if (!blk) return;
+  blk.startTs = Date.now();
+  delete blk.endTs;
+  persistState();
+  renderWorkoutView();
+  showToast(`▶ ${blk.ex} iniciado (${formatClockHHMM(blk.startTs)})`);
+}
+
+function startSportTurnIfNeeded(blk, iso) {
+  if (!blk || iso !== todayISO()) return;
+  if (!blk.startTs) {
+    blk.startTs = Date.now();
+    delete blk.endTs;
+  }
+}
+
+function finishSportTurn(bIdx) {
+  const blk = (state.workouts[currentDate] || [])[bIdx];
+  if (!blk) return;
+  if (!blk.startTs) blk.startTs = Date.now();
+  blk.endTs = Date.now();
+  // Mark sets done if none were marked yet so duration & activity count cleanly
+  const anyDone = blk.sets.some(s => s.done);
+  if (!anyDone && blk.sets.length) {
+    blk.sets.forEach(s => { s.done = true; });
+    blk._expanded = false;
+  }
+  const durMin = Math.max(1, Math.round((blk.endTs - blk.startTs) / 60000));
+  if (blk.sets.length === 1 && getExMetrics(state.exercises[blk.ex]).t && !anyDone) {
+    blk.sets[0].t = secToFitNotesTime(durMin * 60);
+  }
+  invalidatePrevCache();
+  persistState();
+  renderAll();
+  showToast(`✓ ${blk.ex}: ${formatClockHHMM(blk.startTs)} – ${formatClockHHMM(blk.endTs)} (${durMin} min)`);
+}
+
+function openEditSportTimesModal(bIdx) {
+  const blk = (state.workouts[currentDate] || [])[bIdx];
+  if (!blk) return;
+  const sVal = blk.startTs ? formatClockHHMM(blk.startTs) : '';
+  const eVal = blk.endTs ? formatClockHHMM(blk.endTs) : '';
+  openModal(`✎ Horario · ${blk.ex}`, `
+    <div class="field-row">
+      <div class="field-lbl">Hora de inicio</div>
+      <input type="time" id="spStartIn" value="${sVal}" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">Hora de fin</div>
+      <input type="time" id="spEndIn" value="${eVal}" />
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="chip-btn red" onclick="clearSportTimes(${bIdx})">Borrar</button>
+      <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="saveSportTimes(${bIdx})">Guardar horario ✓</button>
+    </div>
+  `);
+}
+
+function clearSportTimes(bIdx) {
+  const blk = (state.workouts[currentDate] || [])[bIdx];
+  if (!blk) return;
+  delete blk.startTs;
+  delete blk.endTs;
+  markDayUpdated(currentDate);
+  persistState();
+  closeModal();
+  renderWorkoutView();
+  showToast('Horario borrado');
+}
+
+function saveSportTimes(bIdx) {
+  const blk = (state.workouts[currentDate] || [])[bIdx];
+  if (!blk) return;
+  const sv = document.getElementById('spStartIn')?.value || '';
+  const ev = document.getElementById('spEndIn')?.value || '';
+  const sTs = parseHHMMOnDate(currentDate, sv);
+  let eTs = parseHHMMOnDate(currentDate, ev);
+  if (sTs && eTs && eTs < sTs) eTs += 86400000; // crossed midnight
+  if (sTs) blk.startTs = sTs; else delete blk.startTs;
+  if (eTs) blk.endTs = eTs; else delete blk.endTs;
+  persistState();
+  closeModal();
+  renderWorkoutView();
+  showToast('Horario actualizado ✓');
+}
+
+function openEditSessionTimesModal(iso = currentDate) {
+  const dm = state.dayMeta?.[iso] || {};
+  const sVal = dm.sessionStartTs ? formatClockHHMM(dm.sessionStartTs) : '';
+  const eVal = dm.sessionEndTs ? formatClockHHMM(dm.sessionEndTs) : '';
+  const lim = Number(state.settings.sessionLimitMin) || 0;
+  openModal('⏱ Horarios de la sesión', `
+    <div class="field-row">
+      <div class="field-lbl">Hora de inicio</div>
+      <input type="time" id="sessStartIn" value="${sVal}" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">Hora de fin</div>
+      <input type="time" id="sessEndIn" value="${eVal}" />
+    </div>
+    <div class="field-row">
+      <div class="field-lbl">Tope horario (min · aviso 10m antes)</div>
+      <input type="number" class="num-in" value="${lim}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';persistState(false);renderSessionBar();" />
+    </div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      ${dm.sessionStartTs ? `<button class="chip-btn red" onclick="const d=state.dayMeta['${iso}'];if(d){delete d.sessionStartTs;delete d.sessionEndTs;}persistState();closeModal();renderSessionBar();showToast('Horario borrado');">Reiniciar</button>` : ''}
+      <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="saveSessionTimes('${iso}')">Guardar ✓</button>
+    </div>
+  `);
+}
+
+function saveSessionTimes(iso) {
+  const dm = ensureDayMeta(iso);
+  const sv = document.getElementById('sessStartIn')?.value || '';
+  const ev = document.getElementById('sessEndIn')?.value || '';
+  const sTs = parseHHMMOnDate(iso, sv);
+  let eTs = parseHHMMOnDate(iso, ev);
+  if (sTs && eTs && eTs < sTs) eTs += 86400000;
+  if (sTs) dm.sessionStartTs = sTs; else delete dm.sessionStartTs;
+  if (eTs) dm.sessionEndTs = eTs; else delete dm.sessionEndTs;
+  persistState();
+  closeModal();
+  renderSessionBar();
+  showToast('Horario de sesión guardado ✓');
+}
+
+/* ---- Guided Session Closing (checks ONLY main session: warmup, main, cooldown; excludes sport) ---- */
+let _closeDraft = null;
+
+function openFinishSessionModal(iso = currentDate) {
+  const blocks = state.workouts[iso] || [];
+  const pendingIdxs = [];
+  blocks.forEach((b, i) => {
+    if (getBlockPhase(b) === 'sport') return; // Sport turns are tracked independently!
+    if (b.sets.some(s => !s.done)) pendingIdxs.push(i);
+  });
+
+  if (!pendingIdxs.length) {
+    finalizeSessionNow(iso);
+    return;
+  }
+
+  _closeDraft = {
+    iso,
+    items: pendingIdxs.map(bIdx => ({
+      bIdx,
+      ex: blocks[bIdx].ex,
+      doneCount: blocks[bIdx].sets.filter(s => s.done).length,
+      totalCount: blocks[bIdx].sets.length,
+      action: blocks[bIdx].skipReason ? 'reason' : 'none', // 'done' | 'reason' | 'none'
+      reason: blocks[bIdx].skipReason || ''
+    }))
+  };
+  renderFinishSessionModal();
+}
+
+function renderFinishSessionModal() {
+  const d = _closeDraft;
+  if (!d) return;
+  openModal('⏹ Finalizar sesión · Pendientes', `
+    <div style="margin-bottom:10px">
+      <button class="chip-btn amber" style="width:100%;justify-content:center;padding:9px" onclick="applyImprevistoToAllPending()">
+        🚪 Tuve un imprevisto (aplicar a todos los pendientes)
+      </button>
+    </div>
+    <div style="max-height:46dvh;overflow-y:auto;margin-bottom:12px">
+      ${d.items.map((it, idx) => `
+        <div class="card" style="padding:9px;background:var(--surface2);margin-bottom:7px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">
+            <div style="font-weight:700;font-size:13px">${esc(it.ex)}</div>
+            <span class="mini-tag">${it.doneCount}/${it.totalCount} ✓</span>
+          </div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button class="chip-btn ${it.action==='done'?'green':''}" style="padding:5px 8px;font-size:11px" onclick="_closeDraft.items[${idx}].action='done';_closeDraft.items[${idx}].reason='';renderFinishSessionModal();">✓ Lo terminé</button>
+            ${SKIP_REASONS.map(r => `
+              <button class="chip-btn ${it.action==='reason'&&it.reason===r.key?'amber':''}" style="padding:5px 8px;font-size:11px"
+                onclick="_closeDraft.items[${idx}].action='reason';_closeDraft.items[${idx}].reason='${r.key}';renderFinishSessionModal();">${r.label}</button>
+            `).join('')}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Seguir entrenando</button>
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="commitFinishSessionModal()">Finalizar sesión ✓</button>
+    </div>
+  `);
+}
+
+function applyImprevistoToAllPending() {
+  if (!_closeDraft) return;
+  _closeDraft.items.forEach(it => {
+    if (it.action !== 'done') {
+      it.action = 'reason';
+      it.reason = 'imprevisto';
+    }
+  });
+  commitFinishSessionModal();
+}
+
+function commitFinishSessionModal() {
+  const d = _closeDraft;
+  if (!d) return;
+  const blocks = state.workouts[d.iso] || [];
+  d.items.forEach(it => {
+    const blk = blocks[it.bIdx];
+    if (!blk) return;
+    if (it.action === 'done') {
+      blk.sets.forEach(s => {
+        if (!s.done) {
+          s.done = true;
+          if (isMainLikePhase(getBlockPhase(blk)) && (s.st || 'E') !== 'W') {
+            const prHit = evaluateSetPR(blk.ex, s, d.iso);
+            if (prHit) s.pr = prHit;
+          }
+        }
+      });
+      blk._expanded = false;
+      delete blk.skipReason;
+    } else if (it.action === 'reason' && it.reason) {
+      blk.skipReason = it.reason;
+    }
+  });
+  _closeDraft = null;
+  finalizeSessionNow(d.iso);
+}
+
+function finalizeSessionNow(iso) {
+  const dm = ensureDayMeta(iso);
+  if (!dm.sessionStartTs) dm.sessionStartTs = Date.now();
+  dm.sessionEndTs = Date.now();
+  if (timer.mode === 'rest') stopTimer();
+  invalidatePrevCache();
+  persistState();
+  renderAll();
+  openSessionSummaryModal(iso);
+}
+
+function openSessionSummaryModal(iso = currentDate) {
+  const dm = state.dayMeta?.[iso] || {};
+  const blocks = (state.workouts[iso] || []).filter(b => getBlockPhase(b) !== 'sport');
+  let tot = 0, done = 0;
+  const prs = [];
+  const skipped = [];
+  blocks.forEach(b => {
+    let bDone = 0;
+    b.sets.forEach(s => {
+      tot++;
+      if (s.done) {
+        done++; bDone++;
+        if (s.pr) prs.push(`${b.ex} (${s.pr})`);
+      }
+    });
+    if (bDone < b.sets.length) {
+      const rm = SKIP_REASONS.find(r => r.key === b.skipReason);
+      skipped.push(`${b.ex}${rm ? ' · ' + rm.label : ''}`);
+    }
+  });
+  const startTxt = dm.sessionStartTs ? formatClockHHMM(dm.sessionStartTs) : '—';
+  const endTxt = dm.sessionEndTs ? formatClockHHMM(dm.sessionEndTs) : '—';
+  const durMin = (dm.sessionStartTs && dm.sessionEndTs) ? Math.max(1, Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000)) : null;
+  const hasDrive = !!state.settings.driveClientId;
+
+  openModal('✓ Resumen de la sesión', `
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;text-align:center">
+      <div style="background:var(--surface2);padding:9px 4px;border-radius:10px">
+        <div style="font-size:10px;color:var(--muted)">Horario</div>
+        <div style="font-weight:800;font-size:12.5px;color:var(--blue)">${startTxt} – ${endTxt}</div>
+      </div>
+      <div style="background:var(--surface2);padding:9px 4px;border-radius:10px">
+        <div style="font-size:10px;color:var(--muted)">Duración</div>
+        <div style="font-weight:800;font-size:13px">${durMin != null ? durMin + ' min' : '—'}</div>
+      </div>
+      <div style="background:var(--surface2);padding:9px 4px;border-radius:10px">
+        <div style="font-size:10px;color:var(--muted)">Series</div>
+        <div style="font-weight:800;font-size:13px;color:var(--green)">${done}/${tot}</div>
+      </div>
+    </div>
+    ${prs.length ? `
+      <div class="card" style="padding:9px;background:var(--amber-bg);border-color:rgba(245,158,11,.45);margin-bottom:8px">
+        <div style="font-weight:800;font-size:12px;color:#fde68a;margin-bottom:3px">🏆 Récords personales hoy (${prs.length})</div>
+        <div style="font-size:12px;color:var(--text)">${[...new Set(prs)].map(p => esc(p)).join(' · ')}</div>
+      </div>
+    ` : ''}
+    ${skipped.length ? `
+      <div class="card" style="padding:9px;background:var(--surface2);margin-bottom:10px">
+        <div style="font-weight:700;font-size:11.5px;color:var(--muted);margin-bottom:3px">Quedaron pendientes:</div>
+        <div style="font-size:12px;color:var(--muted)">${skipped.map(s => `• ${esc(s)}`).join('<br/>')}</div>
+      </div>
+    ` : ''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="chip-btn" style="padding:10px 12px" onclick="openDayNoteModal('${iso}')">📝 Nota</button>
+      <button class="chip-btn" style="padding:10px 12px" onclick="openEditSessionTimesModal('${iso}')">✎ Horario</button>
+      ${hasDrive
+        ? `<button class="chip-btn blue" style="flex:1;justify-content:center;padding:10px" onclick="closeModal();connectAndSyncDrive('push');">☁ Subir a Drive</button>`
+        : `<button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Listo ✓</button>`}
+    </div>
+  `);
+}
+
+function renderSessionBar() {
+  const slot = document.getElementById('sessionBarSlot');
+  if (!slot || !state) return;
+  const iso = currentDate;
+  const dm = state.dayMeta?.[iso] || {};
+  const isPast = iso < todayISO();
+  const isLocked = isCurrentDateLocked();
+  const blocks = state.workouts[iso] || [];
+  let totSets = 0, doneSets = 0;
+  blocks.forEach(b => b.sets.forEach(s => { totSets++; if (s.done) doneSets++; }));
+  const pct = totSets ? Math.round((doneSets / totSets) * 100) : 0;
+  const progHtml = totSets ? `
+    <div class="sb-prog-wrap">
+      <div class="sb-prog-track"><div class="sb-prog-fill" style="width:${pct}%"></div></div>
+      <span class="sb-prog-txt" style="color:${doneSets===totSets?'var(--green)':'var(--muted)'}">${doneSets}/${totSets} · ${pct}%</span>
+    </div>
+  ` : '';
+
+  if (isPast && isLocked) {
+    const timeRange = (dm.sessionStartTs && dm.sessionEndTs)
+      ? `${formatClockHHMM(dm.sessionStartTs)}–${formatClockHHMM(dm.sessionEndTs)}`
+      : (dm.sessionStartTs ? `Inicio ${formatClockHHMM(dm.sessionStartTs)}` : '');
+    slot.innerHTML = `
+      <div class="session-bar locked" style="flex-direction:column;align-items:stretch">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+          <div class="sb-left">
+            <span class="sb-clock">🔒 Solo lectura</span>
+            ${timeRange ? `<span class="sb-meta">${timeRange}</span>` : ''}
+          </div>
+          <div class="sb-actions">
+            <button class="sb-btn unlock" onclick="togglePastDateUnlock()">🔓 Editar</button>
+          </div>
+        </div>
+        ${progHtml}
+      </div>
+    `;
+    return;
+  }
+
+  if (isPast && !isLocked) {
+    const timeRange = (dm.sessionStartTs && dm.sessionEndTs)
+      ? `${formatClockHHMM(dm.sessionStartTs)} – ${formatClockHHMM(dm.sessionEndTs)}`
+      : (dm.sessionStartTs ? `Inicio ${formatClockHHMM(dm.sessionStartTs)}` : 'Sin horario');
+    slot.innerHTML = `
+      <div class="session-bar done" style="flex-direction:column;align-items:stretch">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+          <div class="sb-left">
+            <span class="sb-clock" style="color:#93c5fd">🔓 Editando</span>
+            <button class="sb-meta" style="text-decoration:underline" onclick="openEditSessionTimesModal('${iso}')">${timeRange}</button>
+          </div>
+          <div class="sb-actions">
+            <button class="sb-btn" onclick="openEditSessionTimesModal('${iso}')">✎ Hora</button>
+            <button class="sb-btn" onclick="togglePastDateUnlock()">🔒 Bloquear</button>
+          </div>
+        </div>
+        ${progHtml}
+      </div>
+    `;
+    return;
+  }
+
+  if (!dm.sessionStartTs) {
+    slot.innerHTML = `
+      <div class="session-bar" style="flex-direction:column;align-items:stretch">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+          <div class="sb-left">
+            <span class="sb-meta">Sesión sin iniciar</span>
+          </div>
+          <div class="sb-actions">
+            <button class="sb-btn start" onclick="startSessionExplicit('${iso}')">▶ Empezar sesión</button>
+          </div>
+        </div>
+        ${progHtml}
+      </div>
+    `;
+  } else if (!dm.sessionEndTs) {
+    const sec = Math.max(0, Math.floor((Date.now() - dm.sessionStartTs) / 1000));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    const elTxt = h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    const limitMin = Number(state.settings.sessionLimitMin) || 0;
+    let cls = 'running';
+    if (limitMin > 0) {
+      const remSec = limitMin * 60 - sec;
+      if (remSec <= 0) cls = 'over';
+      else if (remSec <= 600) cls = 'warn';
+    }
+    slot.innerHTML = `
+      <div class="session-bar ${cls}" id="activeSessionBar" style="flex-direction:column;align-items:stretch">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+          <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar hora de inicio o tope">
+            <span class="sb-clock" id="liveSessionClock">⏱ ${elTxt}</span>
+            <span class="sb-meta">Inicio ${formatClockHHMM(dm.sessionStartTs)}${limitMin ? ` · Tope ${limitMin}m` : ''}</span>
+          </button>
+          <div class="sb-actions">
+            ${doneSets === 0 ? `<button class="sb-btn cancel-x" onclick="cancelAccidentalSession('${iso}')" title="Cancelar inicio accidental">✕</button>` : ''}
+            <button class="sb-btn finish" onclick="openFinishSessionModal('${iso}')">⏹ Finalizar</button>
+          </div>
+        </div>
+        ${progHtml}
+      </div>
+    `;
+  } else {
+    const durMin = Math.max(1, Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000));
+    slot.innerHTML = `
+      <div class="session-bar done" style="flex-direction:column;align-items:stretch">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+          <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar horarios">
+            <span class="sb-clock" style="color:var(--green)">✓ ${formatClockHHMM(dm.sessionStartTs)}–${formatClockHHMM(dm.sessionEndTs)}</span>
+            <span class="sb-meta">${durMin} min</span>
+          </button>
+          <div class="sb-actions">
+            <button class="sb-btn" onclick="openSessionSummaryModal('${iso}')">Resumen</button>
+            <button class="sb-btn" onclick="reopenSession('${iso}')" title="Reabrir sesión">↻</button>
+          </div>
+        </div>
+        ${progHtml}
+      </div>
+    `;
+  }
+}
+
+function tickSessionClock() {
+  if (!state) return;
+  const iso = currentDate;
+  const dm = state.dayMeta?.[iso];
+  if (dm && dm.sessionStartTs && !dm.sessionEndTs && iso >= todayISO()) {
+    const sec = Math.max(0, Math.floor((Date.now() - dm.sessionStartTs) / 1000));
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    const elTxt = h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    const clk = document.getElementById('liveSessionClock');
+    if (clk) clk.textContent = '⏱ ' + elTxt;
+    const bar = document.getElementById('activeSessionBar');
+    const limitMin = Number(state.settings.sessionLimitMin) || 0;
+    if (bar && limitMin > 0) {
+      const remSec = limitMin * 60 - sec;
+      bar.classList.remove('running','warn','over');
+      if (remSec <= 0) {
+        bar.classList.add('over');
+      } else if (remSec <= 600) {
+        bar.classList.add('warn');
+        if (sessionWarnedDate !== `${iso}_${limitMin}`) {
+          sessionWarnedDate = `${iso}_${limitMin}`;
+          playBeep('ready');
+          vibrate([160, 80, 160]);
+          showToast(`⏱ Faltan ${Math.ceil(remSec / 60)} min para tu tope de ${limitMin} min`);
+        }
+      } else {
+        bar.classList.add('running');
+      }
+    }
+  }
+  // Also tick any active independent sport turns on screen
+  const blocks = state.workouts[iso] || [];
+  blocks.forEach((b, idx) => {
+    if (b.startTs && !b.endTs) {
+      const spEl = document.getElementById('sportClock_' + idx);
+      if (spEl) {
+        const sec = Math.max(0, Math.floor((Date.now() - b.startTs) / 1000));
+        const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+        spEl.textContent = '⏱ ' + (h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`);
+      }
+    }
+  });
+}
