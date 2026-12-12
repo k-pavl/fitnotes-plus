@@ -952,7 +952,7 @@ function getAvailableProgressMetrics(cfg) {
 }
 
 function renderAnalyticsVolumeTab() {
-const muscles = getVolumeMuscles();
+  const muscles = getVolumeMuscles();
   const baseMon = getMondayOfWeek(currentDate);
   const mon = addDaysISO(baseMon, analyticsWeekOffset * 7);
   const sun = addDaysISO(mon, 6);
@@ -974,7 +974,7 @@ const muscles = getVolumeMuscles();
     ...muscles.map(m => Math.max(volDone[m] + volPend[m], Number(targets[m]) || 0, avg4w[m]))
   );
 
-  body = `
+  return `
     <div class="card">
       <div class="cal-head">
         <button class="date-nav-btn" onclick="analyticsWeekOffset--;renderAnalyticsView()">‹</button>
@@ -1040,7 +1040,7 @@ const muscles = getVolumeMuscles();
 }
 
 function renderAnalyticsProgressTab() {
-const exList = Object.keys(state.exercises).sort();
+  const exList = Object.keys(state.exercises).sort();
   if (!state.exercises[selectedChartEx]) selectedChartEx = exList[0];
   const cfg = state.exercises[selectedChartEx] || { name: selectedChartEx, cat: 'Espalda', type: 'wr' };
   const m = getExMetrics(cfg);
@@ -1107,7 +1107,7 @@ const exList = Object.keys(state.exercises).sort();
   const pts = filtered.map(p => ({ dt: p.dt, y: p[activeMetric.key] ?? 0 }));
   const svg = buildMiniTrendSvg(pts, activeMetric.color, activeMetric.unit);
 
-  body = `
+  return `
     <div class="card">
       <div class="card-title" style="margin-bottom:8px">
         <span>Progreso (${allSessions.length} sesiones)</span>
@@ -1162,7 +1162,7 @@ const exList = Object.keys(state.exercises).sort();
 }
 
 function renderAnalyticsBodyTab() {
-const bms = (state.bodyMetrics || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  const bms = (state.bodyMetrics || []).slice().sort((a, b) => a.date.localeCompare(b.date));
   const latest = bms[bms.length - 1];
   const first = bms[0];
   const wPts = bms.map(x => ({ dt: x.date, y: x.weight }));
@@ -1172,7 +1172,7 @@ const bms = (state.bodyMetrics || []).slice().sort((a, b) => a.date.localeCompar
     .filter(x => x.weight != null && x.fatPct != null)
     .map(x => ({ dt: x.date, y: Math.round(x.weight * (x.fatPct / 100) * 100) / 100 }));
 
-  body = `
+  return `
     <div class="desktop-grid">
       <div class="card span-2">
         <div class="card-title">
@@ -1259,12 +1259,12 @@ const bms = (state.bodyMetrics || []).slice().sort((a, b) => a.date.localeCompar
 }
 
 function renderAnalyticsDiagnosticsTab() {
-const diag = computeDiagnosticsData(8);
+  const diag = computeDiagnosticsData(8);
   const gripHigh = (diag.cross.pullGripSets >= 14 && diag.cross.climbMin >= 120) || diag.cross.climbMin >= 240;
   const shoulderHigh = (diag.cross.pushShoulderSets >= 14 && diag.cross.swimMin >= 60) || diag.cross.swimMin >= 150;
   const cc = diag.contextCross;
 
-  body = `
+  return `
     <div class="desktop-grid">
       <div class="card span-2" style="border-color:rgba(59,130,246,.4)">
         <div class="card-title">🧠 Diagnóstico (${diag.weeksBack} semanas)</div>
