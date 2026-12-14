@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fitnotes-plus-v2-15';
+const CACHE_NAME = 'fitnotes-plus-v2-15-1';
 const ASSETS = [
   './',
   './index.html',
@@ -10,7 +10,13 @@ const ASSETS = [
   './analytics.js',
   './sync.js',
   './manifest.json',
-  './icon.svg'
+  './icon.svg',
+  './icon-05.svg',
+  './icon-05-192.png',
+  './icon-05-512.png',
+  './icon-02.svg',
+  './icon-02-192.png',
+  './icon-02-512.png'
 ];
 
 self.addEventListener('install', event => {

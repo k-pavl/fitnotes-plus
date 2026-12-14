@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.15.1 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -84,10 +84,6 @@ function setDayBlockRest(bIdx, sec) {
 
 let _exFormDraft = null;
 
-function openExConfigModal(exName) {
-  openExerciseFormModal(exName, null);
-}
-
 function openExerciseFormModal(exName, addToPhaseAfterCreate = null, prefillName = '') {
   const isEdit = !!(exName && state.exercises[exName]);
   const orig = isEdit ? state.exercises[exName] : null;
@@ -106,7 +102,7 @@ function openExerciseFormModal(exName, addToPhaseAfterCreate = null, prefillName
     name: isEdit ? orig.name : (prefillName || ''),
     cat: isEdit ? orig.cat : (defaultPh === 'sport' ? 'Escalada' : (defaultPh === 'warmup' ? 'Movilidad' : (defaultPh === 'cooldown' ? 'Estiramiento' : 'Espalda'))),
     metrics: initMetrics,
-    wUnit: isEdit ? getExWeightUnit(orig) : 'kgs',
+    wUnit: 'kgs',
     dUnit: isEdit ? getExDistUnit(orig) : 'm',
     bwMode: isEdit ? getExBwMode(orig) : 'none',
     uni: isEdit ? !!orig.uni : false,
@@ -471,7 +467,7 @@ function createSupersetFromPicker(anchorIdx) {
   persistState();
   closeModal();
   renderWorkoutView();
-  showToast(`${getSupersetKindLabel(checked.length + 1)} ${targetSS} creada ✓`);
+  showToast(`Superserie ${targetSS} creada ✓`);
 }
 
 function unlinkFromSuperset(idx) {
@@ -1356,7 +1352,7 @@ function renderLibraryView() {
       <div class="card">
         <div class="card-title">
           <span>Catálogo (${Object.keys(state.exercises).length} ejercicios)</span>
-          <button class="chip-btn blue" onclick="openNewExerciseModal()">+ Nuevo</button>
+          <button class="chip-btn blue" onclick="openExerciseFormModal(null)">+ Nuevo</button>
         </div>
         <input type="text" id="libExSearchInput" style="width:100%;margin-bottom:8px" value="${esc(librarySearch)}" placeholder="Buscar ejercicio..."
           oninput="librarySearch=this.value;debounceFn('libEx', renderLibraryExerciseList, 260)" />
@@ -1434,10 +1430,10 @@ function renderLibraryExerciseList() {
     <div class="list-item">
       <div style="min-width:0">
         <div style="font-weight:700;font-size:13px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
-        <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}${isExerciseHandsFree(e)?` · ${svgIcon('bolt', 11)} Auto`:''} ${e.bw?'· Lastre':''} ${e.uni?'· I/D':''}</div>
+        <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}${isExerciseHandsFree(e)?` · ${svgIcon('bolt', 11)} Auto`:''} ${getExBwMode(e)==='weighted'?'· Lastre':(getExBwMode(e)==='assisted'?'· Asistido':'')} ${e.uni?'· I/D':''}</div>
       </div>
       <div style="display:flex;gap:5px">
-        <button class="ex-tbtn" onclick="openExConfigModal(${jsArg(e.name)})" title="Editar ejercicio">${svgIcon('settings', 14)}</button>
+        <button class="ex-tbtn" onclick="openExerciseFormModal(${jsArg(e.name)})" title="Editar ejercicio">${svgIcon('settings', 14)}</button>
         <button class="ex-tbtn" onclick="openExerciseHistoryModal(${jsArg(e.name)})" title="Historial">${svgIcon('trend', 14)}</button>
       </div>
     </div>
@@ -1475,9 +1471,6 @@ function deleteRoutine(idx) {
       showToast('Rutina eliminada');
     }
   });
-}
-function openNewExerciseModal() {
-  openExerciseFormModal(null, null, '');
 }
 
 /* -------------------- Fast Routine Importer (JSON or Plain Text, v2.8) -------------------- */

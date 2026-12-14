@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.15.1 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -118,7 +118,7 @@ function renderSettingsView() {
         </div>
       </div>
       <div class="version-foot">
-        FitNotes+ v2.15 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+        FitNotes+ v2.15.1 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
       </div>
     `;
   }
@@ -134,6 +134,14 @@ function renderSettingsView() {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.15.1',
+      items: [
+        'Nuevos íconos de app instalable en paleta Celeste → Esmeralda sobre fondo OLED (sin brillo excesivo): opción 05 (hexágono con mancuerna) en manifest.json y opción 02 (hexágono con mancuerna y barras) en manifest-02.json + icono-02.html para instalar y comparar ambos lado a lado en el celular, con PNGs 192/512 adaptables y SVG.',
+        'Relevamiento y limpieza integral de código: eliminación de funciones muertas y wrappers redundantes (cycleBlockSkipReason, updateInlineBwTot, liveUpdateCardioField, getSupersetKindLabel, getExWeightUnit/Short, openExConfigModal, openNewExerciseModal e íconos sin uso en ICON_DEFS).',
+        'Consolidación de helpers compartidos (formatElapsedClock, saveLocalMeta, getCardMoveFlags y handleDriveAuthExpired), deduplicación de reglas y retiro de selectores CSS sin uso en styles.css, y recuperación ante 401/404 al descargar desde Google Drive.'
+      ]
+    },
     {
       v: 'v2.15',
       items: [
@@ -278,7 +286,7 @@ function buildCSVString() {
       const ssOrder = (ssMeta && ssMeta.size >= 2) ? `${ssMeta.pos + 1}/${ssMeta.size}` : '';
       const ph = getBlockPhase(b);
       const phaseCsv = PHASE_META[ph].csv;
-      const wu = getExWeightUnit(cfg);
+      const wu = 'kgs';
       const du = getExDistUnit(cfg);
       const bwMode = getExBwMode(cfg);
       const rowStart = ph === 'sport' ? (b.startTs ? formatClockHHMM(b.startTs) : '') : mainStart;
@@ -369,11 +377,7 @@ function restoreBackupJSON(input) {
         onConfirm: async () => {
           state = migrateState(parsed);
           await idbSet(IDB_KEY, state);
-          localStorage.setItem(LS_META_KEY, JSON.stringify({
-            schemaVersion: state.schemaVersion,
-            updatedAt: state.updatedAt,
-            daysCount: Object.keys(state.workouts).length
-          }));
+          saveLocalMeta();
           invalidatePrevCache();
           currentDate = todayISO();
           resetPhaseOverrideForDate(currentDate);
@@ -610,6 +614,13 @@ function serializeStateCompact(st) {
 
 const DRIVE_FOLDER_NAME = 'FitNotes+';
 
+function handleDriveAuthExpired(actionHint = 'Subir ahora') {
+  driveToken = null;
+  driveTokenExp = 0;
+  try { localStorage.removeItem(SS_TOKEN_KEY); sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
+  throw new Error(`Sesión de Google vencida. Tocá "${actionHint}" de nuevo.`);
+}
+
 async function driveEnsureFolder(token) {
   let folderId = state.settings.driveFolderId || '';
   if (folderId) {
@@ -617,11 +628,7 @@ async function driveEnsureFolder(token) {
       const vr = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${folderId}?fields=id,trashed`, {
         headers: { Authorization: 'Bearer ' + token }
       }, 12000);
-      if (vr.status === 401) {
-        driveToken = null; driveTokenExp = 0;
-        try { localStorage.removeItem(SS_TOKEN_KEY); sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
-        throw new Error('Sesión de Google vencida. Tocá "Subir ahora" de nuevo.');
-      }
+      if (vr.status === 401) handleDriveAuthExpired();
       if (vr.ok) {
         const vj = await vr.json().catch(() => ({}));
         if (vj.id && !vj.trashed) return vj.id;
@@ -637,11 +644,7 @@ async function driveEnsureFolder(token) {
   const sr = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
     headers: { Authorization: 'Bearer ' + token }
   }, 15000);
-  if (sr.status === 401) {
-    driveToken = null; driveTokenExp = 0;
-    try { localStorage.removeItem(SS_TOKEN_KEY); sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
-    throw new Error('Sesión de Google vencida. Tocá "Subir ahora" de nuevo.');
-  }
+  if (sr.status === 401) handleDriveAuthExpired();
   if (sr.ok) {
     const sj = await sr.json().catch(() => ({}));
     if (sj.files && sj.files[0]?.id) {
@@ -661,6 +664,7 @@ async function driveEnsureFolder(token) {
       mimeType: 'application/vnd.google-apps.folder'
     })
   }, 15000);
+  if (cr.status === 401) handleDriveAuthExpired();
   if (!cr.ok) {
     const txt = await cr.text().catch(() => '');
     throw new Error(`Error creando carpeta ${DRIVE_FOLDER_NAME} (${cr.status}): ${txt.slice(0, 120)}`);
@@ -675,11 +679,7 @@ async function driveFindFile(name, token, preferFolderId = '') {
   const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime,parents)`, {
     headers: { Authorization: 'Bearer ' + token }
   }, 15000);
-  if (r.status === 401) {
-    driveToken = null; driveTokenExp = 0;
-    try { localStorage.removeItem(SS_TOKEN_KEY); sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
-    throw new Error('Sesión de Google vencida. Tocá "Subir ahora" de nuevo.');
-  }
+  if (r.status === 401) handleDriveAuthExpired();
   if (!r.ok) {
     const txt = await r.text().catch(() => '');
     throw new Error(`Error Drive (${r.status}): ${txt.slice(0, 120)}`);
@@ -708,6 +708,7 @@ async function driveUploadText(name, content, mime, token, cachedIdKey, folderId
       const pr = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${fileId}?fields=id,parents,trashed`, {
         headers: { Authorization: 'Bearer ' + token }
       }, 12000);
+      if (pr.status === 401) handleDriveAuthExpired();
       if (pr.ok) {
         const pj = await pr.json().catch(() => ({}));
         if (pj.trashed) { fileId = ''; }
@@ -715,7 +716,9 @@ async function driveUploadText(name, content, mime, token, cachedIdKey, folderId
       } else if (pr.status === 404) {
         fileId = '';
       }
-    } catch (e) {}
+    } catch (e) {
+      if (String(e?.message || '').includes('vencida')) throw e;
+    }
   }
 
   const doUpload = async (idToPatch, parentsList) => {
@@ -749,11 +752,7 @@ async function driveUploadText(name, content, mime, token, cachedIdKey, folderId
     fileId = '';
     r = await doUpload('', null);
   }
-  if (r.status === 401) {
-    driveToken = null; driveTokenExp = 0;
-    try { localStorage.removeItem(SS_TOKEN_KEY); sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
-    throw new Error('Sesión de Google vencida. Volvé a tocar Conectar.');
-  }
+  if (r.status === 401) handleDriveAuthExpired();
   if (!r.ok) {
     const txt = await r.text().catch(() => '');
     throw new Error(`Error subiendo ${name} (${r.status}): ${txt.slice(0, 140)}`);
@@ -919,7 +918,7 @@ async function syncPullFromDrive(interactive = false) {
     setDriveLog('2/3 Buscando respaldo en Drive...');
     let fileId = state.settings.driveJsonId || '';
     if (!fileId) {
-      const f = await driveFindFile('FitNotesPlus_State.json', token);
+      const f = await driveFindFile('FitNotesPlus_State.json', token, state.settings.driveFolderId || '');
       if (f) fileId = f.id;
     }
     if (!fileId) {
@@ -928,9 +927,23 @@ async function syncPullFromDrive(interactive = false) {
       return syncPushToDrive(interactive);
     }
     setDriveLog('3/3 Descargando respaldo desde Drive...');
-    const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+    let r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
       headers: { Authorization: 'Bearer ' + token }
     }, 25000);
+    if (r.status === 404) {
+      state.settings.driveJsonId = '';
+      const f = await driveFindFile('FitNotesPlus_State.json', token, state.settings.driveFolderId || '');
+      if (!f) {
+        if (interactive) showToast('No hay respaldo previo en Drive; subiendo actual...');
+        driveSyncBusy = false;
+        return syncPushToDrive(interactive);
+      }
+      fileId = f.id;
+      r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+        headers: { Authorization: 'Bearer ' + token }
+      }, 25000);
+    }
+    if (r.status === 401) handleDriveAuthExpired('Traer');
     if (!r.ok) throw new Error(`Error leyendo Drive (${r.status})`);
     const remote = await r.json();
     if (!interactive) {

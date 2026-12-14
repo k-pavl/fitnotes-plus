@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.15.1 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -343,7 +343,7 @@ function updateOledSleepDisplay() {
   const progFill = document.getElementById('sleepProgFill');
   const hfCtrls = document.getElementById('sleepHfControls');
   const hfPauseBtn = document.getElementById('sleepHfPauseBtn');
-  el.classList.remove('overtime', 'ready', 'active-set', 'handsfree', 'hf-prep', 'hf-work', 'hf-rest', 'hf-switch', 'hf-paused');
+  el.classList.remove('overtime', 'active-set', 'handsfree', 'hf-prep', 'hf-work', 'hf-rest', 'hf-switch', 'hf-paused');
   if (progWrap) progWrap.classList.remove('open');
   if (hfCtrls) hfCtrls.classList.remove('open');
 
@@ -1479,8 +1479,7 @@ function renderSessionBar() {
     `;
   } else if (!dm.sessionEndTs) {
     const sec = Math.max(0, Math.floor((Date.now() - dm.sessionStartTs) / 1000));
-    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-    const elTxt = h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    const elTxt = formatElapsedClock(sec);
     const limitMin = Number(state.settings.sessionLimitMin) || 0;
     let cls = 'running';
     if (limitMin > 0) {
@@ -1529,8 +1528,7 @@ function tickSessionClock() {
   const dm = state.dayMeta?.[iso];
   if (dm && dm.sessionStartTs && !dm.sessionEndTs && iso >= todayISO()) {
     const sec = Math.max(0, Math.floor((Date.now() - dm.sessionStartTs) / 1000));
-    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-    const elTxt = h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    const elTxt = formatElapsedClock(sec);
     const clk = document.getElementById('liveSessionClock');
     if (clk) clk.textContent = elTxt;
     const bar = document.getElementById('activeSessionBar');
@@ -1559,9 +1557,7 @@ function tickSessionClock() {
     if (b.startTs && !b.endTs) {
       const spEl = document.getElementById('sportClock_' + idx);
       if (spEl) {
-        const sec = Math.max(0, Math.floor((Date.now() - b.startTs) / 1000));
-        const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-        spEl.textContent = h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+        spEl.textContent = formatElapsedClock((Date.now() - b.startTs) / 1000);
       }
     }
   });

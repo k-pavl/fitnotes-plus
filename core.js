@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.15.1 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -76,8 +76,6 @@ const SET_TYPE_INFO = {
 /* -------------------- Duotone Semantic SVG Icon Registry (v2.15) -------------------- */
 const ICON_DEFS = {
   dumbbell:        { c: '#10b981', p: '<rect x="2.5" y="9" width="3" height="6" rx="1" fill="currentColor" fill-opacity="0.2"/><rect x="5.5" y="7" width="3" height="10" rx="1" fill="currentColor" fill-opacity="0.2"/><line x1="8.5" y1="12" x2="15.5" y2="12"/><rect x="15.5" y="7" width="3" height="10" rx="1" fill="currentColor" fill-opacity="0.2"/><rect x="18.5" y="9" width="3" height="6" rx="1" fill="currentColor" fill-opacity="0.2"/>' },
-  calendar:        { c: '#3b82f6', p: '<rect x="3" y="5" width="18" height="16" rx="2.5" fill="currentColor" fill-opacity="0.2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="3" x2="8" y2="6.5"/><line x1="16" y1="3" x2="16" y2="6.5"/><circle cx="8.5" cy="14.5" r="0.9" fill="currentColor" stroke="none"/><circle cx="12" cy="14.5" r="0.9" fill="currentColor" stroke="none"/><circle cx="15.5" cy="14.5" r="0.9" fill="currentColor" stroke="none"/>' },
-  analytics:       { c: '#a855f7', p: '<rect x="4" y="13" width="3.5" height="7" rx="1" fill="currentColor" fill-opacity="0.2"/><rect x="10.25" y="9" width="3.5" height="11" rx="1" fill="currentColor" fill-opacity="0.2"/><rect x="16.5" y="4.5" width="3.5" height="15.5" rx="1" fill="currentColor" fill-opacity="0.2"/><line x1="2.5" y1="20" x2="21.5" y2="20"/>' },
   routines:        { c: '#06b6d4', p: '<rect x="5" y="4" width="14" height="17" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><line x1="8.5" y1="10" x2="15.5" y2="10"/><line x1="8.5" y1="14" x2="15.5" y2="14"/><line x1="8.5" y1="17.5" x2="12.5" y2="17.5"/>' },
   settings:        { c: '#94a3b8', p: '<circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity="0.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>' },
   warmup:          { c: '#f59e0b', p: '<path d="M12 2.8c.5 3.2-2.6 4.8-2.6 7.4 0 1.5 1.1 2.6 2.6 2.6 1.8 0 2.9-1.7 2.4-3.7 2.3 1.5 3.6 3.9 3.6 6.3A6 6 0 0 1 6 15.4c0-3.8 2.8-6.4 4.4-8.8.6-1 1.2-2.2 1.6-3.8Z" fill="currentColor" fill-opacity="0.2"/>' },
@@ -537,16 +535,20 @@ function migrateState(loaded) {
 
 let saveDebounce = null;
 let hasDrivePendingChanges = false;
+function saveLocalMeta() {
+  if (!state) return;
+  localStorage.setItem(LS_META_KEY, JSON.stringify({
+    schemaVersion: state.schemaVersion,
+    updatedAt: state.updatedAt,
+    daysCount: Object.keys(state.workouts).length
+  }));
+}
 async function flushPersist() {
   clearTimeout(saveDebounce);
   if (!state) return;
   try {
     await idbSet(IDB_KEY, state);
-    localStorage.setItem(LS_META_KEY, JSON.stringify({
-      schemaVersion: state.schemaVersion,
-      updatedAt: state.updatedAt,
-      daysCount: Object.keys(state.workouts).length
-    }));
+    saveLocalMeta();
   } catch (e) { console.error('Flush save error', e); }
 }
 function persistState(triggerDrive = true) {
@@ -559,11 +561,7 @@ function persistState(triggerDrive = true) {
   saveDebounce = setTimeout(async () => {
     try {
       await idbSet(IDB_KEY, state);
-      localStorage.setItem(LS_META_KEY, JSON.stringify({
-        schemaVersion: state.schemaVersion,
-        updatedAt: state.updatedAt,
-        daysCount: Object.keys(state.workouts).length
-      }));
+      saveLocalMeta();
     } catch (e) {
       console.error('Save error', e);
     }
@@ -633,6 +631,13 @@ function formatSec(s) {
   const m = Math.floor(s / 60);
   const r = s % 60;
   return (neg ? '-' : '') + `${String(m).padStart(2,'0')}:${String(r).padStart(2,'0')}`;
+}
+function formatElapsedClock(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`
+    : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
 }
 function parseSmartTimeInput(raw) {
   if (raw == null) return 0;
@@ -884,8 +889,6 @@ function getExMetrics(cfg) {
   if (cfg.metrics) return cfg.metrics;
   return typeToMetrics(cfg.type || 'wr');
 }
-function getExWeightUnit() { return 'kgs'; }
-function getExWeightShort() { return 'kg'; }
 function getExDistUnit(cfg) { return (cfg && cfg.dUnit === 'km') ? 'km' : 'm'; }
 function getBodyMetricsForDate(iso) {
   const list = state?.bodyMetrics;
@@ -1071,7 +1074,7 @@ function isSwimmingEx(cfg, block) {
 function formatSetBrief(s, exCfg, opts = {}) {
   if (!s) return '';
   const m = getExMetrics(exCfg);
-  const wu = getExWeightShort(exCfg);
+  const wu = 'kg';
   const du = getExDistUnit(exCfg);
   const tDisp = s.t ? formatTimeForInput(s.t) : '0:00';
   const parts = [];
@@ -1308,11 +1311,7 @@ async function boot() {
     } else {
       state = unpackSeed();
       await idbSet(IDB_KEY, state);
-      localStorage.setItem(LS_META_KEY, JSON.stringify({
-        schemaVersion: state.schemaVersion,
-        updatedAt: state.updatedAt,
-        daysCount: Object.keys(state.workouts).length
-      }));
+      saveLocalMeta();
     }
   } catch (e) {
     console.error('Boot IDB fallback:', e);

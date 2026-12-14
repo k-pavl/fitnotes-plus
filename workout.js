@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.15.1 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -211,11 +211,7 @@ function renderPhaseSection(pKey, indices, blocks) {
       </div>
   `;
   if (!isCol) {
-    if (!indices.length) {
-      out += `<div class="phase-empty">Sin ejercicios</div>`;
-    } else {
-      out += '<div class="phase-cards-grid">' + renderBlocksWithUnifiedSupersets(indices, blocks) + '</div>';
-    }
+    out += '<div class="phase-cards-grid">' + renderBlocksWithUnifiedSupersets(indices, blocks) + '</div>';
   }
   out += `</div>`;
   return out;
@@ -299,9 +295,6 @@ function openEffortHelpModal() {
 function getSupersetColor(ss) {
   return SS_COLORS[ss] || '#06b6d4';
 }
-function getSupersetKindLabel(size) {
-  return 'Superserie';
-}
 function buildSupersetSchedule(groupIdxs, blocks) {
   const wLists = groupIdxs.map(bIdx => {
     const b = blocks[bIdx];
@@ -363,7 +356,7 @@ function getDaySupersetMeta(blocks) {
         size: idxs.length,
         idxs,
         color: getSupersetColor(ss),
-        label: getSupersetKindLabel(idxs.length)
+        label: 'Superserie'
       };
     });
   });
@@ -452,7 +445,7 @@ function openCardActionsModal(bIdx) {
       <span>⇄ Reemplazar ejercicio</span>
       <span style="color:var(--muted)">›</span>
     </button>
-    <button class="menu-sheet-btn" onclick="openExConfigModal(${jsArg(block.ex)})">
+    <button class="menu-sheet-btn" onclick="openExerciseFormModal(${jsArg(block.ex)})">
       <span>${svgIcon('settings', 15)} Editar ejercicio en catálogo</span>
       <span style="color:var(--muted)">›</span>
     </button>
@@ -814,7 +807,7 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
   if (m.d) {
     rowParts.push(`
       <input class="num-in sm" type="text" inputmode="decimal" value="${esc(fmtDec(s.d))}" placeholder="${du}"
-        oninput="liveUpdateCardioField(${bIdx},${sIdx},'d',this.value)"
+        oninput="updateCardioField(${bIdx},${sIdx},'d',this.value)"
         onchange="updateCardioField(${bIdx},${sIdx},'d',this.value)" />
       <span class="unit-lbl">${du}</span>
     `);
@@ -857,8 +850,8 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
     }
     extraInputsHtml += `
       <div class="cardio-sub-inputs">
-        ${m.inc ? `<span class="unit-lbl">Pend.</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.inc))}" placeholder="0" oninput="liveUpdateCardioField(${bIdx},${sIdx},'inc',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'inc',this.value)" /><span class="unit-lbl">%</span>` : ''}
-        ${m.spd ? `<span class="unit-lbl" style="${m.inc?'margin-left:4px':''}">Vel.</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.spd))}" placeholder="${spdCalcHint || '0,0'}" oninput="liveUpdateCardioField(${bIdx},${sIdx},'spd',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'spd',this.value)" /><span class="unit-lbl">km/h</span>` : ''}
+        ${m.inc ? `<span class="unit-lbl">Pend.</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.inc))}" placeholder="0" oninput="updateCardioField(${bIdx},${sIdx},'inc',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'inc',this.value)" /><span class="unit-lbl">%</span>` : ''}
+        ${m.spd ? `<span class="unit-lbl" style="${m.inc?'margin-left:4px':''}">Vel.</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.spd))}" placeholder="${spdCalcHint || '0,0'}" oninput="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'spd',this.value)" /><span class="unit-lbl">km/h</span>` : ''}
       </div>
     `;
   }
@@ -921,6 +914,16 @@ function renderExHistoryFooterHtml(exName, cfg) {
   `;
 }
 
+function getCardMoveFlags(dayBlocks, firstIdx, lastIdx, blockPhase) {
+  if (!state.settings.groupWarmupStretch) {
+    return { canMoveUp: firstIdx > 0, canMoveDown: lastIdx < dayBlocks.length - 1 };
+  }
+  return {
+    canMoveUp: blockPhase !== 'warmup' || dayBlocks.findIndex(b => getBlockPhase(b) === 'warmup') !== firstIdx,
+    canMoveDown: blockPhase !== 'sport' || dayBlocks.map(b => getBlockPhase(b)).lastIndexOf('sport') !== lastIdx
+  };
+}
+
 function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
   const col = getSupersetColor(ssKey);
   const members = groupIdxs.map(i => ({ bIdx: i, block: dayBlocks[i], cfg: state.exercises[dayBlocks[i].ex] || { name: dayBlocks[i].ex, cat: 'Espalda', type: 'wr' } }));
@@ -931,12 +934,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
   const firstIdx = groupIdxs[0];
   const lastIdx = groupIdxs[groupIdxs.length - 1];
   const blockPhase = getBlockPhase(dayBlocks[firstIdx]);
-  const canMoveUp = !state.settings.groupWarmupStretch
-    ? firstIdx > 0
-    : (blockPhase !== 'warmup' || dayBlocks.findIndex(b => getBlockPhase(b) === 'warmup') !== firstIdx);
-  const canMoveDown = !state.settings.groupWarmupStretch
-    ? lastIdx < dayBlocks.length - 1
-    : (blockPhase !== 'sport' || dayBlocks.map(b => getBlockPhase(b)).lastIndexOf('sport') !== lastIdx);
+  const { canMoveUp, canMoveDown } = getCardMoveFlags(dayBlocks, firstIdx, lastIdx, blockPhase);
   const titleNames = members.map(m => m.block.ex).join(' + ');
 
   if (isCollapsed) {
@@ -1067,12 +1065,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
   const isSport = blockPhase === 'sport';
   const hasPrInBlock = block.sets.some(s => s.done && s.pr);
 
-  const canMoveUp = !state.settings.groupWarmupStretch
-    ? bIdx > 0
-    : (blockPhase !== 'warmup' || dayBlocks.findIndex(b => getBlockPhase(b) === 'warmup') !== bIdx);
-  const canMoveDown = !state.settings.groupWarmupStretch
-    ? bIdx < totalBlocks - 1
-    : (blockPhase !== 'sport' || dayBlocks.map(b => getBlockPhase(b)).lastIndexOf('sport') !== bIdx);
+  const { canMoveUp, canMoveDown } = getCardMoveFlags(dayBlocks, bIdx, bIdx, blockPhase);
 
   if (isCollapsed) {
     const doneCnt = block.sets.filter(s => s.done).length;
@@ -1110,9 +1103,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
         </div>
       `;
     } else if (!block.endTs) {
-      const sec = Math.max(0, Math.floor((Date.now() - block.startTs) / 1000));
-      const h = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60), ss = sec % 60;
-      const cTxt = h > 0 ? `${h}:${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}` : `${String(mm).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+      const cTxt = formatElapsedClock((Date.now() - block.startTs) / 1000);
       sportTurnHtml = `
         <div class="sport-turn-bar running lock-guard">
           <button style="display:flex;align-items:center;gap:6px;text-align:left" onclick="openEditSportTimesModal(${bIdx})">
@@ -1221,19 +1212,9 @@ function setBlockSkipReason(bIdx, reasonKey) {
   const meta = getSkipReasonMeta(reasonKey);
   showToast(meta ? `Motivo: ${meta.label}` : 'Motivo quitado');
 }
-function cycleBlockSkipReason(bIdx) { openSkipReasonModal(bIdx); }
-
-function updateInlineBwTot() {}
 function updateInlineTimeUnit(bIdx, sIdx, sec) {
   const el = document.querySelector(`[data-tunit="${bIdx}_${sIdx}"]`);
   if (el) el.textContent = sec >= 3600 ? 'h:mm:ss' : 'm:ss';
-}
-function liveUpdateCardioField(bIdx, sIdx, field, val) {
-  const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
-  if (!s) return;
-  s[field] = parseDec(val);
-  markDayUpdated(currentDate);
-  persistState();
 }
 function updateCardioField(bIdx, sIdx, field, val) {
   const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
@@ -1310,7 +1291,6 @@ function applyQuickStep(delta) {
     const next = Math.max(0, Math.round((cur + delta) * 100) / 100);
     ctx.inputEl.value = fmtDec(next);
     s.w = next;
-    updateInlineBwTot(ctx.bIdx, ctx.sIdx);
     markDayUpdated(currentDate);
     persistState();
     offerPropagateIfRemaining(ctx.bIdx, ctx.sIdx, 'w', next);
@@ -1420,10 +1400,7 @@ function liveUpdateSetField(bIdx, sIdx, field, rawVal) {
   if (!s) return;
   if (field === 'w') {
     const parsed = parseDec(rawVal);
-    if (rawVal === '' || parsed != null) {
-      s.w = parsed;
-      updateInlineBwTot(bIdx, sIdx);
-    }
+    if (rawVal === '' || parsed != null) s.w = parsed;
   } else if (field === 'r') {
     s.r = rawVal === '' ? null : parseInt(rawVal, 10);
   } else if (field === 'grade') {
@@ -1439,7 +1416,6 @@ function commitSetField(bIdx, sIdx, field, rawVal) {
   if (field === 'w') {
     val = parseDec(rawVal);
     s.w = val;
-    updateInlineBwTot(bIdx, sIdx);
   } else if (field === 'r') {
     val = rawVal === '' ? null : parseInt(rawVal, 10);
     s.r = val;
@@ -1461,8 +1437,6 @@ function updateSetField(bIdx, sIdx, field, val, selectEl = null) {
   }
   markDayUpdated(currentDate);
   persistState();
-  if (field === 'w') { updateInlineBwTot(bIdx, sIdx); offerPropagateIfRemaining(bIdx, sIdx, field, val); }
-  else if (field === 'r') offerPropagateIfRemaining(bIdx, sIdx, field, val);
 }
 function liveUpdateUniReps(bIdx, sIdx, side, val) {
   const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
@@ -1751,16 +1725,9 @@ function moveBlock(bIdx, dir) {
 
   const movingUnit = units[uPos];
 
-  if (dir < 0 && uPos > 0) {
-    [units[uPos], units[uPos - 1]] = [units[uPos - 1], units[uPos]];
-    const reorderedPhaseBlocks = units.flat().map(i => arr[i]);
-    const phaseSet = new Set(sameIdxs);
-    let ptr = 0;
-    for (let i = 0; i < arr.length; i++) {
-      if (phaseSet.has(i)) arr[i] = reorderedPhaseBlocks[ptr++];
-    }
-  } else if (dir > 0 && uPos < units.length - 1) {
-    [units[uPos], units[uPos + 1]] = [units[uPos + 1], units[uPos]];
+  const targetPos = uPos + dir;
+  if (targetPos >= 0 && targetPos < units.length) {
+    [units[uPos], units[targetPos]] = [units[targetPos], units[uPos]];
     const reorderedPhaseBlocks = units.flat().map(i => arr[i]);
     const phaseSet = new Set(sameIdxs);
     let ptr = 0;
