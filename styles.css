@@ -818,9 +818,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   touch-action: none; cursor: grab; user-select: none;
 }
 .drag-handle:active { color: var(--text); background: var(--surface2); cursor: grabbing; }
-.ex-card.dragging-card, .rt-edit-item.dragging-card { opacity: .35; border-style: dashed; border-color: var(--blue); }
-.ex-card.drag-over-before, .rt-edit-item.drag-over-before { box-shadow: 0 -3px 0 0 var(--blue); }
-.ex-card.drag-over-after, .rt-edit-item.drag-over-after { box-shadow: 0 3px 0 0 var(--blue); }
+.ex-card.dragging-card, .rt-edit-item.dragging-card, .ss-ord-item.dragging-card { opacity: .35; border-style: dashed; border-color: var(--blue); }
+.ex-card.drag-over-before, .rt-edit-item.drag-over-before, .ss-ord-item.drag-over-before { box-shadow: 0 -3px 0 0 var(--blue); }
+.ex-card.drag-over-after, .rt-edit-item.drag-over-after, .ss-ord-item.drag-over-after { box-shadow: 0 3px 0 0 var(--blue); }
 .phase-head.phase-drop-hover { border-color: var(--blue); background: rgba(59,130,246,.14); }
 .drag-ghost {
   position: fixed; z-index: 980; pointer-events: none; opacity: .92;

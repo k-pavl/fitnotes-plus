@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15.1 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.15.2 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -538,14 +538,11 @@ function openSupersetGroupMenu(ssKey) {
     <div style="margin-bottom:10px">
       <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:5px">Orden interno (${idxs.length} ejercicios)</div>
       ${idxs.map((bIdx, pos) => `
-        <div class="list-item" style="border-left:3px solid ${col};padding:8px 10px">
+        <div class="list-item ss-ord-item" data-sspos="${pos}" style="border-left:3px solid ${col};padding:8px 10px;gap:8px;justify-content:flex-start">
+          <button class="drag-handle" onpointerdown="startSupersetMemberDrag(event, ${jsArg(ssKey)}, ${pos})" title="Arrastrar para reordenar">≡</button>
           <div style="min-width:0;flex:1">
             <div style="font-weight:700;font-size:13px">${esc(ssKey)}${pos + 1} · ${esc(blocks[bIdx].ex)}</div>
             <div style="font-size:11px;color:var(--muted)">${blocks[bIdx].sets.length} series</div>
-          </div>
-          <div style="display:flex;gap:4px">
-            <button class="ex-tbtn" onclick="moveSupersetMember(${jsArg(ssKey)},${pos},-1)" ${pos > 0 ? '' : 'disabled'} title="Subir en la ronda">↑</button>
-            <button class="ex-tbtn" onclick="moveSupersetMember(${jsArg(ssKey)},${pos},1)" ${pos < idxs.length - 1 ? '' : 'disabled'} title="Bajar en la ronda">↓</button>
           </div>
         </div>
       `).join('')}
@@ -567,20 +564,6 @@ function openSupersetGroupMenu(ssKey) {
       <span>✕</span>
     </button>
   `, { key: `ssGroup_${ssKey}`, icon: 'link', iconColor: col, reopen: () => openSupersetGroupMenu(ssKey) });
-}
-
-function moveSupersetMember(ssKey, pos, dir) {
-  const blocks = state.workouts[currentDate] || [];
-  bringSupersetTogether(blocks, ssKey);
-  const idxs = blocks.map((b, i) => b.ss === ssKey ? i : -1).filter(i => i >= 0);
-  const target = pos + dir;
-  if (pos < 0 || target < 0 || target >= idxs.length) return;
-  const iA = idxs[pos], iB = idxs[target];
-  [blocks[iA], blocks[iB]] = [blocks[iB], blocks[iA]];
-  markDayUpdated(currentDate);
-  persistState();
-  renderWorkoutView();
-  openSupersetGroupMenu(ssKey);
 }
 
 function openSupersetAddMemberModal(ssKey) {
@@ -914,16 +897,6 @@ function renderExHistoryFooterHtml(exName, cfg) {
   `;
 }
 
-function getCardMoveFlags(dayBlocks, firstIdx, lastIdx, blockPhase) {
-  if (!state.settings.groupWarmupStretch) {
-    return { canMoveUp: firstIdx > 0, canMoveDown: lastIdx < dayBlocks.length - 1 };
-  }
-  return {
-    canMoveUp: blockPhase !== 'warmup' || dayBlocks.findIndex(b => getBlockPhase(b) === 'warmup') !== firstIdx,
-    canMoveDown: blockPhase !== 'sport' || dayBlocks.map(b => getBlockPhase(b)).lastIndexOf('sport') !== lastIdx
-  };
-}
-
 function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
   const col = getSupersetColor(ssKey);
   const members = groupIdxs.map(i => ({ bIdx: i, block: dayBlocks[i], cfg: state.exercises[dayBlocks[i].ex] || { name: dayBlocks[i].ex, cat: 'Espalda', type: 'wr' } }));
@@ -934,7 +907,6 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
   const firstIdx = groupIdxs[0];
   const lastIdx = groupIdxs[groupIdxs.length - 1];
   const blockPhase = getBlockPhase(dayBlocks[firstIdx]);
-  const { canMoveUp, canMoveDown } = getCardMoveFlags(dayBlocks, firstIdx, lastIdx, blockPhase);
   const titleNames = members.map(m => m.block.ex).join(' + ');
 
   if (isCollapsed) {
@@ -951,8 +923,6 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
             <span class="ex-collapsed-meta">${allDone ? '✓ ' : ''}${dn}/${tot}</span>
           </button>
           <div class="ex-tools lock-guard">
-            <button class="ex-tbtn" onclick="moveBlock(${firstIdx},-1)" ${canMoveUp ? '' : 'disabled'} title="Subir superserie">↑</button>
-            <button class="ex-tbtn" onclick="moveBlock(${firstIdx},1)" ${canMoveDown ? '' : 'disabled'} title="Bajar superserie">↓</button>
             <button class="ex-tbtn ss-active" style="--ss-color:${col}" onclick="openSupersetGroupMenu(${jsArg(ssKey)})" title="Opciones de superserie">${svgIcon('link', 14, col)}</button>
           </div>
         </div>
@@ -1024,8 +994,6 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
             </button>
           </div>
           <div class="ex-tools lock-guard">
-            <button class="ex-tbtn" onclick="moveBlock(${firstIdx},-1)" ${canMoveUp ? '' : 'disabled'} title="Subir superserie">↑</button>
-            <button class="ex-tbtn" onclick="moveBlock(${firstIdx},1)" ${canMoveDown ? '' : 'disabled'} title="Bajar superserie">↓</button>
             <button class="ex-tbtn ss-active" style="--ss-color:${col}" onclick="openSupersetGroupMenu(${jsArg(ssKey)})" title="Opciones de la superserie">${svgIcon('link', 14, col)}</button>
           </div>
         </div>
@@ -1065,7 +1033,6 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
   const isSport = blockPhase === 'sport';
   const hasPrInBlock = block.sets.some(s => s.done && s.pr);
 
-  const { canMoveUp, canMoveDown } = getCardMoveFlags(dayBlocks, bIdx, bIdx, blockPhase);
 
   if (isCollapsed) {
     const doneCnt = block.sets.filter(s => s.done).length;
@@ -1084,8 +1051,6 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
             <span class="ex-collapsed-meta">${allDone ? '✓ ' : ''}${doneCnt}/${block.sets.length}${spTimeTxt}</span>
           </button>
           <div class="ex-tools lock-guard">
-            <button class="ex-tbtn" onclick="moveBlock(${bIdx},-1)" ${canMoveUp ? '' : 'disabled'} title="Subir">↑</button>
-            <button class="ex-tbtn" onclick="moveBlock(${bIdx},1)" ${canMoveDown ? '' : 'disabled'} title="Bajar">↓</button>
             <button class="ex-tbtn" onclick="openCardActionsModal(${bIdx})" title="Más opciones">⋮</button>
           </div>
         </div>
@@ -1154,8 +1119,6 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
             </div>
           </div>
           <div class="ex-tools lock-guard">
-            <button class="ex-tbtn" onclick="moveBlock(${bIdx},-1)" ${canMoveUp ? '' : 'disabled'} title="${ssMeta && ssMeta.size >= 2 ? 'Subir superserie en bloque' : 'Subir'}">↑</button>
-            <button class="ex-tbtn" onclick="moveBlock(${bIdx},1)" ${canMoveDown ? '' : 'disabled'} title="${ssMeta && ssMeta.size >= 2 ? 'Bajar superserie en bloque' : 'Bajar'}">↓</button>
             <button class="ex-tbtn" onclick="openCardActionsModal(${bIdx})" title="Más opciones">⋮</button>
           </div>
         </div>
@@ -1674,95 +1637,6 @@ function addWarmupSetsToBlock(bIdx) {
 }
 
 /* ---- Move Block (moves supersets as a single cohesive unit!) ---- */
-function moveBlock(bIdx, dir) {
-  const now = Date.now();
-  if (now - _lastMoveBlockTs < 220) return;
-  _lastMoveBlockTs = now;
-  const arr = state.workouts[currentDate];
-  if (!arr || !arr[bIdx]) return;
-
-  const ssKey = arr[bIdx].ss || null;
-  if (ssKey) bringSupersetTogether(arr, ssKey);
-  const curPhase = getBlockPhase(arr[bIdx]);
-
-  // Build ordered list of visual units (each superset = 1 unit, each standalone = 1 unit)
-  const buildUnits = (indices) => {
-    const units = [];
-    const seenSS = new Set();
-    indices.forEach(idx => {
-      const ssk = arr[idx].ss;
-      if (ssk) {
-        if (seenSS.has(ssk)) return;
-        seenSS.add(ssk);
-        const grp = indices.filter(i => arr[i].ss === ssk);
-        units.push(grp);
-      } else {
-        units.push([idx]);
-      }
-    });
-    return units;
-  };
-
-  if (!state.settings.groupWarmupStretch) {
-    const allIdxs = arr.map((_, i) => i);
-    const units = buildUnits(allIdxs);
-    const uPos = units.findIndex(u => u.includes(bIdx));
-    const targetPos = uPos + dir;
-    if (uPos < 0 || targetPos < 0 || targetPos >= units.length) return;
-    [units[uPos], units[targetPos]] = [units[targetPos], units[uPos]];
-    const rebuilt = units.flat().map(i => arr[i]);
-    arr.splice(0, arr.length, ...rebuilt);
-    persistState();
-    renderWorkoutView();
-    return;
-  }
-
-  const sameIdxs = [];
-  arr.forEach((b, i) => { if (getBlockPhase(b) === curPhase) sameIdxs.push(i); });
-  const units = buildUnits(sameIdxs);
-  const uPos = units.findIndex(u => u.includes(bIdx));
-  if (uPos < 0) return;
-
-  const movingUnit = units[uPos];
-
-  const targetPos = uPos + dir;
-  if (targetPos >= 0 && targetPos < units.length) {
-    [units[uPos], units[targetPos]] = [units[targetPos], units[uPos]];
-    const reorderedPhaseBlocks = units.flat().map(i => arr[i]);
-    const phaseSet = new Set(sameIdxs);
-    let ptr = 0;
-    for (let i = 0; i < arr.length; i++) {
-      if (phaseSet.has(i)) arr[i] = reorderedPhaseBlocks[ptr++];
-    }
-  } else {
-    // Cross to previous or next phase with the ENTIRE unit (including all superset members!)
-    const pIdx = PHASE_LIST.indexOf(curPhase);
-    const nextPIdx = pIdx + dir;
-    if (nextPIdx < 0 || nextPIdx >= PHASE_LIST.length) return;
-    const newPhase = PHASE_LIST[nextPIdx];
-    const movingSet = new Set(movingUnit);
-    const movedBlocks = movingUnit.map(i => {
-      arr[i].phase = newPhase;
-      return arr[i];
-    });
-    const remaining = arr.filter((_, i) => !movingSet.has(i));
-    if (dir < 0) {
-      let lastInTarget = -1;
-      remaining.forEach((b, i) => { if (getBlockPhase(b) === newPhase) lastInTarget = i; });
-      if (lastInTarget >= 0) remaining.splice(lastInTarget + 1, 0, ...movedBlocks);
-      else remaining.unshift(...movedBlocks);
-    } else {
-      const firstInTarget = remaining.findIndex(b => getBlockPhase(b) === newPhase);
-      if (firstInTarget >= 0) remaining.splice(firstInTarget, 0, ...movedBlocks);
-      else remaining.push(...movedBlocks);
-    }
-    arr.splice(0, arr.length, ...remaining);
-    showToast(`Movido a ${PHASE_META[newPhase].label}`);
-  }
-  persistState();
-  renderWorkoutView();
-}
-
 /* ---- Pointer-Events Drag & Drop Reordering (Android Touch + Mac Mouse) ---- */
 let _dragState = null;
 
@@ -1966,6 +1840,71 @@ function startRoutineItemDrag(ev, idx) {
       if (pos === 'after') ins++;
       editingRoutineDraft.items.splice(ins, 0, moved);
       renderRoutineEditorModal();
+    }
+  };
+  window.addEventListener('pointermove', onMove, { passive: false });
+  window.addEventListener('pointerup', onEnd);
+  window.addEventListener('pointercancel', onEnd);
+}
+
+function startSupersetMemberDrag(ev, ssKey, pos) {
+  const blocks = state.workouts[currentDate] || [];
+  bringSupersetTogether(blocks, ssKey);
+  const idxs = blocks.map((b, i) => b.ss === ssKey ? i : -1).filter(i => i >= 0);
+  if (!idxs[pos] && idxs[pos] !== 0) return;
+  if (ev.button && ev.button !== 0) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const rowEl = ev.currentTarget.closest('.ss-ord-item');
+  if (!rowEl) return;
+  const rect = rowEl.getBoundingClientRect();
+  const ghost = document.createElement('div');
+  ghost.className = 'drag-ghost';
+  ghost.textContent = '≡ ' + blocks[idxs[pos]].ex;
+  ghost.style.left = Math.max(8, rect.left) + 'px';
+  ghost.style.top = (ev.clientY - 20) + 'px';
+  document.body.appendChild(ghost);
+  rowEl.classList.add('dragging-card');
+
+  let targetPos = pos, side = 'after';
+  const onMove = (e) => {
+    ghost.style.top = (e.clientY - 20) + 'px';
+    document.querySelectorAll('.ss-ord-item.drag-over-before,.ss-ord-item.drag-over-after').forEach(el => {
+      el.classList.remove('drag-over-before', 'drag-over-after');
+    });
+    const rows = Array.from(document.querySelectorAll('#modalBody .ss-ord-item'));
+    for (const r of rows) {
+      if (r === rowEl) continue;
+      const b = r.getBoundingClientRect();
+      if (e.clientY >= b.top - 6 && e.clientY <= b.bottom + 6) {
+        const mid = b.top + b.height / 2;
+        side = e.clientY < mid ? 'before' : 'after';
+        targetPos = parseInt(r.dataset.sspos, 10);
+        r.classList.add(side === 'before' ? 'drag-over-before' : 'drag-over-after');
+        break;
+      }
+    }
+  };
+  const onEnd = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onEnd);
+    window.removeEventListener('pointercancel', onEnd);
+    ghost.remove();
+    rowEl.classList.remove('dragging-card');
+    document.querySelectorAll('.ss-ord-item.drag-over-before,.ss-ord-item.drag-over-after').forEach(el => {
+      el.classList.remove('drag-over-before', 'drag-over-after');
+    });
+    if (targetPos !== pos && targetPos >= 0 && targetPos < idxs.length) {
+      const curMembers = idxs.map(i => blocks[i]);
+      const [moved] = curMembers.splice(pos, 1);
+      let ins = targetPos > pos ? targetPos - 1 : targetPos;
+      if (side === 'after') ins++;
+      curMembers.splice(ins, 0, moved);
+      idxs.forEach((bIdx, k) => { blocks[bIdx] = curMembers[k]; });
+      markDayUpdated(currentDate);
+      persistState();
+      renderWorkoutView();
+      openSupersetGroupMenu(ssKey);
     }
   };
   window.addEventListener('pointermove', onMove, { passive: false });

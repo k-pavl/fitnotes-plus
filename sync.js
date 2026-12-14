@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15.1 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.15.2 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -118,7 +118,7 @@ function renderSettingsView() {
         </div>
       </div>
       <div class="version-foot">
-        FitNotes+ v2.15.1 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+        FitNotes+ v2.15.2 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
       </div>
     `;
   }
@@ -134,6 +134,15 @@ function renderSettingsView() {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.15.2',
+      items: [
+        'Botón de Google Drive en la barra superior: ahora siempre sube a la nube en 1 toque cuando Drive ya está configurado (solo abre Ajustes si está en modo Local).',
+        'Versión en la barra superior como texto fijo (el historial de cambios queda únicamente en Ajustes → Ver historial de versiones).',
+        'Íconos de acceso a Modo entrenamiento (barra superior y barra de descanso) en amarillo claro (#fcd34d), manteniendo los indicadores Auto / manos libres en cian.',
+        'Reordenamiento unificado 100 % con arrastre (≡): se quitaron todas las flechas ↑ / ↓ de tarjetas de sesión, editor de rutinas y orden interno de superseries.'
+      ]
+    },
     {
       v: 'v2.15.1',
       items: [
@@ -442,7 +451,7 @@ function updateSyncBadge(status, text) {
 }
 
 function onSyncPillClick() {
-  if (state?.settings?.driveClientId && hasDrivePendingChanges) {
+  if (state?.settings?.driveClientId) {
     connectAndSyncDrive('push');
   } else {
     switchTab('settings');

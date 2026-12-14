@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15.1 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.15.2 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;

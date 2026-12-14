@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15.1 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.15.2 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -811,7 +811,7 @@ function renderRestBarHtml() {
         <button class="rb-btn" id="rbMinusBtn" onclick="adjustTimer(-15)">−15s</button>
         <button class="rb-btn" id="rbPlusBtn" onclick="adjustTimer(15)">+15s</button>
         <button class="rb-btn" id="rbPauseBtn" style="display:none" onclick="toggleTimerPause()">⏸</button>
-        <button class="rb-btn" onclick="enterOledSleep()" title="Modo entrenamiento">${svgIcon('bolt', 14)}</button>
+        <button class="rb-btn" onclick="enterOledSleep()" title="Modo entrenamiento">${svgIcon('bolt', 14, '#fcd34d')}</button>
         <button class="rb-btn go" id="rbGoBtn" onclick="startNextSetFromTimer()">▶ Arranqué serie</button>
       </div>
     </div>

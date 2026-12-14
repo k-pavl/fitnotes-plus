@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15.1 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.15.2 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -1075,8 +1075,6 @@ function renderRoutineEditorModal() {
             <span style="min-width:22px;text-align:center;font-weight:700;font-size:12.5px">${it.sets.length}s</span>
             <button class="ex-tbtn" onclick="changeDraftSets(${idx},1)" title="Más series">+</button>
             <div style="margin-left:auto;display:flex;gap:4px">
-              <button class="ex-tbtn" onclick="moveDraftEx(${idx},-1)" ${idx > 0 ? '' : 'disabled'} title="Subir">↑</button>
-              <button class="ex-tbtn" onclick="moveDraftEx(${idx},1)" ${idx < d.items.length - 1 ? '' : 'disabled'} title="Bajar">↓</button>
               <button class="ex-tbtn" onclick="editingRoutineDraft.items.splice(${idx},1);renderRoutineEditorModal();" title="Quitar">✕</button>
             </div>
           </div>
@@ -1160,14 +1158,6 @@ function changeDraftSets(idx, delta) {
   const it = editingRoutineDraft.items[idx];
   if (delta < 0 && it.sets.length > 1) it.sets.pop();
   else if (delta > 0 && it.sets.length < 15) it.sets.push({ ...(it.sets[it.sets.length - 1] || { w: 0, r: 10 }) });
-  renderRoutineEditorModal();
-}
-
-function moveDraftEx(idx, dir) {
-  const arr = editingRoutineDraft.items;
-  const t = idx + dir;
-  if (t < 0 || t >= arr.length) return;
-  [arr[idx], arr[t]] = [arr[t], arr[idx]];
   renderRoutineEditorModal();
 }
 
