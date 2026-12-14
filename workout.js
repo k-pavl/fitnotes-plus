@@ -1,4 +1,4 @@
-/* FitNotes+ v2.14 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.15 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -76,7 +76,7 @@ function renderWorkoutView() {
         <div style="font-size:14px;font-weight:800;margin-bottom:8px;">FitNotes+ · Datos locales</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <label class="chip-btn green" style="cursor:pointer;padding:9px 12px">
-            ⬆ Cargar mi historial (.json)
+            ${svgIcon('upload', 14)} Cargar mi historial (.json)
             <input type="file" accept=".json,application/json" style="display:none" onchange="restoreBackupJSON(this)" />
           </label>
           <button class="chip-btn blue" style="padding:9px 12px" onclick="openAddExerciseModal('auto')">+ Empezar desde cero</button>
@@ -87,7 +87,7 @@ function renderWorkoutView() {
 
   const dayNote = state.dayMeta?.[currentDate]?.note || '';
   if (dayNote) {
-    html += `<button class="day-note-banner" onclick="openDayNoteModal('${currentDate}')"><span>📝 ${esc(dayNote)}</span><span style="flex:0;color:var(--muted);font-size:11px">✎</span></button>`;
+    html += `<button class="day-note-banner" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)}<span>${esc(dayNote)}</span><span style="flex:0;color:var(--muted);display:inline-flex">${svgIcon('edit', 13)}</span></button>`;
   }
 
   if (!blocks.length) {
@@ -114,9 +114,9 @@ function renderWorkoutView() {
         ` : ''}
         <div class="ds-actions" style="margin-top:10px">
           <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
-          <button class="chip-btn" onclick="openCopyDayModal()">⎘ Copiar día</button>
-          <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">📝 Nota</button>
-          ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()">↪ Pendientes a Extras</button>` : ''}
+          <button class="chip-btn" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar día</button>
+          <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
+          ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()">${svgIcon('pending_pull', 14)} Pendientes a Extras</button>` : ''}
         </div>
       </div>
     `;
@@ -154,12 +154,12 @@ function renderWorkoutView() {
       <div class="ds-prog"><div class="ds-prog-fill" style="width:${pct}%"></div></div>
       <div class="ds-actions lock-guard">
         <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
-        <button class="chip-btn" onclick="openCopyDayModal()">⎘ Copiar día</button>
-        <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">📝 Nota</button>
-        <button class="chip-btn green" onclick="openLoadRoutineModal()">📋 Cargar rutina</button>
-        ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()" title="Elegir ejercicios pendientes de tu última sesión y mandarlos a Extras">↪ Pendientes a Extras</button>` : ''}
+        <button class="chip-btn" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar día</button>
+        <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
+        <button class="chip-btn green" onclick="openLoadRoutineModal()">${svgIcon('routines', 14)} Cargar rutina</button>
+        ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()" title="Elegir ejercicios pendientes de tu última sesión y mandarlos a Extras">${svgIcon('pending_pull', 14)} Pendientes a Extras</button>` : ''}
         ${totalSets && state.routines.length ? `<button class="chip-btn blue" onclick="openUpdateTemplateModal()" title="${linkedRt ? 'Actualizar ' + esc(linkedRt.name) : 'Actualizar rutina existente'}">↻ Actualizar rutina</button>` : ''}
-        ${totalSets ? `<button class="chip-btn amber" onclick="saveDayAsRoutine()">★ Guardar nueva rutina</button>` : ''}
+        ${totalSets ? `<button class="chip-btn amber" onclick="saveDayAsRoutine()">${svgIcon('star', 14)} Guardar nueva rutina</button>` : ''}
       </div>
     </div>
   `;
@@ -201,7 +201,7 @@ function renderPhaseSection(pKey, indices, blocks) {
       <div class="phase-head" data-phase="${pKey}" style="--phase-color:${pm.color}">
         <button class="phase-head-btn" onclick="togglePhaseCollapse('${pKey}', ${isCol ? 'true' : 'false'})">
           <span>${isCol ? '▸' : '▾'}</span>
-          <span>${pm.icon} ${pm.label}</span>
+          ${phaseIcon(pKey, 15)}<span>${pm.label}</span>
           <span class="phase-badge" style="color:${allSecDone ? 'var(--green)' : 'var(--muted)'}">${indices.length ? `${dn}/${tot}${allSecDone ? ' ✓' : ''}` : '0'}</span>
         </button>
         <div style="display:flex;gap:5px;align-items:center" class="lock-guard">
@@ -230,7 +230,7 @@ function openPhasePickerModal(bIdx) {
       ${PHASE_LIST.map(p => {
         const pm = PHASE_META[p];
         return `<button class="list-item" style="width:100%;border-left:4px solid ${pm.color};${cur===p?'border-color:'+pm.color+';background:var(--surface3)':''}" onclick="setBlockPhase(${bIdx},'${p}')">
-          <span style="font-weight:700">${pm.icon} ${pm.label}</span>
+          <span style="font-weight:700;display:inline-flex;align-items:center;gap:7px">${phaseIcon(p, 15)}<span>${pm.label}</span></span>
           <span style="font-size:12px;color:${cur===p?'var(--green)':'var(--muted)'}">${cur===p?'✓ Actual':'Mover acá ›'}</span>
         </button>`;
       }).join('')}
@@ -431,7 +431,7 @@ function openCardActionsModal(bIdx) {
         </button>
       ` : ''}
       <button class="menu-sheet-btn" onclick="openExerciseHistoryModal(${jsArg(block.ex)})">
-        <span>📈 Historial y progreso</span>
+        <span>${svgIcon('trend', 15)} Historial y progreso</span>
         <span style="color:var(--muted)">›</span>
       </button>
       <button class="menu-sheet-btn" onclick="unlinkFromSuperset(${bIdx})">
@@ -440,11 +440,11 @@ function openCardActionsModal(bIdx) {
       </button>
     ` : `
       <button class="menu-sheet-btn" onclick="openSupersetModal(${bIdx})">
-        <span>🔗 Armar superserie</span>
+        <span>${svgIcon('link', 15)} Armar superserie</span>
         <span style="color:var(--muted)">›</span>
       </button>
       <button class="menu-sheet-btn" onclick="openPhasePickerModal(${bIdx})">
-        <span>${pm.icon} Cambiar de sección (${pm.label})</span>
+        <span>${phaseIcon(ph, 15)} Cambiar de sección (${pm.label})</span>
         <span style="color:var(--muted)">›</span>
       </button>
     `}
@@ -453,11 +453,11 @@ function openCardActionsModal(bIdx) {
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="openExConfigModal(${jsArg(block.ex)})">
-      <span>⚙ Editar ejercicio en catálogo</span>
+      <span>${svgIcon('settings', 15)} Editar ejercicio en catálogo</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn danger" onclick="closeModal();removeBlock(${bIdx});">
-      <span>🗑 Quitar del día</span>
+      <span>${svgIcon('trash', 15)} Quitar del día</span>
       <span>✕</span>
     </button>
   `, { key: `cardAct_${bIdx}`, reopen: () => openCardActionsModal(bIdx) });
@@ -521,7 +521,7 @@ function addRoundToSuperset(ssKey) {
 function openSupersetAddSetMenu(ssKey) {
   const blocks = state.workouts[currentDate] || [];
   const idxs = blocks.map((b, i) => b.ss === ssKey ? i : -1).filter(i => i >= 0);
-  openModal(`🔗 Superserie ${ssKey} · Agregar serie`, `
+  openModal(`Superserie ${ssKey} · Agregar serie`, `
     ${idxs.map(bIdx => `
       <div class="list-item">
         <div style="font-weight:700;font-size:13px;min-width:0;flex:1">${esc(blocks[bIdx].ex)}</div>
@@ -531,7 +531,7 @@ function openSupersetAddSetMenu(ssKey) {
         </div>
       </div>
     `).join('')}
-  `);
+  `, { icon: 'link', iconColor: getSupersetColor(ssKey) });
 }
 
 function openSupersetGroupMenu(ssKey) {
@@ -541,7 +541,7 @@ function openSupersetGroupMenu(ssKey) {
   const col = getSupersetColor(ssKey);
   const ph = getBlockPhase(blocks[idxs[0]]);
   const pm = PHASE_META[ph];
-  openModal(`🔗 Superserie ${ssKey}`, `
+  openModal(`Superserie ${ssKey}`, `
     <div style="margin-bottom:10px">
       <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:5px">Orden interno (${idxs.length} ejercicios)</div>
       ${idxs.map((bIdx, pos) => `
@@ -562,18 +562,18 @@ function openSupersetGroupMenu(ssKey) {
       <span>›</span>
     </button>
     <button class="menu-sheet-btn" onclick="openSupersetPhasePickerModal(${jsArg(ssKey)})">
-      <span>${pm.icon} Mover superserie de sección (${pm.label})</span>
+      <span>${phaseIcon(ph, 15)} Mover superserie de sección (${pm.label})</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="dissolveSuperset(${jsArg(ssKey)})">
-      <span>⛓️‍💥 Desarmar superserie (dejar sueltos)</span>
+      <span>${svgIcon('unlink', 15)} Desarmar superserie (dejar sueltos)</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn danger" onclick="removeSupersetGroup(${jsArg(ssKey)})">
-      <span>🗑 Quitar superserie completa</span>
+      <span>${svgIcon('trash', 15)} Quitar superserie completa</span>
       <span>✕</span>
     </button>
-  `, { key: `ssGroup_${ssKey}`, reopen: () => openSupersetGroupMenu(ssKey) });
+  `, { key: `ssGroup_${ssKey}`, icon: 'link', iconColor: col, reopen: () => openSupersetGroupMenu(ssKey) });
 }
 
 function moveSupersetMember(ssKey, pos, dir) {
@@ -627,7 +627,7 @@ function renderSupersetCatalogList() {
     <div class="list-item" style="padding:8px 10px">
       <div style="min-width:0;flex:1">
         <div style="font-weight:700;font-size:12.5px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
-        <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ⏱ ${formatSec(resolveRestSec(e.rest, 90))}</div>
+        <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest, 90))}</div>
       </div>
       <button class="chip-btn green" style="padding:4px 9px;font-size:11px" onclick="addCatalogExToSuperset(${jsArg(e.name)},${jsArg(ssKey)})">+ Sumar</button>
     </div>
@@ -652,7 +652,7 @@ function addCatalogExToSuperset(exName, ssKey) {
   persistState();
   closeModal();
   renderAll();
-  showToast(`"${exName}" sumado a Superserie ${ssKey} 🔗`);
+  showToast(`"${exName}" sumado a Superserie ${ssKey} ✓`);
 }
 
 function openSupersetPhasePickerModal(ssKey) {
@@ -665,7 +665,7 @@ function openSupersetPhasePickerModal(ssKey) {
       ${PHASE_LIST.map(p => {
         const pm = PHASE_META[p];
         return `<button class="list-item" style="width:100%;border-left:4px solid ${pm.color};${cur===p?'border-color:'+pm.color+';background:var(--surface3)':''}" onclick="setSupersetPhase(${jsArg(ssKey)},'${p}')">
-          <span style="font-weight:700">${pm.icon} ${pm.label}</span>
+          <span style="font-weight:700;display:inline-flex;align-items:center;gap:7px">${phaseIcon(p, 15)}<span>${pm.label}</span></span>
           <span style="font-size:12px;color:${cur===p?'var(--green)':'var(--muted)'}">${cur===p?'✓ Actual':'Mover acá ›'}</span>
         </button>`;
       }).join('')}
@@ -712,8 +712,9 @@ function removeSupersetGroup(ssKey) {
     doRemove();
   } else {
     openConfirmModal({
-      title: `🗑 Quitar Superserie ${ssKey}`,
-      message: `¿Quitar los ${members.length} ejercicios de la Superserie ${ssKey} del ${currentDate}? Tiene series ya marcadas como completadas.`,
+      title: `Quitar Superserie ${ssKey}`,
+      icon: 'trash',
+      message: `¿Quitar los ${members.length} ejercicios de la Superserie ${ssKey} del ${formatDateDMY4(currentDate)}? Tiene series ya marcadas como completadas.`,
       confirmLabel: 'Quitar superserie',
       danger: true,
       onConfirm: doRemove
@@ -721,16 +722,12 @@ function removeSupersetGroup(ssKey) {
   }
 }
 
-function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, prev, opts = {}) {
+function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
   const m = getExMetrics(cfg);
-  const bwKg = getBodyweightForDate(currentDate);
   const effMode = state.settings.effortMode || 'RIR';
   const wu = 'kg';
   const du = getExDistUnit(cfg);
-  const bwMode = getExBwMode(cfg);
   const showRir = shouldShowRir(block, cfg);
-  const prevSet = prev && prev.sets[sIdx] ? prev.sets[sIdx] : (prev && prev.sets.length ? prev.sets[prev.sets.length-1] : null);
-  const prevTxt = prevSet ? `Ant: ${formatSetBrief(prevSet, cfg)}` : '';
   const st = s.st || 'E';
   let extraInputsHtml = '';
   const rowParts = [];
@@ -884,9 +881,6 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, prev, opts = {}) {
 
   const rowScale = (s.rir !== '' && s.rir != null) ? (getSetEffortScale(s) || effMode) : effMode;
   const rirOptions = rowScale === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '10', '9', '8', '7', '6'];
-  let bwTotalTxt = '';
-  if (m.w && bwMode === 'weighted') bwTotalTxt = `Total ${fmtDec(bwKg + (Number(s.w)||0), 1)}kg`;
-  else if (m.w && bwMode === 'assisted') bwTotalTxt = `Efectivo ${fmtDec(Math.max(0, bwKg - (Number(s.w)||0)), 1)}kg`;
 
   return `
     <div class="set-row ${showRir ? '' : 'no-rir'} ${s.done ? 'done' : ''} ${st === 'W' ? 'warmup' : ''}">
@@ -895,13 +889,6 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, prev, opts = {}) {
         ${opts.showExLabel ? `<div class="ss-ex-mini"><span class="cat-dot" style="background:${getCatColor(cfg.cat)}"></span><span>${esc(block.ex)}</span></div>` : ''}
         <div class="set-inputs">${rowParts.join('')}</div>
         ${extraInputsHtml}
-        <div class="set-sub">
-          ${s.done && s.pr ? `<span class="pr-badge">🏆 PR ${esc(s.pr)}</span>` : ''}
-          ${prevTxt ? `<span class="prev-ref">${esc(prevTxt)}</span>` : ''}
-          ${bwTotalTxt ? `<span class="bw-tot" data-bwtot="${bIdx}_${sIdx}">${bwTotalTxt}</span>` : ''}
-          ${s.com ? `<span class="comment-chip" onclick="openSetDetailModal(${bIdx},${sIdx})">💬 ${esc(s.com)}</span>` : ''}
-          <button style="color:var(--dim);font-size:11px;margin-left:auto" onclick="openSetDetailModal(${bIdx},${sIdx})" title="Detalles / borrar serie">•••</button>
-        </div>
       </div>
       ${showRir ? `
         <select class="rir-select ${s.rir ? 'has-val' : ''}" onchange="updateSetField(${bIdx},${sIdx},'rir',this.value,this)" title="${rowScale}">
@@ -909,6 +896,27 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, prev, opts = {}) {
         </select>
       ` : ''}
       <button class="check-btn ${s.done ? 'done' : ''}" onclick="toggleSetDone(${bIdx},${sIdx})" title="Marcar completada">${s.done ? '✓' : '○'}</button>
+      <div class="set-sub">
+        <div class="set-sub-tags">
+          ${s.done && s.pr ? `<span class="pr-badge">${svgIcon('trophy', 11)} PR ${esc(s.pr)}</span>` : ''}
+          ${s.com ? `<span class="comment-chip" onclick="openSetDetailModal(${bIdx},${sIdx})">${svgIcon('comment', 12)} <span>${esc(s.com)}</span></span>` : ''}
+        </div>
+        <button class="set-detail-btn" onclick="openSetDetailModal(${bIdx},${sIdx})" title="Detalles / borrar serie">•••</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderExHistoryFooterHtml(exName, cfg) {
+  const prevBest = getPreviousBestEffective(exName, currentDate);
+  const allMax = getAllTimeMaxEffective(exName);
+  if (!prevBest && !allMax) {
+    return `<div class="ex-hist-foot"><span style="color:var(--dim)">Sin historial previo</span></div>`;
+  }
+  return `
+    <div class="ex-hist-foot">
+      ${prevBest ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Última (${formatDateDM(prevBest.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(prevBest.set, cfg))}</span></div>` : ''}
+      ${allMax ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Máx (${formatDateDMY2(allMax.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(allMax.set, cfg))}</span></div>` : ''}
     </div>
   `;
 }
@@ -947,7 +955,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
           <div class="ex-tools lock-guard">
             <button class="ex-tbtn" onclick="moveBlock(${firstIdx},-1)" ${canMoveUp ? '' : 'disabled'} title="Subir superserie">↑</button>
             <button class="ex-tbtn" onclick="moveBlock(${firstIdx},1)" ${canMoveDown ? '' : 'disabled'} title="Bajar superserie">↓</button>
-            <button class="ex-tbtn ss-active" style="--ss-color:${col}" onclick="openSupersetGroupMenu(${jsArg(ssKey)})" title="Opciones de superserie">🔗</button>
+            <button class="ex-tbtn ss-active" style="--ss-color:${col}" onclick="openSupersetGroupMenu(${jsArg(ssKey)})" title="Opciones de superserie">${svgIcon('link', 14, col)}</button>
           </div>
         </div>
       </div>
@@ -955,8 +963,6 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
   }
 
   const sched = buildSupersetSchedule(groupIdxs, dayBlocks);
-  const prevMap = {};
-  members.forEach(m => { prevMap[m.bIdx] = getPreviousCompleted(m.block.ex, currentDate); });
   const restSec = getBlockRestSec(dayBlocks[lastIdx]);
 
   let roundsHtml = '';
@@ -965,20 +971,41 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
     roundsHtml += `<div class="ss-round-hdr">${lbl}</div>`;
     rnd.items.forEach(it => {
       const mObj = members.find(x => x.bIdx === it.bIdx);
-      roundsHtml += renderSingleSetRowHtml(mObj.block, it.bIdx, mObj.block.sets[it.sIdx], it.sIdx, mObj.cfg, prevMap[it.bIdx], { showExLabel: true });
+      roundsHtml += renderSingleSetRowHtml(mObj.block, it.bIdx, mObj.block.sets[it.sIdx], it.sIdx, mObj.cfg, { showExLabel: true });
     });
   });
 
   const membersHeaderHtml = members.map(m => {
     const mDone = m.block.sets.filter(s => s.done).length;
+    const mAllDone = m.block.sets.length > 0 && mDone === m.block.sets.length;
     const mHf = isExerciseHandsFree(m.cfg);
+    const mSkip = (!mAllDone && m.block.skipReason) ? getSkipReasonMeta(m.block.skipReason) : null;
     return `
-      <div class="ss-member-row">
-        <span class="cat-dot" style="background:${getCatColor(m.cfg.cat)}"></span>
-        <span class="ss-member-name">${esc(m.block.ex)}</span>
-        ${mHf ? '<span class="mini-tag auto-tag" style="padding:1px 5px;font-size:9.5px">⚡ Auto</span>' : ''}
-        <span class="ss-member-cnt">${mDone}/${m.block.sets.length}</span>
-        <button class="ss-member-menu-btn lock-guard" onclick="openCardActionsModal(${m.bIdx})" title="Opciones de ${esc(m.block.ex)}">⋮</button>
+      <div class="ss-member-item">
+        <div class="ss-member-row">
+          <span class="cat-dot" style="background:${getCatColor(m.cfg.cat)}"></span>
+          <span class="ss-member-name">${esc(m.block.ex)}</span>
+          ${mHf ? `<span class="mini-tag auto-tag" style="padding:1px 5px;font-size:9.5px">${svgIcon('bolt', 11)} Auto</span>` : ''}
+          <span class="ss-member-cnt">${mDone}/${m.block.sets.length}</span>
+          ${(!mAllDone && !mSkip) ? `<button class="ss-member-menu-btn lock-guard" onclick="openSkipReasonModal(${m.bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
+          <button class="ss-member-menu-btn lock-guard" onclick="openCardActionsModal(${m.bIdx})" title="Opciones de ${esc(m.block.ex)}">⋮</button>
+        </div>
+        ${mSkip ? `<div class="ss-member-skip-row">${renderSkipTagHtml(mSkip, { compact: true, size: 12, onclick: `openSkipReasonModal(${m.bIdx})` })}</div>` : ''}
+      </div>
+    `;
+  }).join('');
+
+  const ssHistGroupsHtml = members.map(m => {
+    const pb = getPreviousBestEffective(m.block.ex, currentDate);
+    const am = getAllTimeMaxEffective(m.block.ex);
+    return `
+      <div class="ss-hist-group">
+        <div class="ss-hist-ex"><span class="cat-dot" style="background:${getCatColor(m.cfg.cat)}"></span><span>${esc(m.block.ex)}</span></div>
+        ${(!pb && !am)
+          ? '<div style="color:var(--dim);padding-left:14px">Sin historial previo</div>'
+          : `${pb ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Última (${formatDateDM(pb.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(pb.set, m.cfg))}</span></div>` : ''}
+             ${am ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Máx (${formatDateDMY2(am.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(am.set, m.cfg))}</span></div>` : ''}`
+        }
       </div>
     `;
   }).join('');
@@ -991,17 +1018,17 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
           <div class="ex-title-wrap">
             <button class="ex-head-toggle" onclick="toggleSupersetCollapse(${jsArg(ssKey)})" title="Tocá para colapsar">
               <div class="ex-title">
-                <span class="mini-tag ss-tag" style="--ss-color:${col}">🔗 Superserie ${esc(ssKey)}</span>
+                <span class="mini-tag ss-tag" style="--ss-color:${col}">${svgIcon('link', 12, col)} Superserie ${esc(ssKey)}</span>
                 <span class="ex-chev">▾</span>
                 <span class="mini-tag">${dn}/${tot} ✓</span>
-                <span class="mini-tag rest-tag lock-guard" onclick="event.stopPropagation();openRestEditModal(${lastIdx})" title="Descanso al final de cada ronda">⏱ ${formatSec(restSec)}</span>
+                <span class="mini-tag rest-tag lock-guard" onclick="event.stopPropagation();openRestEditModal(${lastIdx})" title="Descanso al final de cada ronda">${svgIcon('stopwatch', 12)} ${formatSec(restSec)}</span>
               </div>
             </button>
           </div>
           <div class="ex-tools lock-guard">
             <button class="ex-tbtn" onclick="moveBlock(${firstIdx},-1)" ${canMoveUp ? '' : 'disabled'} title="Subir superserie">↑</button>
             <button class="ex-tbtn" onclick="moveBlock(${firstIdx},1)" ${canMoveDown ? '' : 'disabled'} title="Bajar superserie">↓</button>
-            <button class="ex-tbtn ss-active" style="--ss-color:${col}" onclick="openSupersetGroupMenu(${jsArg(ssKey)})" title="Opciones de la superserie">🔗</button>
+            <button class="ex-tbtn ss-active" style="--ss-color:${col}" onclick="openSupersetGroupMenu(${jsArg(ssKey)})" title="Opciones de la superserie">${svgIcon('link', 14, col)}</button>
           </div>
         </div>
         <div class="ss-members-list">${membersHeaderHtml}</div>
@@ -1013,9 +1040,10 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
           <button class="sm-link" onclick="openSupersetAddSetMenu(${jsArg(ssKey)})">+ Serie / Aprox.</button>
         </div>
         <div class="ex-foot-right">
-          ${restSec > 0 ? `<button class="sm-link lock-guard" onclick="startRestTimer(${restSec},${jsArg(dayBlocks[lastIdx].ex)},${lastIdx},false)">⏱ Descanso</button>` : ''}
+          ${restSec > 0 ? `<button class="sm-link lock-guard" onclick="startRestTimer(${restSec},${jsArg(dayBlocks[lastIdx].ex)},${lastIdx},false)">${svgIcon('stopwatch', 13)} Descanso</button>` : ''}
         </div>
       </div>
+      <div class="ex-hist-foot">${ssHistGroupsHtml}</div>
     </div>
   `;
 }
@@ -1035,7 +1063,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
   const blockRest = getBlockRestSec(block);
   const hideRestInSS = !!(ssMeta && ssMeta.size >= 2 && ssMeta.pos < ssMeta.size - 1);
   const readyUp = isReadyToProgress(block, cfg, prev);
-  const skipMeta = block.skipReason ? SKIP_REASONS.find(x => x.key === block.skipReason) : null;
+  const skipMeta = block.skipReason ? getSkipReasonMeta(block.skipReason) : null;
   const isSport = blockPhase === 'sport';
   const hasPrInBlock = block.sets.some(s => s.done && s.pr);
 
@@ -1058,7 +1086,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
               ${allDone ? '<span style="color:var(--green);font-weight:900">✓</span>' : '<span class="ex-chev">▸</span>'}
               <span class="cat-dot" style="background:${color}"></span>
               <span class="ex-collapsed-title">${esc(block.ex)}</span>
-              ${hasPrInBlock ? `<span class="pr-badge">🏆 PR</span>` : ''}
+              ${hasPrInBlock ? `<span class="pr-badge">${svgIcon('trophy', 11)} PR</span>` : ''}
             </div>
             <span class="ex-collapsed-meta">${allDone ? '✓ ' : ''}${doneCnt}/${block.sets.length}${spTimeTxt}</span>
           </button>
@@ -1071,10 +1099,6 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
       </div>
     `;
   }
-
-  const prevSummary = prev
-    ? `Última (${prev.date.slice(5)}): ${prev.sets.slice(0,4).map(s => formatSetBrief(s, cfg)).join(' · ')}${prev.sets.length>4?'…':''}`
-    : 'Sin historial previo';
 
   let sportTurnHtml = '';
   if (isSport) {
@@ -1092,7 +1116,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
       sportTurnHtml = `
         <div class="sport-turn-bar running lock-guard">
           <button style="display:flex;align-items:center;gap:6px;text-align:left" onclick="openEditSportTimesModal(${bIdx})">
-            <strong id="sportClock_${bIdx}" style="color:var(--green);font-variant-numeric:tabular-nums">⏱ ${cTxt}</strong>
+            <span style="display:inline-flex;align-items:center;gap:4px;color:var(--green);font-weight:800;font-variant-numeric:tabular-nums">${svgIcon('stopwatch', 13, '#10b981')}<strong id="sportClock_${bIdx}">${cTxt}</strong></span>
             <span style="color:var(--muted);font-size:11px">Inicio ${formatClockHHMM(block.startTs)}</span>
           </button>
           <button class="sb-btn finish" onclick="finishSportTurn(${bIdx})">⏹ Finalizar</button>
@@ -1103,13 +1127,13 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
       sportTurnHtml = `
         <div class="sport-turn-bar">
           <span>✓ <strong>${formatClockHHMM(block.startTs)} – ${formatClockHHMM(block.endTs)}</strong> (${durMin} min)</span>
-          <button class="sb-btn lock-guard" onclick="openEditSportTimesModal(${bIdx})">✎</button>
+          <button class="sb-btn lock-guard" onclick="openEditSportTimesModal(${bIdx})" title="Editar horario">${svgIcon('edit', 13)}</button>
         </div>
       `;
     }
   }
 
-  const setsHtml = block.sets.map((s, sIdx) => renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, prev, { showExLabel: false })).join('');
+  const setsHtml = block.sets.map((s, sIdx) => renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, { showExLabel: false })).join('');
 
   const isAuto = isExerciseHandsFree(cfg);
   return `
@@ -1127,15 +1151,15 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
               </div>
             </button>
             <div class="ex-badges">
-              ${ssMeta ? `<button class="mini-tag ss-tag lock-guard" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">🔗 ${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>` : ''}
+              ${ssMeta ? `<button class="mini-tag ss-tag lock-guard" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">${svgIcon('link', 11, ssMeta.color)} ${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>` : ''}
               <span class="mini-tag">${esc(cfg.cat)}</span>
-              ${!hideRestInSS ? `<button class="mini-tag rest-tag lock-guard" onclick="openRestEditModal(${bIdx})" title="Descanso solo hoy">⏱ ${formatSec(blockRest)}</button>` : ''}
-              ${isAuto ? `<span class="mini-tag auto-tag" title="Corre trabajo y descanso solos en ⚡ Modo entrenamiento">⚡ Auto</span>` : ''}
-              ${bwMode === 'weighted' ? `<span class="mini-tag bw">PC+ ${fmtDec(bwKg)}kg</span>` : ''}
-              ${bwMode === 'assisted' ? `<span class="mini-tag bw">PC− ${fmtDec(bwKg)}kg</span>` : ''}
+              ${!hideRestInSS ? `<button class="mini-tag rest-tag lock-guard" onclick="openRestEditModal(${bIdx})" title="Descanso solo hoy">${svgIcon('stopwatch', 11)} ${formatSec(blockRest)}</button>` : ''}
+              ${isAuto ? `<span class="mini-tag auto-tag" title="Corre trabajo y descanso solos en Modo entrenamiento">${svgIcon('bolt', 11)} Auto</span>` : ''}
+              ${bwMode === 'weighted' ? `<span class="mini-tag bw">Lastre · ${fmtDec(bwKg)}kg</span>` : ''}
+              ${bwMode === 'assisted' ? `<span class="mini-tag bw">Asistido · ${fmtDec(bwKg)}kg</span>` : ''}
               ${cfg.uni ? `<span class="mini-tag uni">I/D</span>` : ''}
               ${cfg.repRange ? `<span class="mini-tag">Meta ${esc(cfg.repRange)}</span>` : ''}
-              ${!allDone && skipMeta ? `<button class="skip-tag lock-guard" onclick="cycleBlockSkipReason(${bIdx})" title="Motivo salteado">${skipMeta.label}</button>` : ''}
+              ${!allDone && skipMeta ? renderSkipTagHtml(skipMeta, { onclick: `openSkipReasonModal(${bIdx})` }) : ''}
             </div>
           </div>
           <div class="ex-tools lock-guard">
@@ -1145,11 +1169,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
           </div>
         </div>
         ${sportTurnHtml}
-        ${cfg.note ? `<div class="ex-note-bar">📌 ${esc(cfg.note)}</div>` : ''}
-        <div class="ex-prev-bar">
-          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(prevSummary)}</span>
-          ${prev ? `<button class="copy-prev-btn lock-guard" onclick="copyPreviousToBlock(${bIdx})">Copiar ant.</button>` : ''}
-        </div>
+        ${cfg.note ? `<div class="ex-note-bar">${svgIcon('pin', 13)}<span>${esc(cfg.note)}</span></div>` : ''}
       </div>
       <div class="sets-wrap lock-guard">${setsHtml}</div>
       <div class="ex-foot">
@@ -1158,40 +1178,52 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
           ${(m.w && m.r && isMainLikePhase(blockPhase)) ? `<button class="sm-link" style="color:#fcd34d" onclick="addWarmupSetsToBlock(${bIdx})" title="Insertar series W de aproximación (50/70/85%)">+ Aprox.</button>` : ''}
         </div>
         <div class="ex-foot-right">
-          ${!allDone && !skipMeta ? `<button class="sm-link lock-guard" onclick="cycleBlockSkipReason(${bIdx})" title="Motivo pendiente (Tiempo / Fatiga / Molestia / Imprevisto)">🏷</button>` : ''}
-          ${m.t ? `<button class="chip-btn green lock-guard" style="padding:5px 8px;font-size:11px" onclick="startExerciseTimer(${bIdx}, {openTrainingMode: ${isAuto ? 'true' : 'false'}})">▶ ${isAuto ? 'Manos libres' : 'Timer ej.'}</button>` : ''}
-          <button class="sm-link" onclick="openExerciseHistoryModal(${jsArg(block.ex)})">📈</button>
-          ${(!hideRestInSS && blockRest > 0) ? `<button class="sm-link lock-guard" onclick="startRestTimer(${blockRest},${jsArg(block.ex)},${bIdx},false)">⏱ Descanso</button>` : ''}
+          ${!allDone && !skipMeta ? `<button class="sm-link lock-guard" onclick="openSkipReasonModal(${bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
+          ${m.t ? `<button class="chip-btn green lock-guard" style="padding:5px 8px;font-size:11px" onclick="startExerciseTimer(${bIdx}, {openTrainingMode: ${isAuto ? 'true' : 'false'}})">▶ ${isAuto ? 'Manos libres' : 'Temporizador'}</button>` : ''}
+          <button class="sm-link" onclick="openExerciseHistoryModal(${jsArg(block.ex)})" title="Historial">${svgIcon('trend', 14)}</button>
+          ${(!hideRestInSS && blockRest > 0) ? `<button class="sm-link lock-guard" onclick="startRestTimer(${blockRest},${jsArg(block.ex)},${bIdx},false)">${svgIcon('stopwatch', 13)} Descanso</button>` : ''}
         </div>
       </div>
+      ${renderExHistoryFooterHtml(block.ex, cfg)}
     </div>
   `;
 }
 
-function cycleBlockSkipReason(bIdx) {
+function openSkipReasonModal(bIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
   if (!block) return;
-  const order = ['', 'tiempo', 'fatiga', 'molestia', 'imprevisto'];
-  const idx = order.indexOf(block.skipReason || '');
-  const next = order[(idx + 1) % order.length];
-  block.skipReason = next || undefined;
+  const cur = block.skipReason || '';
+  openModal(`Motivo pendiente · ${block.ex}`, `
+    <div style="display:flex;flex-direction:column;gap:7px">
+      ${SKIP_REASONS.map(r => `
+        <button class="menu-sheet-btn" style="${cur===r.key?`border-color:${r.bd};background:${r.bg};color:${r.color}`:''}" onclick="setBlockSkipReason(${bIdx},'${r.key}')">
+          <span>${svgIcon(r.icon, 16, r.iconCol)}<span>${esc(r.label)}</span></span>
+          <span style="color:${cur===r.key?r.color:'var(--muted)'}">${cur===r.key?'✓':''}</span>
+        </button>
+      `).join('')}
+      ${cur ? `
+        <button class="menu-sheet-btn danger" onclick="setBlockSkipReason(${bIdx},'')">
+          <span>${svgIcon('trash', 15)}<span>Quitar motivo</span></span>
+          <span>✕</span>
+        </button>
+      ` : ''}
+    </div>
+  `, { key: `skipPick_${bIdx}`, icon: 'tag' });
+}
+function setBlockSkipReason(bIdx, reasonKey) {
+  const block = (state.workouts[currentDate] || [])[bIdx];
+  if (!block) return;
+  block.skipReason = reasonKey || undefined;
+  markDayUpdated(currentDate);
   persistState();
+  closeModal();
   renderWorkoutView();
-  const meta = SKIP_REASONS.find(x => x.key === next);
+  const meta = getSkipReasonMeta(reasonKey);
   showToast(meta ? `Motivo: ${meta.label}` : 'Motivo quitado');
 }
+function cycleBlockSkipReason(bIdx) { openSkipReasonModal(bIdx); }
 
-function updateInlineBwTot(bIdx, sIdx) {
-  const el = document.querySelector(`[data-bwtot="${bIdx}_${sIdx}"]`);
-  const blk = state.workouts[currentDate]?.[bIdx];
-  const s = blk?.sets?.[sIdx];
-  if (!el || !blk || !s) return;
-  const cfg = state.exercises[blk.ex] || {};
-  const bwMode = getExBwMode(cfg);
-  const bwKg = getBodyweightForDate(currentDate);
-  if (bwMode === 'weighted') el.textContent = `Total ${fmtDec(bwKg + (Number(s.w)||0), 1)}kg`;
-  else if (bwMode === 'assisted') el.textContent = `Efectivo ${fmtDec(Math.max(0, bwKg - (Number(s.w)||0)), 1)}kg`;
-}
+function updateInlineBwTot() {}
 function updateInlineTimeUnit(bIdx, sIdx, sec) {
   const el = document.querySelector(`[data-tunit="${bIdx}_${sIdx}"]`);
   if (el) el.textContent = sec >= 3600 ? 'h:mm:ss' : 'm:ss';
@@ -1594,13 +1626,13 @@ function toggleSetDone(bIdx, sIdx, opts = {}) {
       }
       if (jumpTargetIdx != null && jumpTargetIdx !== bIdx && !opts.fromOled) {
         pendingScrollBlockIdx = jumpTargetIdx;
-        ssJumpMsg = `🔗 ${ssMeta.label} ${ssMeta.ss} → sigue ${dayBlocks[jumpTargetIdx].ex}`;
+        ssJumpMsg = `${ssMeta.label} ${ssMeta.ss} → sigue ${dayBlocks[jumpTargetIdx].ex}`;
       }
     }
   }
 
   if (!opts.fromOled) {
-    if (prHit) showToast(`🏆 ¡Nuevo PR (${prHit}) en ${block.ex}!`);
+    if (prHit) showToast(`¡Nuevo PR (${prHit}) en ${block.ex}!`);
     else if (ssJumpMsg) showToast(ssJumpMsg);
   } else {
     vibrate([90]);
@@ -1758,7 +1790,7 @@ function moveBlock(bIdx, dir) {
       else remaining.push(...movedBlocks);
     }
     arr.splice(0, arr.length, ...remaining);
-    showToast(`Movido a ${PHASE_META[newPhase].icon} ${PHASE_META[newPhase].label}`);
+    showToast(`Movido a ${PHASE_META[newPhase].label}`);
   }
   persistState();
   renderWorkoutView();
@@ -1781,7 +1813,7 @@ function startCardDrag(ev, bIdx) {
   if (ssKey) bringSupersetTogether(arr, ssKey);
   const unitIdxs = ssKey ? arr.map((b, i) => b.ss === ssKey ? i : -1).filter(i => i >= 0) : [bIdx];
   const label = ssKey
-    ? `🔗 Superserie ${ssKey}: ${unitIdxs.map(i => arr[i].ex).join(' + ')}`
+    ? `Superserie ${ssKey}: ${unitIdxs.map(i => arr[i].ex).join(' + ')}`
     : arr[bIdx].ex;
 
   const rect = cardEl.getBoundingClientRect();
@@ -2001,8 +2033,9 @@ function removeBlock(bIdx) {
     doRemove();
   } else {
     openConfirmModal({
-      title: '🗑 Quitar ejercicio',
-      message: `¿Quitar "${exName}" del ${currentDate}? Tiene series ya completadas.`,
+      title: 'Quitar ejercicio',
+      icon: 'trash',
+      message: `¿Quitar "${exName}" del ${formatDateDMY4(currentDate)}? Tiene series ya completadas.`,
       confirmLabel: 'Quitar del día',
       danger: true,
       onConfirm: doRemove
@@ -2010,14 +2043,4 @@ function removeBlock(bIdx) {
   }
 }
 
-function copyPreviousToBlock(bIdx) {
-  const block = state.workouts[currentDate][bIdx];
-  const prev = getPreviousCompleted(block.ex, currentDate);
-  if (!prev) return;
-  block.sets = prev.sets.map(ps => ({ ...ps, done: false, pr: '' }));
-  markDayUpdated(currentDate);
-  persistState();
-  renderWeekStrip();
-  renderWorkoutView();
-  showToast('Valores previos copiados (pendientes)');
-}
+

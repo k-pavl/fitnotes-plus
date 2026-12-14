@@ -1,4 +1,4 @@
-/* FitNotes+ v2.14 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.15 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -551,7 +551,7 @@ function startHandsFreeSequence(startBIdx, opts = {}) {
   timer.seqQueue = queue;
   timer.seqPos = 0;
   startExerciseTimer(queue[0].bIdx, { sIdx: queue[0].sIdx, date: dt, keepSequence: true, openTrainingMode: opts.openTrainingMode !== false });
-  showToast(`⚡ Secuencia manos libres (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
+  showToast(`Secuencia manos libres (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
 }
 
 function startPhaseHandsFreeSequence(pKey, openTrainingMode = true) {
@@ -566,7 +566,7 @@ function startPhaseHandsFreeSequence(pKey, openTrainingMode = true) {
   timer.seqQueue = queue;
   timer.seqPos = 0;
   startExerciseTimer(queue[0].bIdx, { sIdx: queue[0].sIdx, date: currentDate, keepSequence: true, openTrainingMode });
-  showToast(`⚡ Secuencia iniciada (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
+  showToast(`Secuencia iniciada (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
 }
 
 function startExerciseTimer(bIdx, opts = {}) {
@@ -811,7 +811,7 @@ function renderRestBarHtml() {
         <button class="rb-btn" id="rbMinusBtn" onclick="adjustTimer(-15)">−15s</button>
         <button class="rb-btn" id="rbPlusBtn" onclick="adjustTimer(15)">+15s</button>
         <button class="rb-btn" id="rbPauseBtn" style="display:none" onclick="toggleTimerPause()">⏸</button>
-        <button class="rb-btn" onclick="enterOledSleep()" title="Modo entrenamiento">⚡</button>
+        <button class="rb-btn" onclick="enterOledSleep()" title="Modo entrenamiento">${svgIcon('bolt', 14)}</button>
         <button class="rb-btn go" id="rbGoBtn" onclick="startNextSetFromTimer()">▶ Arranqué serie</button>
       </div>
     </div>
@@ -858,11 +858,11 @@ function tickTimer() {
     const ceilRem = Math.ceil(rem);
     barCard.classList.add('prep-mode');
     clk.textContent = formatSec(ceilRem);
-    title.textContent = (timer.mode === 'switch_side'
-      ? '⇄ Cambiá al lado Derecho...'
+    title.innerHTML = timer.mode === 'switch_side'
+      ? `⇄ Cambiá al lado derecho...${esc(pauseTag)}`
       : (timer.mode === 'seq_gap'
-          ? `⏱ Descanso · sigue ${timer.seqPos + 1}/${timer.seqQueue.length}`
-          : `⏳ Preparate${timer.isUniTimer ? ' (Lado Izq)' : ''}...`)) + pauseTag;
+          ? `${svgIcon('stopwatch', 13)} Descanso · sigue ${timer.seqPos + 1}/${timer.seqQueue.length}${esc(pauseTag)}`
+          : `${svgIcon('hourglass', 13)} Preparate${timer.isUniTimer ? ' (Lado izquierdo)' : ''}...${esc(pauseTag)}`);
     sub.textContent = `${timer.exerciseName} · Serie ${(timer.setIdx ?? 0) + 1}`;
     bar.style.width = (timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100) + '%';
     goBtn.className = 'rb-btn go';
@@ -881,13 +881,13 @@ function tickTimer() {
     const ceilRem = Math.ceil(rem);
     barCard.classList.add('exercise-mode');
     clk.textContent = formatSec(ceilRem);
-    const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'Lado Izquierdo' : 'Lado Derecho') : 'Trabajo';
+    const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'Lado izquierdo' : 'Lado derecho') : 'Trabajo';
     const seqTxt = timer.seqActive ? ` (${timer.seqPos + 1}/${timer.seqQueue.length})` : '';
-    title.textContent = `🔥 ${sideLbl}${seqTxt}${pauseTag}`;
+    title.innerHTML = `${svgIcon('stopwatch', 13, '#22d3ee')} ${esc(sideLbl + seqTxt + pauseTag)}`;
     sub.textContent = timer.exerciseName;
     bar.style.width = (timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100) + '%';
     goBtn.className = 'rb-btn go';
-    goBtn.textContent = (timer.mode === 'exercise' && timer.isUniTimer) ? '⇄ Pasar a Der' : '✓ Terminar';
+    goBtn.textContent = (timer.mode === 'exercise' && timer.isUniTimer) ? '⇄ Pasar a derecha' : '✓ Terminar';
     goBtn.onclick = () => {
       if (timer.mode === 'exercise' && timer.isUniTimer) beginSwitchSidePrep();
       else finishTimedExerciseSet();
@@ -912,7 +912,7 @@ function tickTimer() {
       const over = Math.abs(rem);
       barCard.classList.add('overtime');
       clk.textContent = '+' + formatSec(over);
-      title.textContent = elapsed >= timer.targetSec + grace ? '⚠️ ¡Pasado de descanso!' : '✓ Fin del descanso';
+      title.innerHTML = elapsed >= timer.targetSec + grace ? `${svgIcon('warn', 13, '#f87171')} ¡Pasado de descanso!` : '✓ Fin del descanso';
       sub.textContent = `${timer.exerciseName || 'Serie'} · Objetivo ${formatSec(timer.targetSec)}`;
       goBtn.className = 'rb-btn go-urgent';
       goBtn.textContent = '▶ Arranqué serie';
@@ -936,7 +936,7 @@ function tickTimer() {
       }
     } else {
       clk.textContent = formatSec(Math.ceil(rem));
-      title.textContent = timer.isWarmupRest ? '⏱ Descanso aprox. (½)' : '⏱ Descanso';
+      title.innerHTML = timer.isWarmupRest ? `${svgIcon('stopwatch', 13)} Descanso aprox. (½)` : `${svgIcon('stopwatch', 13)} Descanso`;
       sub.textContent = `${timer.exerciseName || 'Serie'} · ${formatSec(timer.targetSec)}`;
       goBtn.className = 'rb-btn go';
       goBtn.textContent = '▶ Arranqué serie';
@@ -1010,13 +1010,13 @@ function cancelAccidentalSession(iso = currentDate) {
 
 function openDayNoteModal(iso = currentDate) {
   const cur = state.dayMeta?.[iso]?.note || '';
-  openModal(`📝 Nota del día · ${iso}`, `
-    <textarea id="dayNoteInput" rows="4" style="width:100%;font-size:13px" placeholder="Ej: Dormí 6h, molestia leve en hombro izq, buena energía...">${esc(cur)}</textarea>
+  openModal(`Nota del día · ${formatDateDMY4(iso)}`, `
+    <textarea id="dayNoteInput" rows="4" style="width:100%;font-size:13px" placeholder="Ej: Dormí 6h, molestia leve en hombro izquierdo, buena energía...">${esc(cur)}</textarea>
     <div style="display:flex;gap:8px;margin-top:12px">
       ${cur ? `<button class="chip-btn red" onclick="saveDayNote('${iso}','')">Borrar</button>` : ''}
       <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="saveDayNote('${iso}', document.getElementById('dayNoteInput').value)">Guardar nota ✓</button>
     </div>
-  `);
+  `, { icon: 'note' });
 }
 
 function saveDayNote(iso, text) {
@@ -1084,7 +1084,7 @@ function openEditSportTimesModal(bIdx) {
   if (!blk) return;
   const sVal = blk.startTs ? formatClockHHMM(blk.startTs) : '';
   const eVal = blk.endTs ? formatClockHHMM(blk.endTs) : '';
-  openModal(`✎ Horario · ${blk.ex}`, `
+  openModal(`Horario · ${blk.ex}`, `
     <div class="field-row">
       <div class="field-lbl">Hora de inicio</div>
       <input type="time" id="spStartIn" value="${sVal}" />
@@ -1097,7 +1097,7 @@ function openEditSportTimesModal(bIdx) {
       <button class="chip-btn red" onclick="clearSportTimes(${bIdx})">Borrar</button>
       <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="saveSportTimes(${bIdx})">Guardar horario ✓</button>
     </div>
-  `);
+  `, { icon: 'edit' });
 }
 
 function clearSportTimes(bIdx) {
@@ -1133,7 +1133,7 @@ function openEditSessionTimesModal(iso = currentDate) {
   const sVal = dm.sessionStartTs ? formatClockHHMM(dm.sessionStartTs) : '';
   const eVal = dm.sessionEndTs ? formatClockHHMM(dm.sessionEndTs) : '';
   const lim = Number(state.settings.sessionLimitMin) || 0;
-  openModal('⏱ Horarios de la sesión', `
+  openModal('Horarios de la sesión', `
     <div class="field-row">
       <div class="field-lbl">Hora de inicio</div>
       <input type="time" id="sessStartIn" value="${sVal}" />
@@ -1150,7 +1150,7 @@ function openEditSessionTimesModal(iso = currentDate) {
       ${dm.sessionStartTs ? `<button class="chip-btn red" onclick="const d=state.dayMeta['${iso}'];if(d){delete d.sessionStartTs;delete d.sessionEndTs;}persistState();closeModal();renderSessionBar();showToast('Horario borrado');">Reiniciar</button>` : ''}
       <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="saveSessionTimes('${iso}')">Guardar ✓</button>
     </div>
-  `);
+  `, { icon: 'clock' });
 }
 
 function saveSessionTimes(iso) {
@@ -1186,6 +1186,7 @@ function openFinishSessionModal(iso = currentDate) {
 
   _closeDraft = {
     iso,
+    showMarked: false,
     items: pendingIdxs.map(bIdx => ({
       bIdx,
       ex: blocks[bIdx].ex,
@@ -1198,48 +1199,107 @@ function openFinishSessionModal(iso = currentDate) {
   renderFinishSessionModal();
 }
 
+function setFinishItemAction(idx, action, reason = '') {
+  if (!_closeDraft || !_closeDraft.items[idx]) return;
+  _closeDraft.items[idx].action = action;
+  _closeDraft.items[idx].reason = reason;
+  renderFinishSessionModal();
+}
+
+function applyReasonToAllPending(reasonKey) {
+  if (!_closeDraft) return;
+  _closeDraft.items.forEach(it => {
+    if (it.action === 'none') {
+      it.action = 'reason';
+      it.reason = reasonKey;
+    }
+  });
+  _closeDraft.showMarked = true;
+  renderFinishSessionModal();
+}
+
 function renderFinishSessionModal() {
   const d = _closeDraft;
   if (!d) return;
-  openModal('⏹ Finalizar sesión · Pendientes', `
-    <div style="margin-bottom:10px">
-      <button class="chip-btn amber" style="width:100%;justify-content:center;padding:9px" onclick="applyImprevistoToAllPending()">
-        🚪 Tuve un imprevisto (aplicar a todos los pendientes)
-      </button>
-    </div>
-    <div style="max-height:46dvh;overflow-y:auto;margin-bottom:12px">
-      ${d.items.map((it, idx) => `
-        <div class="card" style="padding:9px;background:var(--surface2);margin-bottom:7px">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">
-            <div style="font-weight:700;font-size:13px">${esc(it.ex)}</div>
-            <span class="mini-tag">${it.doneCount}/${it.totalCount} ✓</span>
-          </div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap">
-            <button class="chip-btn ${it.action==='done'?'green':''}" style="padding:5px 8px;font-size:11px" onclick="_closeDraft.items[${idx}].action='done';_closeDraft.items[${idx}].reason='';renderFinishSessionModal();">✓ Lo terminé</button>
-            ${SKIP_REASONS.map(r => `
-              <button class="chip-btn ${it.action==='reason'&&it.reason===r.key?'amber':''}" style="padding:5px 8px;font-size:11px"
-                onclick="_closeDraft.items[${idx}].action='reason';_closeDraft.items[${idx}].reason='${r.key}';renderFinishSessionModal();">${r.label}</button>
-            `).join('')}
-          </div>
+  const prevListEl = document.getElementById('finishPendingList');
+  const savedScroll = prevListEl ? prevListEl.scrollTop : 0;
+
+  const unmarked = [];
+  const marked = [];
+  d.items.forEach((it, idx) => {
+    if (it.action === 'none') unmarked.push({ it, idx });
+    else marked.push({ it, idx });
+  });
+  const showMarkedOpen = d.showMarked || unmarked.length === 0;
+
+  openModal('Finalizar sesión · Pendientes', `
+    ${unmarked.length ? `
+      <div class="finish-bulk-box">
+        <div class="finish-bulk-lbl">Aplicar a todos los pendientes (${unmarked.length}):</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap">
+          ${SKIP_REASONS.map(r => `
+            <button class="chip-btn" style="padding:6px 8px;font-size:11px;border-color:${r.bd};background:${r.bg};color:${r.color}"
+              onclick="applyReasonToAllPending('${r.key}')">${svgIcon(r.icon, 13, r.iconCol)}<span>${esc(r.label)}</span></button>
+          `).join('')}
         </div>
-      `).join('')}
-    </div>
+      </div>
+      <div id="finishPendingList" style="max-height:42dvh;overflow-y:auto;margin-bottom:10px">
+        ${unmarked.map(({ it, idx }) => `
+          <div class="card" style="padding:9px;background:var(--surface2);margin-bottom:7px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">
+              <div style="font-weight:700;font-size:13px">${esc(it.ex)}</div>
+              <span class="mini-tag">${it.doneCount}/${it.totalCount} ✓</span>
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              <button class="chip-btn green" style="padding:5px 8px;font-size:11px" onclick="setFinishItemAction(${idx},'done','')">✓ Lo terminé</button>
+              ${SKIP_REASONS.map(r => `
+                <button class="chip-btn" style="padding:5px 8px;font-size:11px"
+                  onclick="setFinishItemAction(${idx},'reason','${r.key}')">${svgIcon(r.icon, 13, r.iconCol)}<span>${esc(r.label)}</span></button>
+              `).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    ` : `
+      <div style="text-align:center;padding:12px 8px;margin-bottom:10px;border-radius:10px;background:var(--green-bg);border:1px solid rgba(16,185,129,.4);color:#a7f3d0;font-size:12.5px;font-weight:700">
+        ✓ Todos los ejercicios pendientes quedaron clasificados
+      </div>
+    `}
+    ${marked.length ? `
+      <div class="finish-marked-sec">
+        <button class="finish-marked-toggle" onclick="_closeDraft.showMarked=!_closeDraft.showMarked;renderFinishSessionModal();">
+          <span>${showMarkedOpen ? '▾' : '▸'} Ya marcados (${marked.length})</span>
+          <span style="font-size:11px;font-weight:600;color:var(--dim)">Tocá para revisar o cambiar</span>
+        </button>
+        ${showMarkedOpen ? `
+          <div class="finish-marked-list">
+            ${marked.map(({ it, idx }) => {
+              const rm = it.action === 'reason' ? getSkipReasonMeta(it.reason) : null;
+              const badgeHtml = it.action === 'done'
+                ? '<span class="mini-tag" style="color:var(--green);border-color:rgba(16,185,129,.45)">✓ Terminado</span>'
+                : renderSkipTagHtml(rm, { compact: true, size: 12 });
+              return `
+                <div class="finish-marked-row">
+                  <div style="min-width:0;flex:1">
+                    <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.ex)}</div>
+                    <div style="margin-top:3px">${badgeHtml}</div>
+                  </div>
+                  <button class="chip-btn" style="padding:4px 8px;font-size:11px;flex-shrink:0" onclick="setFinishItemAction(${idx},'none','')">Cambiar</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
+      </div>
+    ` : ''}
     <div style="display:flex;gap:8px">
       <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Seguir entrenando</button>
       <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="commitFinishSessionModal()">Finalizar sesión ✓</button>
     </div>
-  `);
-}
+  `, { key: 'finishSessionPending', replace: true });
 
-function applyImprevistoToAllPending() {
-  if (!_closeDraft) return;
-  _closeDraft.items.forEach(it => {
-    if (it.action !== 'done') {
-      it.action = 'reason';
-      it.reason = 'imprevisto';
-    }
-  });
-  commitFinishSessionModal();
+  const nextListEl = document.getElementById('finishPendingList');
+  if (nextListEl && savedScroll > 0) nextListEl.scrollTop = savedScroll;
 }
 
 function commitFinishSessionModal() {
@@ -1296,8 +1356,8 @@ function openSessionSummaryModal(iso = currentDate) {
       }
     });
     if (bDone < b.sets.length) {
-      const rm = SKIP_REASONS.find(r => r.key === b.skipReason);
-      skipped.push(`${b.ex}${rm ? ' · ' + rm.label : ''}`);
+      const rm = getSkipReasonMeta(b.skipReason);
+      skipped.push({ ex: b.ex, rm });
     }
   });
   const startTxt = dm.sessionStartTs ? formatClockHHMM(dm.sessionStartTs) : '—';
@@ -1322,21 +1382,21 @@ function openSessionSummaryModal(iso = currentDate) {
     </div>
     ${prs.length ? `
       <div class="card" style="padding:9px;background:var(--amber-bg);border-color:rgba(245,158,11,.45);margin-bottom:8px">
-        <div style="font-weight:800;font-size:12px;color:#fde68a;margin-bottom:3px">🏆 Récords personales hoy (${prs.length})</div>
+        <div style="font-weight:800;font-size:12px;color:#fde68a;margin-bottom:3px;display:flex;align-items:center;gap:5px">${svgIcon('trophy', 14)} Récords personales hoy (${prs.length})</div>
         <div style="font-size:12px;color:var(--text)">${[...new Set(prs)].map(p => esc(p)).join(' · ')}</div>
       </div>
     ` : ''}
     ${skipped.length ? `
       <div class="card" style="padding:9px;background:var(--surface2);margin-bottom:10px">
-        <div style="font-weight:700;font-size:11.5px;color:var(--muted);margin-bottom:3px">Quedaron pendientes:</div>
-        <div style="font-size:12px;color:var(--muted)">${skipped.map(s => `• ${esc(s)}`).join('<br/>')}</div>
+        <div style="font-weight:700;font-size:11.5px;color:var(--muted);margin-bottom:5px">Quedaron pendientes:</div>
+        <div style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">${skipped.map(s => `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>• ${esc(s.ex)}</span>${s.rm ? renderSkipTagHtml(s.rm, { compact: true, size: 11 }) : ''}</div>`).join('')}</div>
       </div>
     ` : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="chip-btn" style="padding:10px 12px" onclick="openDayNoteModal('${iso}')">📝 Nota</button>
-      <button class="chip-btn" style="padding:10px 12px" onclick="openEditSessionTimesModal('${iso}')">✎ Horario</button>
+      <button class="chip-btn" style="padding:10px 12px" onclick="openDayNoteModal('${iso}')">${svgIcon('note', 14)} Nota</button>
+      <button class="chip-btn" style="padding:10px 12px" onclick="openEditSessionTimesModal('${iso}')">${svgIcon('edit', 14)} Horario</button>
       ${hasDrive
-        ? `<button class="chip-btn blue" style="flex:1;justify-content:center;padding:10px" onclick="closeModal();connectAndSyncDrive('push');">☁ Subir a Drive</button>`
+        ? `<button class="chip-btn blue" style="flex:1;justify-content:center;padding:10px" onclick="closeModal();connectAndSyncDrive('push');">${svgIcon('cloud', 15)} Subir a Drive</button>`
         : `<button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Listo ✓</button>`}
     </div>
   `);
@@ -1368,11 +1428,11 @@ function renderSessionBar() {
       <div class="session-bar locked" style="flex-direction:column;align-items:stretch">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
           <div class="sb-left">
-            <span class="sb-clock">🔒 Solo lectura</span>
+            <span class="sb-clock" style="display:inline-flex;align-items:center;gap:5px">${svgIcon('lock', 13)} Solo lectura</span>
             ${timeRange ? `<span class="sb-meta">${timeRange}</span>` : ''}
           </div>
           <div class="sb-actions">
-            <button class="sb-btn unlock" onclick="togglePastDateUnlock()">🔓 Editar</button>
+            <button class="sb-btn unlock" style="display:inline-flex;align-items:center;gap:4px" onclick="togglePastDateUnlock()">${svgIcon('unlock', 13)} Editar</button>
           </div>
         </div>
         ${progHtml}
@@ -1389,12 +1449,12 @@ function renderSessionBar() {
       <div class="session-bar done" style="flex-direction:column;align-items:stretch">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
           <div class="sb-left">
-            <span class="sb-clock" style="color:#93c5fd">🔓 Editando</span>
+            <span class="sb-clock" style="color:#93c5fd;display:inline-flex;align-items:center;gap:5px">${svgIcon('unlock', 13)} Editando</span>
             <button class="sb-meta" style="text-decoration:underline" onclick="openEditSessionTimesModal('${iso}')">${timeRange}</button>
           </div>
           <div class="sb-actions">
-            <button class="sb-btn" onclick="openEditSessionTimesModal('${iso}')">✎ Hora</button>
-            <button class="sb-btn" onclick="togglePastDateUnlock()">🔒 Bloquear</button>
+            <button class="sb-btn" style="display:inline-flex;align-items:center;gap:4px" onclick="openEditSessionTimesModal('${iso}')">${svgIcon('edit', 13)} Hora</button>
+            <button class="sb-btn" style="display:inline-flex;align-items:center;gap:4px" onclick="togglePastDateUnlock()">${svgIcon('lock', 13)} Bloquear</button>
           </div>
         </div>
         ${progHtml}
@@ -1432,7 +1492,7 @@ function renderSessionBar() {
       <div class="session-bar ${cls}" id="activeSessionBar" style="flex-direction:column;align-items:stretch">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
           <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar hora de inicio o tope">
-            <span class="sb-clock" id="liveSessionClock">⏱ ${elTxt}</span>
+            <span class="sb-clock" style="display:inline-flex;align-items:center;gap:4px">${svgIcon('stopwatch', 13, '#10b981')}<span id="liveSessionClock">${elTxt}</span></span>
             <span class="sb-meta">Inicio ${formatClockHHMM(dm.sessionStartTs)}${limitMin ? ` · Tope ${limitMin}m` : ''}</span>
           </button>
           <div class="sb-actions">
@@ -1472,7 +1532,7 @@ function tickSessionClock() {
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
     const elTxt = h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
     const clk = document.getElementById('liveSessionClock');
-    if (clk) clk.textContent = '⏱ ' + elTxt;
+    if (clk) clk.textContent = elTxt;
     const bar = document.getElementById('activeSessionBar');
     const limitMin = Number(state.settings.sessionLimitMin) || 0;
     if (bar && limitMin > 0) {
@@ -1486,7 +1546,7 @@ function tickSessionClock() {
           sessionWarnedDate = `${iso}_${limitMin}`;
           playBeep('ready');
           vibrate([160, 80, 160]);
-          showToast(`⏱ Faltan ${Math.ceil(remSec / 60)} min para tu tope de ${limitMin} min`);
+          showToast(`Faltan ${Math.ceil(remSec / 60)} min para tu tope de ${limitMin} min`);
         }
       } else {
         bar.classList.add('running');
@@ -1501,7 +1561,7 @@ function tickSessionClock() {
       if (spEl) {
         const sec = Math.max(0, Math.floor((Date.now() - b.startTs) / 1000));
         const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
-        spEl.textContent = '⏱ ' + (h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`);
+        spEl.textContent = h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
       }
     }
   });

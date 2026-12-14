@@ -1,4 +1,4 @@
-/* FitNotes+ v2.14 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive Merge) */
+/* FitNotes+ v2.15 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -12,7 +12,7 @@ function renderSettingsView() {
     body = `
       <div class="desktop-grid">
         <div class="card">
-          <div class="card-title">🏋️ Sesión y descansos</div>
+          <div class="card-title"><span class="card-title-l">${svgIcon('dumbbell', 16)} Sesión y descansos</span></div>
           <div class="field-row">
             <div style="display:flex;align-items:center;gap:6px">
               <div class="field-lbl">Escala de esfuerzo</div>
@@ -36,7 +36,7 @@ function renderSettingsView() {
             <input type="number" class="num-in" value="${s.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);persistState();" />
           </div>
           <div class="field-row">
-            <div class="field-lbl">Preparación timer ej. (seg)</div>
+            <div class="field-lbl">Preparación temporizador (seg)</div>
             <input type="number" class="num-in" value="${s.exPrepSec ?? 5}" onchange="state.settings.exPrepSec=Math.max(0,+this.value||0);persistState(false);" />
           </div>
           <div class="field-row">
@@ -48,13 +48,13 @@ function renderSettingsView() {
             <button class="switch ${s.groupWarmupStretch?'on':''}" onclick="state.settings.groupWarmupStretch=!state.settings.groupWarmupStretch;persistState();renderSettingsView();renderWorkoutView();"></button>
           </div>
           <div class="field-row">
-            <div class="field-lbl">Encadenar descanso tras timer ej.</div>
+            <div class="field-lbl">Encadenar descanso tras temporizador</div>
             <button class="switch ${s.chainRestAfterExTimer?'on':''}" onclick="state.settings.chainRestAfterExTimer=!state.settings.chainRestAfterExTimer;persistState(false);renderSettingsView();"></button>
           </div>
         </div>
 
         <div class="card">
-          <div class="card-title">🔋 Pantalla y alertas</div>
+          <div class="card-title"><span class="card-title-l">${svgIcon('display', 16)} Pantalla y alertas</span></div>
           <div class="field-row">
             <div class="field-lbl">Mantener pantalla encendida</div>
             <button class="switch ${s.wakeLockEnabled?'on':''}" onclick="toggleWakeLock();renderSettingsView();"></button>
@@ -76,11 +76,11 @@ function renderSettingsView() {
       <div class="desktop-grid">
         <div class="card">
           <div class="card-title">
-            <span>☁ Google Drive (Celular ↔ PC)</span>
+            <span class="card-title-l">${svgIcon('cloud', 16)} Google Drive (Celular ↔ PC)</span>
             <button class="help-q-btn" onclick="openDriveGuideModal()" title="Cómo configurar Google Drive">?</button>
           </div>
           <div class="field-row">
-            <div><div class="field-lbl">Sincronización automática</div><div class="field-help">Último: ${s.lastDriveSync ? new Date(s.lastDriveSync).toLocaleString() : 'Nunca'}</div></div>
+            <div><div class="field-lbl">Sincronización automática</div><div class="field-help">Carpeta: FitNotes+ · Último: ${formatDateTimeAR(s.lastDriveSync)}</div></div>
             <button class="switch ${s.driveAutoSync?'on':''}" onclick="state.settings.driveAutoSync=!state.settings.driveAutoSync;persistState(false);renderSettingsView();"></button>
           </div>
           <div style="margin-top:8px">
@@ -95,30 +95,30 @@ function renderSettingsView() {
               onchange="state.settings.driveClientId=this.value.trim();persistState(false);updateSyncBadge();" />
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
-            <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">☁ Subir ahora</button>
-            <button class="chip-btn" onclick="connectAndSyncDrive('pull')">⬇ Traer</button>
+            <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">${svgIcon('cloud', 14)} Subir ahora</button>
+            <button class="chip-btn" onclick="connectAndSyncDrive('pull')">${svgIcon('download', 14)} Traer</button>
             <button class="chip-btn red" onclick="resetDriveSyncLock()">↻ Destrabar</button>
           </div>
           ${lastDriveLog ? `<div id="driveStatusBox" style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:11px;color:var(--muted)">${esc(lastDriveLog)}</div>` : '<div id="driveStatusBox" style="display:none"></div>'}
         </div>
 
         <div class="card">
-          <div class="card-title">💾 Respaldo Local</div>
+          <div class="card-title"><span class="card-title-l">${svgIcon('backup', 16)} Respaldo Local</span></div>
           <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
-            <strong>${totalSets.toLocaleString()} series</strong> (${doneSets.toLocaleString()} ✓) · <strong>${totalDays} días</strong>
+            <strong>${totalSets.toLocaleString('es-AR')} series</strong> (${doneSets.toLocaleString('es-AR')} ✓) · <strong>${totalDays} días</strong>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="chip-btn green" onclick="exportCSV(false)">⬇ Exportar CSV</button>
-            <button class="chip-btn blue" onclick="exportBackupJSON()">⬇ Respaldo JSON</button>
+            <button class="chip-btn green" onclick="exportCSV(false)">${svgIcon('download', 14)} Exportar CSV</button>
+            <button class="chip-btn blue" onclick="exportBackupJSON()">${svgIcon('download', 14)} Respaldo JSON</button>
             <label class="chip-btn" style="cursor:pointer">
-              ⬆ Restaurar JSON
+              ${svgIcon('upload', 14)} Restaurar JSON
               <input type="file" accept=".json" style="display:none" onchange="restoreBackupJSON(this)" />
             </label>
           </div>
         </div>
       </div>
       <div class="version-foot">
-        FitNotes+ v2.14 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+        FitNotes+ v2.15 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
       </div>
     `;
   }
@@ -134,6 +134,15 @@ function renderSettingsView() {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.15',
+      items: [
+        'Migración completa a un sistema de íconos 100 % SVG en estilo Duotone semántico (trazo uniforme de 2 px con relleno sutil sobre la paleta OLED), resolviendo colisiones y diferencias entre Android y Mac, con ícono de Hoja con lupa en Diagnóstico.',
+        'Tarjetas de ejercicio y superseries más limpias: se retiran «Ant:», «Copiar ant.» y «Total / Efectivo» de cada fila, se alinea «•••» al borde derecho en todas las filas (con o sin RIR/RPE) y se suma al pie de cada tarjeta «Última (dd/mm)» y «Máx (dd/mm/aa)» sobre series efectivas (mayor peso, desempate por repeticiones, excluyendo W).',
+        'Modal «Finalizar sesión» rediseñado: al marcar un ejercicio desaparece de pendientes hacia el bloque colapsable «Ya marcados» sin saltar el foco arriba, permite aplicar cualquier motivo a todos los pendientes conservando excepciones, suma el 5.º motivo «No quiero hacerlo» y muestra los tags de motivo también en superseries.',
+        'Formato de fechas argentino (dd/mm, dd/mm/aa y dd/mm/aaaa) en toda la interfaz, notación uniforme «RIR: » / «RPE: » en reemplazo de «@», limpieza de abreviaturas prioritarias y guardado automático en Google Drive dentro de la carpeta «FitNotes+».'
+      ]
+    },
     {
       v: 'v2.14',
       items: [
@@ -209,7 +218,7 @@ function openChangelogModal() {
     }
   ];
 
-  openModal('📜 Changelog · FitNotes+', `
+  openModal('Changelog · FitNotes+', `
     <div style="display:flex;flex-direction:column;gap:8px">
       ${releases.map((r, i) => `
         <div class="card" style="padding:10px;margin-bottom:0;${i===0?'border-color:rgba(16,185,129,.45)':''}">
@@ -220,13 +229,13 @@ function openChangelogModal() {
         </div>
       `).join('')}
     </div>
-  `);
+  `, { icon: 'changelog' });
 }
 
 function openDriveGuideModal() {
   openModal('? Cómo obtener tu Google Client ID (gratis)', `
     <div style="font-size:12.5px;color:var(--muted);line-height:1.5">
-      <p style="margin-top:0">Este código se configura una sola vez en tu cuenta de Google Cloud (plan gratuito, sin tarjeta) y te permite guardar <strong>FitNotesPlus_Export.csv</strong> y <strong>FitNotesPlus_State.json</strong> en tu propio Drive.</p>
+      <p style="margin-top:0">Este código se configura una sola vez en tu cuenta de Google Cloud (plan gratuito, sin tarjeta) y te permite guardar <strong>FitNotesPlus_Export.csv</strong> y <strong>FitNotesPlus_State.json</strong> dentro de la carpeta automática <strong>FitNotes+</strong> en tu propio Drive.</p>
       <ol style="padding-left:18px;margin:8px 0">
         <li style="margin-bottom:6px">Entrá a <code>console.cloud.google.com</code> → creá un proyecto (ej. <em>FitNotesPlus</em>).</li>
         <li style="margin-bottom:6px">En <strong>APIs &amp; Services → Library</strong>, buscá y activá <strong>Google Drive API</strong>.</li>
@@ -352,7 +361,8 @@ function restoreBackupJSON(input) {
       const parsed = JSON.parse(reader.result);
       if (!parsed || !parsed.workouts || !parsed.exercises) throw new Error('Formato inválido');
       openConfirmModal({
-        title: '⬆ Restaurar respaldo JSON',
+        title: 'Restaurar respaldo JSON',
+        icon: 'upload',
         message: '¿Restaurar este respaldo JSON de FitNotes+? Reemplazará el estado local actual.',
         confirmLabel: 'Restaurar respaldo',
         danger: true,
@@ -598,40 +608,132 @@ function serializeStateCompact(st) {
   });
 }
 
-async function driveFindFile(name, token) {
+const DRIVE_FOLDER_NAME = 'FitNotes+';
+
+async function driveEnsureFolder(token) {
+  let folderId = state.settings.driveFolderId || '';
+  if (folderId) {
+    try {
+      const vr = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${folderId}?fields=id,trashed`, {
+        headers: { Authorization: 'Bearer ' + token }
+      }, 12000);
+      if (vr.status === 401) {
+        driveToken = null; driveTokenExp = 0;
+        try { localStorage.removeItem(SS_TOKEN_KEY); sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
+        throw new Error('Sesión de Google vencida. Tocá "Subir ahora" de nuevo.');
+      }
+      if (vr.ok) {
+        const vj = await vr.json().catch(() => ({}));
+        if (vj.id && !vj.trashed) return vj.id;
+      }
+      folderId = '';
+    } catch (e) {
+      if (String(e?.message || '').includes('vencida')) throw e;
+      folderId = '';
+    }
+  }
+
+  const q = encodeURIComponent(`name='${DRIVE_FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
+  const sr = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, {
+    headers: { Authorization: 'Bearer ' + token }
+  }, 15000);
+  if (sr.status === 401) {
+    driveToken = null; driveTokenExp = 0;
+    try { localStorage.removeItem(SS_TOKEN_KEY); sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
+    throw new Error('Sesión de Google vencida. Tocá "Subir ahora" de nuevo.');
+  }
+  if (sr.ok) {
+    const sj = await sr.json().catch(() => ({}));
+    if (sj.files && sj.files[0]?.id) {
+      state.settings.driveFolderId = sj.files[0].id;
+      return sj.files[0].id;
+    }
+  }
+
+  const cr = await fetchWithTimeout('https://www.googleapis.com/drive/v3/files?fields=id', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + token,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      name: DRIVE_FOLDER_NAME,
+      mimeType: 'application/vnd.google-apps.folder'
+    })
+  }, 15000);
+  if (!cr.ok) {
+    const txt = await cr.text().catch(() => '');
+    throw new Error(`Error creando carpeta ${DRIVE_FOLDER_NAME} (${cr.status}): ${txt.slice(0, 120)}`);
+  }
+  const cj = await cr.json();
+  state.settings.driveFolderId = cj.id;
+  return cj.id;
+}
+
+async function driveFindFile(name, token, preferFolderId = '') {
   const q = encodeURIComponent(`name='${name}' and trashed=false`);
-  const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, {
+  const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime,parents)`, {
     headers: { Authorization: 'Bearer ' + token }
   }, 15000);
   if (r.status === 401) {
     driveToken = null; driveTokenExp = 0;
     try { localStorage.removeItem(SS_TOKEN_KEY); sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
-    throw new Error('Sesión de Google vencida. Tocá "Conectar y Subir ahora" de nuevo.');
+    throw new Error('Sesión de Google vencida. Tocá "Subir ahora" de nuevo.');
   }
   if (!r.ok) {
     const txt = await r.text().catch(() => '');
     throw new Error(`Error Drive (${r.status}): ${txt.slice(0, 120)}`);
   }
   const j = await r.json();
-  return j.files && j.files[0] ? j.files[0] : null;
+  const list = j.files || [];
+  if (!list.length) return null;
+  if (preferFolderId) {
+    const inFolder = list.find(f => Array.isArray(f.parents) && f.parents.includes(preferFolderId));
+    if (inFolder) return inFolder;
+  }
+  return list[0];
 }
 
-async function driveUploadText(name, content, mime, token, cachedIdKey) {
+async function driveUploadText(name, content, mime, token, cachedIdKey, folderId = '') {
   let fileId = cachedIdKey ? (state.settings[cachedIdKey] || '') : '';
+  let curParents = null;
   if (!fileId) {
-    const existing = await driveFindFile(name, token);
-    if (existing) fileId = existing.id;
+    const existing = await driveFindFile(name, token, folderId);
+    if (existing) {
+      fileId = existing.id;
+      curParents = Array.isArray(existing.parents) ? existing.parents : [];
+    }
+  } else if (folderId && state.settings[cachedIdKey + 'Folder'] !== folderId) {
+    try {
+      const pr = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${fileId}?fields=id,parents,trashed`, {
+        headers: { Authorization: 'Bearer ' + token }
+      }, 12000);
+      if (pr.ok) {
+        const pj = await pr.json().catch(() => ({}));
+        if (pj.trashed) { fileId = ''; }
+        else curParents = Array.isArray(pj.parents) ? pj.parents : [];
+      } else if (pr.status === 404) {
+        fileId = '';
+      }
+    } catch (e) {}
   }
 
-  const doUpload = async (idToPatch) => {
-    const metadata = { name, mimeType: mime };
+  const doUpload = async (idToPatch, parentsList) => {
+    const metadata = idToPatch
+      ? { name, mimeType: mime }
+      : (folderId ? { name, mimeType: mime, parents: [folderId] } : { name, mimeType: mime });
     const boundary = 'fitnotes_boundary_' + Date.now() + '_' + Math.floor(Math.random()*1e6);
     const body =
       `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n` +
       `--${boundary}\r\nContent-Type: ${mime}\r\n\r\n${content}\r\n--${boundary}--`;
-    const url = idToPatch
-      ? `https://www.googleapis.com/upload/drive/v3/files/${idToPatch}?uploadType=multipart&fields=id`
-      : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
+    let url = idToPatch
+      ? `https://www.googleapis.com/upload/drive/v3/files/${idToPatch}?uploadType=multipart&fields=id,parents`
+      : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,parents';
+    if (idToPatch && folderId && Array.isArray(parentsList) && !parentsList.includes(folderId)) {
+      url += `&addParents=${encodeURIComponent(folderId)}`;
+      const toRemove = parentsList.filter(p => p && p !== folderId);
+      if (toRemove.length) url += `&removeParents=${encodeURIComponent(toRemove.join(','))}`;
+    }
     return fetchWithTimeout(url, {
       method: idToPatch ? 'PATCH' : 'POST',
       headers: {
@@ -642,11 +744,10 @@ async function driveUploadText(name, content, mime, token, cachedIdKey) {
     }, 30000);
   };
 
-  let r = await doUpload(fileId);
-  // If cached file was deleted in Drive (404), recreate it automatically
+  let r = await doUpload(fileId, curParents);
   if (r.status === 404 && fileId) {
     fileId = '';
-    r = await doUpload('');
+    r = await doUpload('', null);
   }
   if (r.status === 401) {
     driveToken = null; driveTokenExp = 0;
@@ -660,6 +761,7 @@ async function driveUploadText(name, content, mime, token, cachedIdKey) {
   const resJson = await r.json().catch(() => ({}));
   if (cachedIdKey && resJson.id) {
     state.settings[cachedIdKey] = resJson.id;
+    if (folderId) state.settings[cachedIdKey + 'Folder'] = folderId;
   }
 }
 
@@ -670,26 +772,27 @@ async function syncPushToDrive(interactive = false) {
   updateSyncBadge('busy', 'Subiendo...');
   try {
     const token = await ensureDriveToken(interactive);
-    setDriveLog('2/3 Preparando CSV y respaldo compacto...');
+    setDriveLog(`2/3 Preparando carpeta ${DRIVE_FOLDER_NAME} y respaldo...`);
+    const folderId = await driveEnsureFolder(token);
     const csvStr = buildCSVString();
     const jsonStr = serializeStateCompact(state);
     const totalKB = Math.round((csvStr.length + jsonStr.length) / 1024);
-    setDriveLog(`3/3 Subiendo a Drive (${totalKB} KB en paralelo)...`);
+    setDriveLog(`3/3 Subiendo a Drive/${DRIVE_FOLDER_NAME} (${totalKB} KB)...`);
     await Promise.all([
-      driveUploadText('FitNotesPlus_Export.csv', csvStr, 'text/csv', token, 'driveCsvId'),
-      driveUploadText('FitNotesPlus_State.json', jsonStr, 'application/json', token, 'driveJsonId')
+      driveUploadText('FitNotesPlus_Export.csv', csvStr, 'text/csv', token, 'driveCsvId', folderId),
+      driveUploadText('FitNotesPlus_State.json', jsonStr, 'application/json', token, 'driveJsonId', folderId)
     ]);
     state.settings.lastDriveSync = Date.now();
     hasDrivePendingChanges = false;
     await idbSet(IDB_KEY, state);
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
     updateSyncBadge('ok', 'Drive OK');
-    setDriveLog(`✓ Guardado en Google Drive en ${secs}s (${totalKB} KB) · ${new Date().toLocaleTimeString()}`);
-    if (interactive) showToast(`Guardado en Drive en ${secs}s ✓`);
+    setDriveLog(`✓ Guardado en Drive/${DRIVE_FOLDER_NAME} en ${secs}s (${totalKB} KB) · ${formatTimeAR(Date.now())}`);
+    if (interactive) showToast(`Guardado en Drive/${DRIVE_FOLDER_NAME} en ${secs}s ✓`);
   } catch (e) {
     updateSyncBadge('err', 'Sin sync');
     const msg = e?.message || 'Error al sincronizar con Drive';
-    setDriveLog('⚠️ ' + msg, true);
+    setDriveLog('Error: ' + msg, true);
     if (interactive) showToast(msg);
   } finally {
     driveSyncBusy = false;
@@ -837,7 +940,7 @@ async function syncPullFromDrive(interactive = false) {
         await idbSet(IDB_KEY, state);
         invalidatePrevCache();
         renderAll();
-        setDriveLog(`✓ Fusionado con Drive · ${new Date().toLocaleTimeString()}`);
+        setDriveLog(`✓ Fusionado con Drive · ${formatTimeAR(Date.now())}`);
         showToast('Fusionado con Google Drive ✓');
       }
     } else {
@@ -849,32 +952,32 @@ async function syncPullFromDrive(interactive = false) {
           days, sets,
           rts: (stObj?.routines || []).length,
           bms: (stObj?.bodyMetrics || []).length,
-          ts: stObj?.updatedAt ? new Date(stObj.updatedAt).toLocaleString() : 'Desconocida'
+          ts: stObj?.updatedAt ? formatDateTimeAR(stObj.updatedAt) : 'Desconocida'
         };
       };
       const locS = countStats(state);
       const remS = countStats(remote);
       _pendingDrivePull = { remote, fileId };
-      openModal('⬇ Confirmar descarga desde Drive', `
+      openModal('Confirmar descarga desde Drive', `
         <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:8px">
-          <div style="font-weight:800;font-size:12.5px;margin-bottom:4px">📱 Copia local actual</div>
+          <div style="font-weight:800;font-size:12.5px;margin-bottom:4px;display:flex;align-items:center;gap:6px">${svgIcon('device', 14)} Copia local actual</div>
           <div style="font-size:12px;color:var(--muted)">
             Último cambio: <strong>${esc(locS.ts)}</strong><br/>
-            ${locS.days} días · ${locS.sets.toLocaleString()} series · ${locS.rts} rutinas · ${locS.bms} pesajes
+            ${locS.days} días · ${locS.sets.toLocaleString('es-AR')} series · ${locS.rts} rutinas · ${locS.bms} pesajes
           </div>
         </div>
         <div class="card" style="padding:10px;background:var(--surface2);border-color:rgba(59,130,246,.5);margin-bottom:12px">
-          <div style="font-weight:800;font-size:12.5px;color:#93c5fd;margin-bottom:4px">☁ Copia en Google Drive</div>
+          <div style="font-weight:800;font-size:12.5px;color:#93c5fd;margin-bottom:4px;display:flex;align-items:center;gap:6px">${svgIcon('cloud', 14)} Copia en Google Drive</div>
           <div style="font-size:12px;color:var(--muted)">
             Último cambio: <strong>${esc(remS.ts)}</strong><br/>
-            ${remS.days} días · ${remS.sets.toLocaleString()} series · ${remS.rts} rutinas · ${remS.bms} pesajes
+            ${remS.days} días · ${remS.sets.toLocaleString('es-AR')} series · ${remS.rts} rutinas · ${remS.bms} pesajes
           </div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(true)">🔀 Fusionar con local ✓</button>
+          <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(true)">${svgIcon('merge', 15)} Fusionar con local ✓</button>
           <button class="chip-btn blue" style="flex:1;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(false)">Reemplazar</button>
         </div>
-      `);
+      `, { icon: 'download' });
     }
     updateSyncBadge('ok', 'Drive OK');
   } catch (e) {
@@ -884,7 +987,7 @@ async function syncPullFromDrive(interactive = false) {
     } else {
       updateSyncBadge('err', 'Sin sync');
       const msg = e?.message || 'Error al leer Drive';
-      setDriveLog('⚠️ ' + msg, true);
+      setDriveLog('Error: ' + msg, true);
       showToast(msg);
     }
   } finally {
