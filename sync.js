@@ -146,7 +146,7 @@ function openChangelogModal() {
     {
       v: 'v2.15.1',
       items: [
-        'Nuevos íconos de app instalable en paleta Celeste → Esmeralda sobre fondo OLED (sin brillo excesivo): opción 05 (hexágono con mancuerna) en manifest.json y opción 02 (hexágono con mancuerna y barras) en manifest-02.json + icono-02.html para instalar y comparar ambos lado a lado en el celular, con PNGs 192/512 adaptables y SVG.',
+        'Nuevo ícono de app instalable (opción 05: hexágono con pesa centrada, sin barras) en paleta Celeste → Esmeralda sobre fondo OLED limpio, con icon.svg, icon-05.svg y PNGs 192/512 adaptables en manifest.json.',
         'Relevamiento y limpieza integral de código: eliminación de funciones muertas y wrappers redundantes (cycleBlockSkipReason, updateInlineBwTot, liveUpdateCardioField, getSupersetKindLabel, getExWeightUnit/Short, openExConfigModal, openNewExerciseModal e íconos sin uso en ICON_DEFS).',
         'Consolidación de helpers compartidos (formatElapsedClock, saveLocalMeta, getCardMoveFlags y handleDriveAuthExpired), deduplicación de reglas y retiro de selectores CSS sin uso en styles.css, y recuperación ante 401/404 al descargar desde Google Drive.'
       ]
