@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.16.3 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -456,7 +456,7 @@ function updateOledSleepDisplay() {
       st.textContent = 'Fin del descanso · Pasado de tiempo';
     } else {
       clk.textContent = formatSec(Math.ceil(rem));
-      st.textContent = `${timer.isWarmupRest ? 'Descanso aprox. (½)' : 'Descansando'} · ${timer.exerciseName || ''}`;
+      st.textContent = `${timer.isWarmupRest ? 'Descanso aproximación (½)' : 'Descansando'} · ${timer.exerciseName || ''}`;
     }
   } else {
     const now = new Date();
@@ -960,7 +960,7 @@ function tickTimer() {
       }
     } else {
       clk.textContent = formatSec(Math.ceil(rem));
-      title.innerHTML = timer.isWarmupRest ? `${svgIcon('stopwatch', 13)} Descanso aprox. (½)` : `${svgIcon('stopwatch', 13)} Descanso`;
+      title.innerHTML = timer.isWarmupRest ? `${svgIcon('stopwatch', 13)} Descanso aproximación (½)` : `${svgIcon('stopwatch', 13)} Descanso`;
       sub.textContent = `${timer.exerciseName || 'Serie'} · ${formatSec(timer.targetSec)}`;
       goBtn.className = 'rb-btn go';
       goBtn.textContent = '▶ Arranqué serie';

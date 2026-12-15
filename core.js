@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.16.3 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -177,7 +177,8 @@ let currentTab = 'workout';
 let calPreviewDate = null;
 let calLegendOpen = false;
 let settingsSub = 'prefs';
-let progressRange = 'ALL';
+let progressRange = '3M';
+let bodyRange = '3M';
 let progressChartMetric = 'auto';
 let progressShowAllHist = false;
 let histModalShowAll = false;
@@ -187,8 +188,9 @@ let currentDate = `${_nowInit.getFullYear()}-${String(_nowInit.getMonth()+1).pad
 let calYear = _nowInit.getFullYear(), calMonth = _nowInit.getMonth();
 let analyticsSub = 'volume';
 let analyticsWeekOffset = 0;
-let selectedChartEx = 'Press Plano';
-let librarySub = 'routines';
+let selectedChartEx = '';
+let _progShowZero = false;
+let librarySub = 'exercises';
 let librarySearch = '';
 let libraryCat = 'Todas';
 const PHASE_LIST = ['warmup', 'main', 'extras', 'cardio', 'cooldown', 'sport'];
@@ -197,7 +199,7 @@ const PHASE_META = {
   main:     { label: 'Entrenamiento',     short: 'Sesión', iconKey: 'dumbbell', color: '#10b981', csv: 'Workout' },
   extras:   { label: 'Extras',            short: 'Extras', iconKey: 'extras',   color: '#3b82f6', csv: 'Extras' },
   cardio:   { label: 'Cardio',            short: 'Cardio', iconKey: 'cardio',   color: '#eab308', csv: 'Cardio' },
-  cooldown: { label: 'Elongación',        short: 'Elong.', iconKey: 'cooldown', color: '#a855f7', csv: 'Cooldown' },
+  cooldown: { label: 'Elongación',        short: 'Elongación', iconKey: 'cooldown', color: '#a855f7', csv: 'Cooldown' },
   sport:    { label: 'Otras actividades', short: 'Otras',  iconKey: 'sport',    color: '#38bdf8', csv: 'Sport' }
 };
 function phaseIcon(ph, size = 14) {
@@ -604,6 +606,10 @@ function formatDateDM(iso) {
 function formatDateDMY2(iso) {
   if (!iso || iso.length < 10) return iso || '';
   return `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}`;
+}
+function formatDateSmartYear(iso) {
+  if (!iso || iso.length < 10) return iso || '';
+  return iso.slice(0, 4) === todayISO().slice(0, 4) ? formatDateDM(iso) : formatDateDMY2(iso);
 }
 function formatDateDMY4(iso) {
   if (!iso || iso.length < 10) return iso || '';

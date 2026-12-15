@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.16.3 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -981,6 +981,69 @@ function saveDayAsRoutine() {
   });
 }
 
+function openAssignRoutineModal(targetDate = null) {
+  const dt = targetDate || currentDate;
+  const blocks = state.workouts[dt] || [];
+  const curId = state.dayMeta?.[dt]?.routineId || '';
+  const curRt = curId ? state.routines.find(r => r.id === curId) : null;
+
+  if (!state.routines.length) {
+    showToast('Primero creá o importá una rutina en la pestaña Rutinas');
+    return;
+  }
+
+  const dayExSet = new Set(blocks.map(b => b.ex));
+  const scored = state.routines.map(r => {
+    const rtExSet = new Set((r.items || []).map(it => it.ex));
+    let matches = 0;
+    dayExSet.forEach(ex => { if (rtExSet.has(ex)) matches++; });
+    return { r, matches, totalRt: rtExSet.size };
+  }).sort((a, b) => (b.r.id === curId ? 1 : 0) - (a.r.id === curId ? 1 : 0) || b.matches - a.matches || a.r.name.localeCompare(b.r.name));
+
+  openModal(`Vincular rutina · ${formatDateDMY4(dt)}`, `
+    <div style="font-size:11.5px;color:var(--muted);margin-bottom:10px;line-height:1.45">
+      Asocia este día a una rutina existente para Calendario y Diagnóstico. <strong>No modifica tus ejercicios del día ni la plantilla.</strong>
+    </div>
+    ${curRt ? `
+      <div style="margin-bottom:10px">
+        <button class="menu-sheet-btn" style="border-color:rgba(245,158,11,.45);color:#fcd34d" onclick="setDayRoutineLink('${dt}', '')">
+          <span>${svgIcon('unlink', 15)} Quitar vínculo (dejar como Sesión libre)</span>
+          <span>✕</span>
+        </button>
+      </div>
+    ` : ''}
+    ${scored.map(({ r, matches, totalRt }) => {
+      const isCur = r.id === curId;
+      const matchTxt = dayExSet.size > 0 && matches > 0 ? ` · ${matches}/${dayExSet.size} coincidencias` : '';
+      return `
+        <div class="list-item" style="${isCur ? 'border-color:var(--blue);background:var(--blue-bg)' : ''}">
+          <div style="min-width:0;flex:1">
+            <div style="font-weight:700;font-size:13px">${esc(r.name)}${isCur ? ' <span class="mini-tag" style="color:#93c5fd;border-color:var(--blue);margin-left:4px">Actual</span>' : ''}</div>
+            <div style="font-size:11px;color:var(--muted)">${totalRt} ejercicios${matchTxt}</div>
+          </div>
+          <button class="chip-btn ${isCur ? '' : 'green'}" onclick="setDayRoutineLink('${dt}', ${jsArg(r.id)})">${isCur ? 'Mantener' : 'Asignar'}</button>
+        </div>
+      `;
+    }).join('')}
+  `, { icon: 'link' });
+}
+
+function setDayRoutineLink(targetDate, rtId) {
+  const dt = targetDate || currentDate;
+  if (!state.dayMeta) state.dayMeta = {};
+  const nextId = rtId || '';
+  state.dayMeta[dt] = { ...(state.dayMeta[dt] || {}), routineId: nextId, updatedAt: Date.now() };
+  persistState();
+  closeModal();
+  renderAll();
+  if (nextId) {
+    const rt = state.routines.find(r => r.id === nextId);
+    showToast(`Día vinculado a "${rt ? rt.name : 'rutina'}" ✓`);
+  } else {
+    showToast('Vínculo de rutina quitado ✓');
+  }
+}
+
 function openUpdateTemplateModal() {
   const blocks = state.workouts[currentDate] || [];
   if (!blocks.length) return;
@@ -1064,9 +1127,9 @@ function renderRoutineEditorModal() {
       ${d.items.map((it, idx) => `
         <div class="rt-edit-item" data-rtidx="${idx}" style="${it.ss ? `border-left:3px solid ${getSupersetColor(it.ss)}` : ''}">
           <div class="rt-edit-top">
-            <button class="drag-handle" onpointerdown="startRoutineItemDrag(event, ${idx})" title="Arrastrar para reordenar">≡</button>
             <div style="font-weight:700;font-size:13.5px;min-width:0;flex:1">${esc(it.ex)}</div>
             <button style="color:#fcd34d;font-weight:700;font-size:11.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px" onclick="promptDraftRest(${idx})">${svgIcon('stopwatch', 12)} ${formatSec(resolveRestSec(it.rest,90))}</button>
+            <button class="drag-handle" onpointerdown="startRoutineItemDrag(event, ${idx})" title="Arrastrar para reordenar">≡</button>
           </div>
           <div class="rt-edit-ctrls">
             <button class="ex-tbtn" style="color:${PHASE_META[getBlockPhase(it)].color};border-color:${PHASE_META[getBlockPhase(it)].color}" onclick="cycleDraftPhase(${idx})" title="Cambiar sección">${phaseIcon(getBlockPhase(it), 14)}</button>
@@ -1208,11 +1271,13 @@ function openCopyDayModal() {
       <div style="max-height:42dvh;overflow-y:auto;margin-bottom:12px">
         ${recentDates.map(dt => {
           const blks = state.workouts[dt] || [];
+          const srcRtId = state.dayMeta?.[dt]?.routineId || '';
+          const srcRt = srcRtId ? state.routines.find(r => r.id === srcRtId) : null;
           const names = blks.slice(0, 3).map(b => b.ex).join(', ') + (blks.length > 3 ? ` +${blks.length - 3}` : '');
           return `
             <div class="list-item">
               <div style="min-width:0;flex:1">
-                <div style="font-weight:700;font-size:13px">${formatDateLong(dt)}</div>
+                <div style="font-weight:700;font-size:13px">${formatDateLong(dt)}${srcRt ? ` <span class="mini-tag" style="margin-left:4px;color:#93c5fd">${esc(srcRt.name)}</span>` : ''}</div>
                 <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${blks.length} ${blks.length===1?'ejercicio':'ejercicios'}: ${esc(names)}</div>
               </div>
               <button class="chip-btn green" onclick="openCopyDaySelectModal('${dt}')">Elegir ›</button>
@@ -1253,6 +1318,11 @@ function pullDayIntoCurrent(srcDate, chosenIdxs = null) {
       sets: b.sets.map(s => ({ ...s, done: false, pr: '' }))
     });
   });
+  const srcRtId = state.dayMeta?.[srcDate]?.routineId || '';
+  if (srcRtId && state.routines.some(r => r.id === srcRtId) && !state.dayMeta?.[currentDate]?.routineId) {
+    if (!state.dayMeta) state.dayMeta = {};
+    state.dayMeta[currentDate] = { ...(state.dayMeta[currentDate] || {}), routineId: srcRtId, updatedAt: Date.now() };
+  }
   resetPhaseOverrideForDate(currentDate);
   markDayUpdated(currentDate);
   persistState();
@@ -1392,9 +1462,9 @@ function renderLibraryView() {
 
   el.innerHTML = `
     <div class="seg-tabs">
-      <button class="seg-btn ${librarySub==='routines'?'active':''}" onclick="librarySub='routines';renderLibraryView()">Rutinas</button>
       <button class="seg-btn ${librarySub==='exercises'?'active':''}" onclick="librarySub='exercises';renderLibraryView()">Ejercicios</button>
       <button class="seg-btn ${librarySub==='categories'?'active':''}" onclick="librarySub='categories';renderLibraryView()">Categorías</button>
+      <button class="seg-btn ${librarySub==='routines'?'active':''}" onclick="librarySub='routines';renderLibraryView()">Rutinas</button>
     </div>
     ${body}
   `;
@@ -1464,21 +1534,94 @@ function deleteRoutine(idx) {
 }
 
 /* -------------------- Fast Routine Importer (JSON or Plain Text, v2.8) -------------------- */
+function buildGeminiRoutinePrompt() {
+  const cats = getCategoryNames().join(', ');
+  return [
+    'Necesito que redactes la rutina (o los días de rutina) en el formato exacto de importación de FitNotes+.',
+    '',
+    'Reglas obligatorias:',
+    '1. Empezá cada día con una línea: Rutina: Nombre del día',
+    '2. Cada ejercicio va en una sola línea con campos separados por "|":',
+    '   [Sección] Nombre del ejercicio (Categoría) | SeriesxReps o SeriesxTiempo | Descanso | Opcionales',
+    '3. Secciones válidas: [Calor], [Sesión], [Extras], [Cardio], [Elongación], [Otras].',
+    `4. Categorías disponibles en mi app: ${cats}.`,
+    '5. Series y repeticiones o tiempo: usá "4x8", "3x8-12" (meta de rango), "3x45s" o "2x1m".',
+    '6. Descanso: en segundos o minutos (ej: "120s", "90s", "1m30s", "5s").',
+    '7. Superseries: poné los ejercicios de la misma superserie en líneas consecutivas y agregá "| SS-A", "| SS-B", etc. en cada uno.',
+    '8. Opcionales separados por "|": I/D (unilateral), Lastre, Asistido, Manos libres, nota: indicación breve.',
+    '',
+    'Ejemplo exacto:',
+    'Rutina: Día 1 · Empuje + Tirón',
+    '[Calor] Movilidad de Hombros (Movilidad) | 2x10 | 30s',
+    '[Sesión] Dominadas (Espalda) | 4x6-8 | 150s | SS-A | Lastre',
+    '[Sesión] Press Inclinado con Mancuernas (Pecho) | 4x8-10 | 120s | SS-A',
+    '[Sesión] Remo a 1 Brazo (Espalda) | 3x10-12 | 90s | I/D | nota: pausa 1s arriba',
+    '[Sesión] Plancha Isométrica (Abdominales) | 3x45s | 45s | Manos libres',
+    '[Elongación] Estiramiento de Pectoral (Estiramiento) | 2x40s | 5s | Manos libres',
+    '',
+    'Devolveme ÚNICAMENTE el bloque de texto listo para copiar y pegar, sin texto introductorio ni explicaciones.'
+  ].join('\n');
+}
+
+function copyGeminiRoutinePrompt() {
+  const txt = buildGeminiRoutinePrompt();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt)
+      .then(() => showToast('Instrucciones para Gemini copiadas ✓'))
+      .catch(() => fallbackCopyText(txt, 'Instrucciones para Gemini copiadas ✓'));
+  } else {
+    fallbackCopyText(txt, 'Instrucciones para Gemini copiadas ✓');
+  }
+}
+
 function openImportRoutineModal() {
   openModal('Importar rutina nueva', `
-    <div style="margin-bottom:8px">
-      <label class="chip-btn blue" style="cursor:pointer;width:100%;justify-content:center;padding:9px">
-        ${svgIcon('folder', 15)} Cargar desde archivo (.json / .txt)
+    <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;line-height:1.45">
+      Solo agrega plantillas nuevas a tu lista de <strong>Rutinas</strong>. No sobrescribe tus rutinas existentes ni carga nada en ningún día.
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+      <button class="chip-btn amber" style="flex:1;justify-content:center;padding:9px" onclick="copyGeminiRoutinePrompt()">
+        ${svgIcon('copy', 14)} Copiar instrucciones para Gemini
+      </button>
+      <label class="chip-btn blue" style="cursor:pointer;justify-content:center;padding:9px">
+        ${svgIcon('folder', 14)} Archivo
         <input type="file" accept=".json,.txt,application/json,text/plain" style="display:none" onchange="handleRoutineImportFile(this)" />
       </label>
     </div>
-    <div class="field-lbl" style="margin-bottom:4px">O pegá el bloque de rutina acá</div>
-    <textarea id="rtImportBox" rows="8" style="width:100%;font-size:11.5px;font-family:monospace" placeholder="Rutina: Empuje A&#10;[Calor] Movilidad Hombros | 2x10 | 30s&#10;[Sesión] Press Plano (Pecho) | 4x8 | 150s&#10;[Sesión] Vuelos Laterales (Hombros) | 3x12 | 75s | SS-A"></textarea>
+    <div class="field-lbl" style="margin-bottom:4px">Pegá el bloque que te devolvió Gemini</div>
+    <textarea id="rtImportBox" rows="8" style="width:100%;font-size:11.5px;font-family:monospace"
+      oninput="debounceFn('rtImpPrev', updateRoutineImportPreview, 220)"
+      placeholder="Rutina: Empuje A&#10;[Calor] Movilidad Hombros (Movilidad) | 2x10 | 30s&#10;[Sesión] Dominadas (Espalda) | 4x6-8 | 150s | SS-A | Lastre&#10;[Sesión] Press Inclinado (Pecho) | 4x8-10 | 120s | SS-A"></textarea>
+    <div id="rtImportPreview" class="rt-import-preview" style="display:none"></div>
     <div style="display:flex;gap:8px;margin-top:10px">
       <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
       <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="executeImportRoutine()">Importar rutina ✓</button>
     </div>
   `, { icon: 'download' });
+}
+
+function updateRoutineImportPreview() {
+  const box = document.getElementById('rtImportBox');
+  const prevEl = document.getElementById('rtImportPreview');
+  if (!box || !prevEl) return;
+  const raw = (box.value || '').trim();
+  if (!raw) { prevEl.style.display = 'none'; prevEl.innerHTML = ''; return; }
+  const { routines, newExercises } = parseRoutineImportText(raw);
+  prevEl.style.display = 'block';
+  if (!routines.length) {
+    prevEl.innerHTML = '<span style="color:var(--amber)">No se detectó todavía ninguna línea válida de rutina.</span>';
+    return;
+  }
+  prevEl.innerHTML = `
+    <div style="font-weight:700;color:#6ee7b7;margin-bottom:4px">
+      Vista previa: ${routines.length} rutina${routines.length === 1 ? '' : 's'}${newExercises.length ? ` · +${newExercises.length} ${newExercises.length === 1 ? 'ejercicio nuevo' : 'ejercicios nuevos'}` : ''}
+    </div>
+    ${routines.map(rt => {
+      const ssSet = [...new Set(rt.items.map(i => i.ss).filter(Boolean))];
+      const totalSets = rt.items.reduce((a, x) => a + (x.sets ? x.sets.length : 0), 0);
+      return `<div style="font-size:11px;color:var(--muted)">• <strong style="color:var(--text)">${esc(rt.name)}</strong>: ${rt.items.length} ejercicios, ${totalSets} series${ssSet.length ? ` · Superseries ${ssSet.join(', ')}` : ''}</div>`;
+    }).join('')}
+  `;
 }
 
 function handleRoutineImportFile(input) {
@@ -1487,23 +1630,36 @@ function handleRoutineImportFile(input) {
   const r = new FileReader();
   r.onload = () => {
     const box = document.getElementById('rtImportBox');
-    if (box) box.value = String(r.result || '');
+    if (box) {
+      box.value = String(r.result || '');
+      updateRoutineImportPreview();
+    }
   };
   r.readAsText(f);
   input.value = '';
 }
 
 function parseRoutineImportText(rawText) {
-  const txt = String(rawText || '').trim();
+  let txt = String(rawText || '').trim();
   if (!txt) return { routines: [], newExercises: [] };
+
+  const fenceMatch = txt.match(/```(?:json|txt|text|markdown)?\s*\n([\s\S]*?)\n```/i);
+  if (fenceMatch) txt = fenceMatch[1].trim();
+  else txt = txt.replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/i, '').trim();
 
   if (txt.startsWith('{') || txt.startsWith('[')) {
     try {
       const obj = JSON.parse(txt);
       const routines = [];
       const newExercises = [];
+      const queuedNewEx = new Set();
       if (obj.exercises && typeof obj.exercises === 'object') {
-        Object.values(obj.exercises).forEach(ex => { if (ex && ex.name) newExercises.push(ex); });
+        Object.values(obj.exercises).forEach(ex => {
+          if (ex && ex.name && !state.exercises[ex.name] && !queuedNewEx.has(ex.name)) {
+            queuedNewEx.add(ex.name);
+            newExercises.push(ex);
+          }
+        });
       }
       const list = Array.isArray(obj) ? obj : (Array.isArray(obj.routines) ? obj.routines : (obj.items ? [obj] : []));
       list.forEach(rt => {
@@ -1514,12 +1670,13 @@ function parseRoutineImportText(rawText) {
           const sets = Array.isArray(it.sets) && it.sets.length
             ? it.sets.map(s => ({ w: s.w ?? null, r: s.r ?? null, t: s.t ?? null, d: s.d ?? null, st: s.st || 'E', com: s.com || '' }))
             : Array.from({ length: cnt }, () => ({ w: it.w ?? 0, r: it.reps ?? 10, t: it.time || null, st: 'E', com: '' }));
-          if (it.cat && !state.exercises[exName]) {
+          if (it.cat && !state.exercises[exName] && !queuedNewEx.has(exName)) {
+            queuedNewEx.add(exName);
             newExercises.push({
               name: exName, cat: getCatObj(it.cat) ? it.cat : (getCategoryNames()[0] || 'Espalda'),
               type: it.type || (it.time ? 't' : 'wr'), rest: resolveRestSec(it.rest, 90),
               defaultPhase: it.phase || 'main', uni: !!it.uni, bw: !!it.bw, bwMode: it.bwMode || (it.bw ? 'weighted' : 'none'),
-              repRange: it.repRange || '', note: it.note || '', sec: it.sec || []
+              autoSeq: !!it.autoSeq, repRange: it.repRange || '', note: it.note || '', sec: it.sec || []
             });
           }
           return { ex: exName, phase: it.phase || null, rest: it.rest != null ? resolveRestSec(it.rest, 90) : null, ss: it.ss || null, sets };
@@ -1532,9 +1689,10 @@ function parseRoutineImportText(rawText) {
 
   const routines = [];
   const newExercises = [];
+  const queuedNewEx = new Set();
   let curRt = null;
   const phaseAlias = {
-    'calor': 'warmup', 'warmup': 'warmup', 'entrada en calor': 'warmup',
+    'calor': 'warmup', 'warmup': 'warmup', 'entrada en calor': 'warmup', 'calentamiento': 'warmup',
     'sesión': 'main', 'sesion': 'main', 'entrenamiento': 'main', 'main': 'main',
     'extras': 'extras', 'extra': 'extras',
     'cardio': 'cardio', 'calma': 'cooldown', 'cooldown': 'cooldown', 'vuelta a la calma': 'cooldown', 'elongación': 'cooldown', 'elongacion': 'cooldown', 'elong.': 'cooldown',
@@ -1543,7 +1701,7 @@ function parseRoutineImportText(rawText) {
 
   txt.split(/\r?\n/).forEach(line => {
     const l = line.trim();
-    if (!l || l.startsWith('#') || l.startsWith('//')) return;
+    if (!l || l.startsWith('#') || l.startsWith('//') || l.startsWith('```')) return;
     const rtHdr = l.match(/^(?:rutina|día|dia)\s*[:\-]\s*(.+)$/i);
     if (rtHdr) {
       curRt = { id: 'rt_' + Date.now() + '_' + Math.floor(Math.random()*999), name: rtHdr[1].trim(), items: [] };
@@ -1571,12 +1729,21 @@ function parseRoutineImportText(rawText) {
       cat = catM[2].trim();
     }
     let count = 3, reps = 10, repRange = '', restSec = 90, ss = null, timeStr = null, note = '';
+    let isUni = false, bwMode = 'none', isAutoSeq = (phase === 'cooldown');
     parts.slice(1).forEach(p => {
+      const srClockM = p.match(/^(\d+)\s*[x×]\s*(\d+):(\d{2})$/i);
       const srM = p.match(/^(\d+)\s*[x×]\s*(\d+(?:\s*[-–]\s*\d+)?)\s*(s|seg|m|min)?$/i);
       const ssM = p.match(/^SS[-\s]?([A-H])$/i);
+      const restMinSecM = p.match(/^(?:desc(?:anso)?\s*)?(\d+)\s*m(?:in)?\s*(\d+)\s*s(?:eg)?$/i);
       const restM = p.match(/^(?:desc(?:anso)?\s*)?(\d+)\s*(s|seg|m|min)$/i);
       const noteM = p.match(/^nota\s*:\s*(.+)$/i);
-      if (srM) {
+      const pLow = p.toLowerCase();
+      if (srClockM) {
+        count = parseInt(srClockM[1], 10) || 3;
+        const totSec = (parseInt(srClockM[2], 10) || 0) * 60 + (parseInt(srClockM[3], 10) || 0);
+        timeStr = secToFitNotesTime(Math.max(5, totSec));
+        reps = null;
+      } else if (srM) {
         count = parseInt(srM[1], 10) || 3;
         if (srM[3]) {
           const val = parseInt(srM[2], 10) || 30;
@@ -1588,24 +1755,45 @@ function parseRoutineImportText(rawText) {
         }
       } else if (ssM) {
         ss = ssM[1].toUpperCase();
+      } else if (restMinSecM) {
+        restSec = (parseInt(restMinSecM[1], 10) || 0) * 60 + (parseInt(restMinSecM[2], 10) || 0);
       } else if (restM) {
         const rv = parseInt(restM[1], 10) || 90;
         restSec = /m/i.test(restM[2]) ? rv * 60 : rv;
       } else if (noteM) {
         note = noteM[1].trim();
+      } else if (/^(?:i\/d|uni|unilateral)$/.test(pLow)) {
+        isUni = true;
+      } else if (/^(?:lastre|lastrado|bw)$/.test(pLow)) {
+        bwMode = 'weighted';
+      } else if (/^(?:asistido|asistencia)$/.test(pLow)) {
+        bwMode = 'assisted';
+      } else if (/^(?:manos\s*libres|auto|autoseq)$/.test(pLow)) {
+        isAutoSeq = true;
       }
     });
 
-    if (!state.exercises[exRaw]) {
+    if (!state.exercises[exRaw] && !queuedNewEx.has(exRaw)) {
+      queuedNewEx.add(exRaw);
       const tCode = timeStr ? 't' : 'wr';
       newExercises.push({
         name: exRaw, cat, type: tCode, metrics: typeToMetrics(tCode),
-        wUnit: 'kgs', dUnit: 'm', bw: false, bwMode: 'none', uni: false,
+        wUnit: 'kgs', dUnit: 'm', bw: bwMode === 'weighted', bwMode, uni: isUni,
+        autoSeq: !!(timeStr && isAutoSeq),
         sec: [], rest: restSec, defaultPhase: phase, repRange, note
       });
     }
+    const exKnown = state.exercises[exRaw];
+    const useUni = exKnown ? !!exKnown.uni : isUni;
     const sets = Array.from({ length: count }, () => ({
-      w: timeStr ? null : 0, r: reps, t: timeStr, d: null, st: 'E', com: ''
+      w: timeStr ? null : 0,
+      r: reps,
+      rL: (useUni && reps != null) ? reps : null,
+      rR: (useUni && reps != null) ? reps : null,
+      t: timeStr,
+      tL: (useUni && timeStr) ? timeStr : null,
+      tR: (useUni && timeStr) ? timeStr : null,
+      d: null, st: 'E', com: ''
     }));
     curRt.items.push({ ex: exRaw, phase, rest: restSec, ss, sets });
   });

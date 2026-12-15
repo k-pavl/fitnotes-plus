@@ -170,6 +170,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   background: rgba(255,255,255,.06); border: 1px solid var(--border); color: var(--text);
   white-space: nowrap;
 }
+.phase-foot { margin-top: 6px; }
+.phase-add-foot-btn {
+  width: 100%; padding: 8px 10px; border-radius: 10px;
+  background: rgba(255,255,255,.03); border: 1px dashed var(--border);
+  color: var(--muted); font-size: 11.5px; font-weight: 700; text-align: center;
+}
+.phase-add-foot-btn:active { background: var(--surface2); color: var(--text); border-color: var(--blue); }
 .ex-note-bar {
   display: flex; align-items: flex-start; gap: 6px;
   font-size: 11px; color: #93c5fd; background: rgba(59,130,246,.08);
@@ -890,3 +897,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.04);
 }
 .diag-row-act:last-child { border-bottom: none; }
+
+.rt-import-preview {
+  margin-top: 8px; padding: 8px 10px; border-radius: 10px;
+  background: var(--surface2); border: 1px solid rgba(16,185,129,.35);
+  font-size: 11.5px; line-height: 1.45;
+}

@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.16.3 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;
@@ -95,10 +95,13 @@ function renderCalendarView() {
         <div style="min-width:0">
           <div>${formatDateLong(pvDate)}</div>
           <div style="font-size:11px;font-weight:600;color:var(--muted)">
-            ${pvBlocks.length ? `${pvDone}/${pvTot} series ✓${pvRt ? ` · ${esc(pvRt.name)}` : ''}${pvTime ? ` · ${pvTime}` : ''}` : 'Sin ejercicios registrados'}
+            ${pvBlocks.length ? `${pvDone}/${pvTot} series ✓${pvRt ? ` · ${esc(pvRt.name)}` : ' · Sesión libre'}${pvTime ? ` · ${pvTime}` : ''}` : 'Sin ejercicios registrados'}
           </div>
         </div>
-        <button class="chip-btn blue" onclick="selectDate('${pvDate}')">Ir al día ›</button>
+        <div style="display:flex;gap:5px;flex-shrink:0">
+          ${pvBlocks.length && state.routines.length ? `<button class="chip-btn" style="padding:5px 8px;font-size:11px" onclick="openAssignRoutineModal('${pvDate}')" title="Vincular o cambiar rutina de este día">${svgIcon('link', 12)} ${pvRt ? 'Cambiar' : 'Vincular'}</button>` : ''}
+          <button class="chip-btn blue" onclick="selectDate('${pvDate}')">Ir al día ›</button>
+        </div>
       </div>
       ${pvMeta.note ? `<div class="ex-note-bar" style="margin-bottom:6px">${svgIcon('note', 13)}<span>${esc(pvMeta.note)}</span></div>` : ''}
       ${pvBlocks.length ? `
@@ -588,18 +591,19 @@ function computeDiagnosticsData(weeksBack = 8) {
 
   const stagnant = [];
   const readyUp = [];
+  const cutoff4w = addDaysISO(today, -28);
   Object.entries(exSessions).forEach(([exName, list]) => {
+    const last = list[list.length - 1];
+    if (!last || last.dt < cutoff4w) return;
     if (list.length >= 3) {
       const recent = list.slice(-4);
       const first = recent[0].e1rm;
       const bestRecent = Math.max(...recent.slice(1).map(x => x.e1rm));
       if (first > 0 && bestRecent <= first * 1.005) {
-        const last = recent[recent.length - 1];
         stagnant.push({ ex: exName, count: recent.length, lastBrief: formatSetBrief(last.topSet, state.exercises[exName] || { type: 'wr' }, { date: last.dt }), lastDt: last.dt });
       }
     }
-    const last = list[list.length - 1];
-    if (last && last.lastRir) {
+    if (last.lastRir) {
       const numR = parseFloat(last.lastRir);
       const sc = last.lastScale || 'RIR';
       const isEasy = sc === 'RIR' ? (!isNaN(numR) && numR >= 3) : (!isNaN(numR) && numR <= 7);
@@ -780,40 +784,68 @@ function onChartScrub(ev, cid) {
   }
 }
 
-function buildMiniTrendSvg(points, color, unit) {
-  if (points.length < 2) return '<div class="empty-state" style="padding:18px">Necesitás al menos 2 registros para graficar</div>';
+function fmtAxisNum(v, span) {
+  if (Math.abs(v) >= 1000) return fmtDec(v / 1000, 1) + 'k';
+  if (span < 5) return fmtDec(v, 1);
+  return fmtDec(Math.round(v * 10) / 10, span < 15 && Math.abs(v % 1) > 0.05 ? 1 : 0);
+}
+
+function buildMiniTrendSvg(points, color, unit, emptyMsg = 'Necesitás al menos 2 registros para graficar') {
+  if (points.length < 2) return `<div class="empty-state" style="padding:16px">${esc(emptyMsg)}</div>`;
   const cid = 'c' + (++_chartSeq);
-  const W = 360, H = 140, pad = 26;
+  const W = 360, H = 154, padL = 44, padR = 12, padT = 18, padB = 24;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
   const ys = points.map(p => p.y);
   const minY = Math.min(...ys);
   const maxY = Math.max(...ys);
   const span = (maxY - minY) || 1;
-  const lo = minY - span * 0.15;
-  const hi = maxY + span * 0.15;
+  const lo = minY - span * 0.14;
+  const hi = maxY + span * 0.14;
+  const mid = (lo + hi) / 2;
   const pts = points.map((p, i) => {
-    const cx = pad + (i / (points.length - 1)) * (W - pad * 2);
-    const cy = H - pad - ((p.y - lo) / (hi - lo || 1)) * (H - pad * 2);
+    const cx = padL + (i / (points.length - 1)) * plotW;
+    const cy = padT + plotH - ((p.y - lo) / (hi - lo || 1)) * plotH;
     return { dt: p.dt, y: p.y, cx: +cx.toFixed(1), cy: +cy.toFixed(1), note: state.dayMeta?.[p.dt]?.note || '' };
   });
   _chartRegistry[cid] = { W, color, unit, pts };
   const poly = pts.map(p => `${p.cx},${p.cy}`).join(' ');
+  const yTicks = [
+    { v: hi, y: padT },
+    { v: mid, y: padT + plotH / 2 },
+    { v: lo, y: padT + plotH }
+  ];
+  const xTicks = pts.length >= 3
+    ? [
+        { cx: pts[0].cx, dt: pts[0].dt, anchor: 'start' },
+        { cx: pts[Math.floor((pts.length - 1) / 2)].cx, dt: pts[Math.floor((pts.length - 1) / 2)].dt, anchor: 'middle' },
+        { cx: pts[pts.length - 1].cx, dt: pts[pts.length - 1].dt, anchor: 'end' }
+      ]
+    : [
+        { cx: pts[0].cx, dt: pts[0].dt, anchor: 'start' },
+        { cx: pts[pts.length - 1].cx, dt: pts[pts.length - 1].dt, anchor: 'end' }
+      ];
+  const unitClean = (unit || '').trim();
   return `
     <div class="chart-hdr" id="chHdr_${cid}">
       <span>Tocá o deslizá para ver valores</span>
-      <span>Máx ${fmtDec(maxY, 1)}${unit} · Mín ${fmtDec(minY, 1)}${unit}</span>
+      <span>Máximo ${fmtDec(maxY, 1)}${unit} · Mínimo ${fmtDec(minY, 1)}${unit}</span>
     </div>
     <div class="chart-note-line" id="chNote_${cid}"></div>
-    <svg class="chart-svg" style="height:150px;touch-action:none" viewBox="0 0 ${W} ${H}"
+    <svg class="chart-svg" style="height:160px;touch-action:none" viewBox="0 0 ${W} ${H}"
       onpointerdown="onChartScrub(event,'${cid}')" onpointermove="if(event.buttons||event.pointerType==='touch')onChartScrub(event,'${cid}')"
       ontouchstart="onChartScrub(event,'${cid}')" ontouchmove="onChartScrub(event,'${cid}')">
-      <line x1="${pad}" y1="${pad}" x2="${W-pad}" y2="${pad}" stroke="#1f2937" stroke-dasharray="3"/>
-      <line x1="${pad}" y1="${H-pad}" x2="${W-pad}" y2="${H-pad}" stroke="#1f2937"/>
-      <line id="chGuide_${cid}" x1="${pad}" y1="${pad}" x2="${pad}" y2="${H-pad}" stroke="#64748b" stroke-dasharray="3" style="display:none"/>
+      ${unitClean ? `<text x="${padL - 5}" y="10" text-anchor="end" fill="#64748b" font-size="8.5">${esc(unitClean)}</text>` : ''}
+      ${yTicks.map((t, i) => `
+        <line x1="${padL}" y1="${t.y.toFixed(1)}" x2="${W - padR}" y2="${t.y.toFixed(1)}" stroke="${i === 2 ? '#334155' : '#1f2937'}" ${i === 2 ? '' : 'stroke-dasharray="3"'}/>
+        <text x="${padL - 5}" y="${(t.y + 3).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="9">${fmtAxisNum(t.v, hi - lo)}</text>
+      `).join('')}
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#334155"/>
+      <line id="chGuide_${cid}" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#64748b" stroke-dasharray="3" style="display:none"/>
       <polyline fill="none" stroke="${color}" stroke-width="2.4" points="${poly}" />
       ${pts.map(p => `<circle cx="${p.cx}" cy="${p.cy}" r="${p.note ? 3.8 : 2.8}" fill="${color}" stroke="${p.note ? '#93c5fd' : 'none'}" stroke-width="1.4" />`).join('')}
       <circle id="chHi_${cid}" cx="0" cy="0" r="5.5" fill="${color}" stroke="#fff" stroke-width="2" style="display:none"/>
-      <text x="${pad}" y="${H-6}" fill="#64748b" font-size="10">${formatDateDMY2(pts[0].dt)}</text>
-      <text x="${W-pad-50}" y="${H-6}" fill="#64748b" font-size="10">${formatDateDMY2(pts[pts.length-1].dt)}</text>
+      ${xTicks.map(t => `<text x="${t.cx}" y="${H - 6}" text-anchor="${t.anchor}" fill="#64748b" font-size="8.5">${formatDateDMY4(t.dt)}</text>`).join('')}
     </svg>
   `;
 }
@@ -873,13 +905,39 @@ function computeWeekFractionalVolume(monIso, muscles) {
   return { done, pend, details };
 }
 
+function pickDefaultChartEx() {
+  const dates = Object.keys(state.workouts || {}).sort().reverse();
+  for (const dt of dates) {
+    for (const b of (state.workouts[dt] || [])) {
+      if (state.exercises[b.ex] && b.sets.some(s => s.done && (s.st || 'E') !== 'W')) {
+        return b.ex;
+      }
+    }
+  }
+  for (const dt of dates) {
+    for (const b of (state.workouts[dt] || [])) {
+      if (state.exercises[b.ex] && b.sets.some(s => s.done)) return b.ex;
+    }
+  }
+  return Object.keys(state.exercises).sort()[0] || '';
+}
+
+function setProgressPickerCat(cat) {
+  _progExCat = cat;
+  document.querySelectorAll('#progCatStrip .chip-btn').forEach(b => {
+    b.classList.toggle('blue', b.dataset.pcat === cat);
+  });
+  renderProgressExPickerList();
+}
+
 function openProgressExPickerModal() {
   _progExCat = 'Todas';
+  _progShowZero = false;
   const cats = ['Todas', ...getCategoryNames()];
   openModal('Elegir ejercicio', `
     <input type="text" id="progExSearch" style="width:100%;margin-bottom:8px" placeholder="Buscar ejercicio..." oninput="debounceFn('progEx', renderProgressExPickerList, 200)" />
-    <div style="display:flex;gap:5px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px">
-      ${cats.map(c => `<button class="chip-btn" onclick="_progExCat='${c}';renderProgressExPickerList()">${c}</button>`).join('')}
+    <div id="progCatStrip" style="display:flex;gap:5px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px">
+      ${cats.map(c => `<button class="chip-btn ${c==='Todas'?'blue':''}" data-pcat="${esc(c)}" onclick="setProgressPickerCat(${jsArg(c)})">${esc(c)}</button>`).join('')}
     </div>
     <div id="progExList" style="max-height:46dvh;overflow-y:auto"></div>
   `, { icon: 'trend' });
@@ -890,33 +948,46 @@ function renderProgressExPickerList() {
   const q = (document.getElementById('progExSearch')?.value || '').trim().toLowerCase();
   const cat = _progExCat || 'Todas';
   const counts = {};
-  Object.values(state.workouts).forEach(blocks => {
+  const lastDate = {};
+  Object.keys(state.workouts || {}).sort().forEach(dt => {
     const seen = new Set();
-    blocks.forEach(b => {
+    (state.workouts[dt] || []).forEach(b => {
       if (!seen.has(b.ex) && b.sets.some(s => s.done)) {
         seen.add(b.ex);
         counts[b.ex] = (counts[b.ex] || 0) + 1;
+        lastDate[b.ex] = dt;
       }
     });
   });
-  const list = Object.values(state.exercises)
+  const matching = Object.values(state.exercises)
     .filter(e => (cat === 'Todas' || e.cat === cat) && e.name.toLowerCase().includes(q))
-    .sort((a, b) => (counts[b.name] || 0) - (counts[a.name] || 0) || a.name.localeCompare(b.name));
+    .sort((a, b) => (counts[b.name] || 0) - (counts[a.name] || 0) || (lastDate[b.name] || '').localeCompare(lastDate[a.name] || '') || a.name.localeCompare(b.name));
+  const trained = matching.filter(e => (counts[e.name] || 0) > 0);
+  const untrained = matching.filter(e => !(counts[e.name] || 0));
+  const showAll = !!q || _progShowZero || trained.length === 0;
+  const visible = showAll ? matching : trained;
+
   const el = document.getElementById('progExList');
   if (!el) return;
-  el.innerHTML = list.slice(0, 80).map(e => {
+  let html = visible.slice(0, 80).map(e => {
     const cnt = counts[e.name] || 0;
     const isSel = e.name === selectedChartEx;
+    const lastTxt = lastDate[e.name] ? ` · Última ${formatDateSmartYear(lastDate[e.name])}` : '';
     return `
       <button class="list-item" style="width:100%;text-align:left;${isSel?'border-color:var(--green);background:var(--green-bg)':''}" onclick="selectedChartEx=${jsArg(e.name)};progressChartMetric='auto';progressShowAllHist=false;closeModal();renderAnalyticsView();">
         <div style="min-width:0;flex:1">
           <div style="font-weight:700;font-size:13px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
-          <div style="font-size:11px;color:var(--muted)">${esc(e.cat)}</div>
+          <div style="font-size:11px;color:var(--muted)">${esc(e.cat)}${lastTxt}</div>
         </div>
         <span class="mini-tag" style="${cnt?'color:var(--blue)':''}">${cnt} ${cnt===1?'sesión':'sesiones'}</span>
       </button>
     `;
-  }).join('') || '<div class="empty-state">Sin coincidencias</div>';
+  }).join('');
+
+  if (!showAll && untrained.length > 0) {
+    html += `<button class="chip-btn" style="width:100%;justify-content:center;margin-top:6px;padding:8px" onclick="_progShowZero=true;renderProgressExPickerList()">Mostrar sin registros (${untrained.length})</button>`;
+  }
+  el.innerHTML = html || '<div class="empty-state">Sin coincidencias</div>';
 }
 
 function getAvailableProgressMetrics(cfg) {
@@ -926,29 +997,29 @@ function getAvailableProgressMetrics(cfg) {
   const du = getExDistUnit(cfg);
   const opts = [];
   if (m.w) {
-    opts.push({ key: 'e1rm', label: '1RM Est.', unit: ' kg', color: '#10b981' });
-    opts.push({ key: 'maxW', label: 'Peso máx.', unit: ' kg', color: '#3b82f6' });
+    opts.push({ key: 'e1rm', label: '1RM estimado', unit: ' kg', color: '#10b981' });
+    opts.push({ key: 'maxW', label: 'Peso máximo', unit: ' kg', color: '#3b82f6' });
     if (m.r) {
-      opts.push({ key: 'volume', label: 'Volumen', unit: ' kg', color: '#a855f7' });
-      opts.push({ key: 'maxR', label: 'Reps máx.', unit: ' r', color: '#f59e0b' });
-      opts.push({ key: 'totR', label: 'Reps tot.', unit: ' r', color: '#06b6d4' });
+      opts.push({ key: 'volume', label: 'Tonelaje', unit: ' kg', color: '#a855f7' });
+      opts.push({ key: 'maxR', label: 'Reps máximas', unit: ' reps', color: '#f59e0b' });
+      opts.push({ key: 'totR', label: 'Reps totales', unit: ' reps', color: '#06b6d4' });
     }
     if (isBwEx) opts.push({ key: 'rel', label: 'Fuerza ×PC', unit: '×PC', color: '#22d3ee' });
   } else if (m.r) {
-    opts.push({ key: 'maxR', label: 'Reps máx.', unit: ' r', color: '#10b981' });
-    opts.push({ key: 'totR', label: 'Reps tot.', unit: ' r', color: '#3b82f6' });
+    opts.push({ key: 'maxR', label: 'Reps máximas', unit: ' reps', color: '#10b981' });
+    opts.push({ key: 'totR', label: 'Reps totales', unit: ' reps', color: '#3b82f6' });
   }
   if (m.d) {
     opts.push({ key: 'totD', label: `Distancia (${du})`, unit: ' ' + du, color: '#38bdf8' });
   }
   if (m.t) {
-    opts.push({ key: 'maxT', label: 'Tiempo máx.', unit: 's', color: '#10b981' });
-    opts.push({ key: 'totT', label: 'Tiempo tot.', unit: 's', color: '#3b82f6' });
+    opts.push({ key: 'maxT', label: 'Tiempo máximo', unit: 's', color: '#10b981' });
+    opts.push({ key: 'totT', label: 'Tiempo total', unit: 's', color: '#3b82f6' });
   }
   if ((m.d && m.t) || m.spd) {
     opts.push({ key: 'spd', label: 'Velocidad', unit: ' km/h', color: '#f59e0b' });
   }
-  if (!opts.length) opts.push({ key: 'e1rm', label: '1RM Est.', unit: ' kg', color: '#10b981' });
+  if (!opts.length) opts.push({ key: 'e1rm', label: '1RM estimado', unit: ' kg', color: '#10b981' });
   return opts;
 }
 
@@ -973,22 +1044,24 @@ function onVolChartScrub(ev, cid) {
   if (hiDot) { hiDot.setAttribute('cx', pt.cx); hiDot.setAttribute('cy', pt.cy); hiDot.style.display = 'block'; }
   if (hdr) {
     const tgtPart = info.target > 0 ? ` · ${Math.round((pt.y / info.target) * 100)}% meta` : '';
-    hdr.innerHTML = `<strong style="color:var(--text)">Sem ${formatDateDM(pt.mon)}–${formatDateDM(pt.sun)}</strong><strong style="color:${info.color}">${fmtDec(pt.y, 1)} ser.${tgtPart}</strong>`;
+    hdr.innerHTML = `<strong style="color:var(--text)">Semana ${formatDateDM(pt.mon)}–${formatDateDM(pt.sun)}</strong><strong style="color:${info.color}">${fmtDec(pt.y, 1)} series${tgtPart}</strong>`;
   }
 }
 
 function buildWeeklyVolumeSvg(weeks, color, targetVal = 0) {
   const cid = 'v' + (++_chartSeq);
-  const W = 360, H = 148, padL = 24, padR = 20, padT = 18, padB = 26;
-  const maxVal = Math.max(8, targetVal * 1.15, ...weeks.map(w => w.y)) * 1.08;
+  const W = 360, H = 158, padL = 36, padR = 14, padT = 18, padB = 24;
+  const rawMax = Math.max(8, targetVal * 1.15, ...weeks.map(w => w.y));
+  const maxVal = Math.ceil((rawMax * 1.08) / 2) * 2;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
-  const stepX = weeks.length > 1 ? plotW / (weeks.length - 1) : 0;
-  const barW = Math.min(26, Math.max(12, Math.floor((plotW / weeks.length) * 0.56)));
+  const barW = Math.min(24, Math.max(12, Math.floor((plotW / weeks.length) * 0.54)));
+  const innerSpan = plotW - barW;
+  const stepX = weeks.length > 1 ? innerSpan / (weeks.length - 1) : 0;
   const avgY = weeks.reduce((a, w) => a + w.y, 0) / (weeks.length || 1);
 
   const pts = weeks.map((w, i) => {
-    const cx = padL + i * stepX;
+    const cx = padL + barW / 2 + i * stepX;
     const cy = padT + plotH - (w.y / maxVal) * plotH;
     const bh = Math.max(2, (w.y / maxVal) * plotH);
     return { ...w, cx: +cx.toFixed(1), cy: +cy.toFixed(1), bh: +bh.toFixed(1) };
@@ -996,24 +1069,33 @@ function buildWeeklyVolumeSvg(weeks, color, targetVal = 0) {
   _chartRegistry[cid] = { W, color, target: targetVal, pts };
   const poly = pts.map(p => `${p.cx},${p.cy}`).join(' ');
   const tgtY = targetVal > 0 ? +(padT + plotH - (targetVal / maxVal) * plotH).toFixed(1) : null;
+  const yTicks = [
+    { v: maxVal, y: padT },
+    { v: maxVal / 2, y: padT + plotH / 2 },
+    { v: 0, y: padT + plotH }
+  ];
 
   return `
     <div class="chart-hdr" id="vchHdr_${cid}">
       <span>Tocá o deslizá para ver cada semana</span>
-      <span>Prom. ${fmtDec(avgY, 1)} ser./sem${targetVal > 0 ? ` · Meta ${fmtDec(targetVal)}` : ''}</span>
+      <span>Promedio ${fmtDec(avgY, 1)} series/sem${targetVal > 0 ? ` · Meta ${fmtDec(targetVal)}` : ''}</span>
     </div>
-    <svg class="chart-svg" style="height:156px;touch-action:none" viewBox="0 0 ${W} ${H}"
+    <svg class="chart-svg" style="height:164px;touch-action:none" viewBox="0 0 ${W} ${H}"
       onpointerdown="onVolChartScrub(event,'${cid}')" onpointermove="if(event.buttons||event.pointerType==='touch')onVolChartScrub(event,'${cid}')"
       ontouchstart="onVolChartScrub(event,'${cid}')" ontouchmove="onVolChartScrub(event,'${cid}')">
-      <line x1="${padL}" y1="${padT}" x2="${W - padR}" y2="${padT}" stroke="#1f2937" stroke-dasharray="3"/>
-      <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#1f2937"/>
+      <text x="${padL - 5}" y="10" text-anchor="end" fill="#64748b" font-size="8.5">series</text>
+      ${yTicks.map((t, i) => `
+        <line x1="${padL}" y1="${t.y.toFixed(1)}" x2="${W - padR}" y2="${t.y.toFixed(1)}" stroke="${i === 2 ? '#334155' : '#1f2937'}" ${i === 2 ? '' : 'stroke-dasharray="3"'}/>
+        <text x="${padL - 5}" y="${(t.y + 3).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="9">${fmtAxisNum(t.v, maxVal)}</text>
+      `).join('')}
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#334155"/>
       ${tgtY != null ? `<line x1="${padL}" y1="${tgtY}" x2="${W - padR}" y2="${tgtY}" stroke="#f59e0b" stroke-width="1.3" stroke-dasharray="4,3"/>` : ''}
       ${pts.map((p, idx) => `<rect x="${(p.cx - barW / 2).toFixed(1)}" y="${p.cy}" width="${barW}" height="${p.bh}" rx="4" fill="${color}" fill-opacity="${idx === pts.length - 1 ? '0.36' : '0.18'}" />`).join('')}
       <line id="vchGuide_${cid}" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#64748b" stroke-dasharray="3" style="display:none"/>
       <polyline fill="none" stroke="${color}" stroke-width="2.2" points="${poly}" />
       ${pts.map(p => `<circle cx="${p.cx}" cy="${p.cy}" r="3" fill="${color}" />`).join('')}
       <circle id="vchHi_${cid}" cx="0" cy="0" r="5.5" fill="${color}" stroke="#fff" stroke-width="2" style="display:none"/>
-      ${pts.map((p, idx) => (idx === 0 || idx === pts.length - 1 || idx % 2 === 1) ? `<text x="${p.cx}" y="${H - 7}" text-anchor="middle" fill="#64748b" font-size="9.5">${formatDateDM(p.mon)}</text>` : '').join('')}
+      ${pts.map((p, idx) => (idx === 0 || idx === pts.length - 1 || idx % 2 === 1) ? `<text x="${p.cx}" y="${H - 6}" text-anchor="middle" fill="#64748b" font-size="9">${formatDateDM(p.mon)}</text>` : '').join('')}
     </svg>
   `;
 }
@@ -1096,7 +1178,7 @@ function renderAnalyticsVolumeTab() {
       <div class="cal-head">
         <button class="date-nav-btn" onclick="analyticsWeekOffset--;renderAnalyticsView()">‹</button>
         <div style="text-align:center">
-          <div style="font-weight:800">Volumen Semanal (L–D)</div>
+          <div style="font-weight:800">Series por grupo muscular (L–D)</div>
           <div style="font-size:11px;color:var(--muted)">${formatDateDMY4(mon)} al ${formatDateDMY4(sun)} · 1,0 primario · 0,5 secundario</div>
         </div>
         <button class="date-nav-btn" onclick="analyticsWeekOffset++;renderAnalyticsView()">›</button>
@@ -1132,7 +1214,7 @@ function renderAnalyticsVolumeTab() {
             </button>
             ${isOpen ? `
               <div class="vol-meta-sub">
-                <span>Prom. 4 sem: <strong style="color:var(--text)">${fmtDec(a4, 1)}</strong>/sem</span>
+                <span>Promedio 4 semanas: <strong style="color:var(--text)">${fmtDec(a4, 1)}</strong>/sem</span>
                 <button class="vol-target-chip ${tgtCls}" onclick="editMuscleVolumeTarget(${jsArg(m)})">${tgt > 0 ? `Meta: ${fmtDec(tgt)}` : '+ Meta'}</button>
               </div>
               <div class="vol-acc-detail">
@@ -1168,8 +1250,7 @@ function renderAnalyticsVolumeTab() {
 }
 
 function renderAnalyticsProgressTab() {
-  const exList = Object.keys(state.exercises).sort();
-  if (!state.exercises[selectedChartEx]) selectedChartEx = exList[0];
+  if (!selectedChartEx || !state.exercises[selectedChartEx]) selectedChartEx = pickDefaultChartEx();
   const cfg = state.exercises[selectedChartEx] || { name: selectedChartEx, cat: 'Espalda', type: 'wr' };
   const m = getExMetrics(cfg);
   const bwMode = getExBwMode(cfg);
@@ -1232,7 +1313,7 @@ function renderAnalyticsProgressTab() {
   const cutoffDt = rSpec[2] > 0 ? addDaysISO(todayISO(), -rSpec[2]) : '';
   const filtered = cutoffDt ? allSessions.filter(p => p.dt >= cutoffDt) : allSessions;
   const pts = filtered.map(p => ({ dt: p.dt, y: p[activeMetric.key] ?? 0 }));
-  const svg = buildMiniTrendSvg(pts, activeMetric.color, activeMetric.unit);
+  const svg = buildMiniTrendSvg(pts, activeMetric.color, activeMetric.unit, allSessions.length >= 2 ? 'Menos de 2 registros en este período · probá ampliar a 6M, 1A o Todo' : 'Necesitás al menos 2 registros para graficar');
 
   return `
     <div class="card">
@@ -1250,16 +1331,16 @@ function renderAnalyticsProgressTab() {
       ${m.w ? `
         <div style="display:grid;grid-template-columns:repeat(${isBwEx?4:3},1fr);gap:6px;margin-bottom:10px;text-align:center">
           <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
-            <div style="font-size:10px;color:var(--muted)">1RM Est. PR</div>
+            <div style="font-size:10px;color:var(--muted)">1RM estimado</div>
             <div style="font-weight:800;color:var(--green)">${fmtDec(best1RM, 1)} kg</div>
           </div>
           <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
-            <div style="font-size:10px;color:var(--muted)">Carga Máx</div>
+            <div style="font-size:10px;color:var(--muted)">Carga máxima</div>
             <div style="font-weight:800">${fmtDec(bestW, 1)} kg</div>
           </div>
           ${isBwEx ? `
             <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
-              <div style="font-size:10px;color:var(--muted)">Fuerza Rel.</div>
+              <div style="font-size:10px;color:var(--muted)">Fuerza relativa</div>
               <div style="font-weight:800;color:var(--cyan)">${fmtDec(bestRel, 2)}× PC</div>
             </div>
           ` : ''}
@@ -1291,13 +1372,32 @@ function renderAnalyticsProgressTab() {
 function renderAnalyticsBodyTab() {
   const bms = (state.bodyMetrics || []).slice().sort((a, b) => a.date.localeCompare(b.date));
   const latest = bms[bms.length - 1];
-  const first = bms[0];
-  const wPts = bms.map(x => ({ dt: x.date, y: x.weight }));
-  const mmePts = bms.filter(x => x.mme != null).map(x => ({ dt: x.date, y: x.mme }));
-  const fatPts = bms.filter(x => x.fatPct != null).map(x => ({ dt: x.date, y: x.fatPct }));
-  const fatKgPts = bms
+  const ranges = [
+    ['1W', '1S', 7],
+    ['1M', '1M', 30],
+    ['3M', '3M', 90],
+    ['6M', '6M', 180],
+    ['1Y', '1A', 365],
+    ['ALL', 'Todo', 0]
+  ];
+  const rSpec = ranges.find(r => r[0] === bodyRange) || ranges[2];
+  const cutoffDt = rSpec[2] > 0 ? addDaysISO(todayISO(), -rSpec[2]) : '';
+  const bmsRange = cutoffDt ? bms.filter(x => x.date >= cutoffDt) : bms;
+  const firstRef = bmsRange.length >= 2 ? bmsRange[0] : bms[0];
+  const lastRef = bmsRange.length >= 2 ? bmsRange[bmsRange.length - 1] : latest;
+
+  const hasW = bms.length >= 2;
+  const hasMme = bms.filter(x => x.mme != null).length >= 2;
+  const hasFat = bms.filter(x => x.fatPct != null).length >= 2;
+  const hasFatKg = bms.filter(x => x.weight != null && x.fatPct != null).length >= 2;
+
+  const wPts = bmsRange.map(x => ({ dt: x.date, y: x.weight }));
+  const mmePts = bmsRange.filter(x => x.mme != null).map(x => ({ dt: x.date, y: x.mme }));
+  const fatPts = bmsRange.filter(x => x.fatPct != null).map(x => ({ dt: x.date, y: x.fatPct }));
+  const fatKgPts = bmsRange
     .filter(x => x.weight != null && x.fatPct != null)
     .map(x => ({ dt: x.date, y: Math.round(x.weight * (x.fatPct / 100) * 100) / 100 }));
+  const rangeEmptyMsg = 'Menos de 2 registros en este período · probá ampliar a 6M, 1A o Todo';
 
   return `
     <div class="desktop-grid">
@@ -1324,7 +1424,7 @@ function renderAnalyticsBodyTab() {
             <div style="background:var(--surface2);padding:8px;border-radius:10px">
               <div style="font-size:10px;color:var(--muted)">Peso (${formatDateDM(latest.date)})</div>
               <div style="font-weight:800;font-size:15px;color:var(--blue)">${fmtDec(latest.weight, 1)} kg</div>
-              ${bms.length > 1 ? `<div style="font-size:10px;color:var(--muted)">${(latest.weight - first.weight >= 0 ? '+' : '')}${fmtDec(latest.weight - first.weight, 1)} kg</div>` : ''}
+              ${(firstRef && lastRef && firstRef !== lastRef) ? `<div style="font-size:10px;color:var(--muted)">${(lastRef.weight - firstRef.weight >= 0 ? '+' : '')}${fmtDec(lastRef.weight - firstRef.weight, 1)} kg</div>` : ''}
             </div>
             <div style="background:var(--surface2);padding:8px;border-radius:10px">
               <div style="font-size:10px;color:var(--muted)">MME</div>
@@ -1336,31 +1436,36 @@ function renderAnalyticsBodyTab() {
               ${(latest.fatPct != null && latest.weight != null) ? `<div style="font-size:10px;color:var(--muted)">${fmtDec(latest.weight * latest.fatPct / 100, 1)} kg</div>` : ''}
             </div>
           </div>
+          ${bms.length >= 2 ? `
+            <div class="range-bar" style="margin-top:10px;margin-bottom:0">
+              ${ranges.map(([k, lbl]) => `<button class="range-btn ${bodyRange===k?'active':''}" onclick="bodyRange='${k}';renderAnalyticsView()">${lbl}</button>`).join('')}
+            </div>
+          ` : ''}
         ` : '<div class="empty-state" style="padding:20px">Importá tu reporte PDF de Femmto para graficar peso, MME y % grasa y recalcular tus dominadas/fondos por fecha.</div>'}
       </div>
 
-      ${wPts.length >= 2 ? `
+      ${hasW ? `
         <div class="card">
           <div class="card-title">Peso (kg)</div>
-          ${buildMiniTrendSvg(wPts, '#3b82f6', ' kg')}
+          ${buildMiniTrendSvg(wPts, '#3b82f6', ' kg', rangeEmptyMsg)}
         </div>
       ` : ''}
-      ${mmePts.length >= 2 ? `
+      ${hasMme ? `
         <div class="card">
           <div class="card-title">Masa Muscular Esquelética · MME (kg)</div>
-          ${buildMiniTrendSvg(mmePts, '#10b981', ' kg')}
+          ${buildMiniTrendSvg(mmePts, '#10b981', ' kg', rangeEmptyMsg)}
         </div>
       ` : ''}
-      ${fatPts.length >= 2 ? `
+      ${hasFat ? `
         <div class="card">
           <div class="card-title">Porcentaje de Grasa (%)</div>
-          ${buildMiniTrendSvg(fatPts, '#f59e0b', '%')}
+          ${buildMiniTrendSvg(fatPts, '#f59e0b', '%', rangeEmptyMsg)}
         </div>
       ` : ''}
-      ${fatKgPts.length >= 2 ? `
+      ${hasFatKg ? `
         <div class="card">
           <div class="card-title">Masa Grasa Corporal · MGC (kg)</div>
-          ${buildMiniTrendSvg(fatKgPts, '#f97316', ' kg')}
+          ${buildMiniTrendSvg(fatKgPts, '#f97316', ' kg', rangeEmptyMsg)}
         </div>
       ` : ''}
 
@@ -1397,7 +1502,7 @@ function renderAnalyticsDiagnosticsTab() {
       sev: 'sev-high',
       title: 'Carga alta en Tirón / Agarre (últimos 7 días)',
       sub: `${diag.cross.pullGripSets} series de tirón + ${diag.cross.climbMin} min de escalada. Conviene revisar el volumen semanal de Espalda o bajar 1–2 series de agarre.`,
-      actions: `<button class="chip-btn" onclick="jumpToVolumeMuscle('Espalda')">${svgIcon('volume_bar', 12)} Ver volumen Espalda</button>`
+      actions: `<button class="chip-btn" onclick="jumpToVolumeMuscle('Espalda')">${svgIcon('volume_bar', 12)} Ver Músculos · Espalda</button>`
     });
   }
   if (shoulderHigh) {
@@ -1405,7 +1510,7 @@ function renderAnalyticsDiagnosticsTab() {
       sev: 'sev-high',
       title: 'Carga alta en Empuje / Hombros (últimos 7 días)',
       sub: `${diag.cross.pushShoulderSets} series de empuje + ${diag.cross.swimMin} min de natación (${diag.cross.swimM} m). Revisá fatiga articular y volumen semanal.`,
-      actions: `<button class="chip-btn" onclick="jumpToVolumeMuscle('Hombros')">${svgIcon('volume_bar', 12)} Ver volumen Hombros</button>`
+      actions: `<button class="chip-btn" onclick="jumpToVolumeMuscle('Hombros')">${svgIcon('volume_bar', 12)} Ver Músculos · Hombros</button>`
     });
   }
   diag.readyUp.slice(0, 3).forEach(x => {
@@ -1544,10 +1649,10 @@ function renderAnalyticsDiagnosticsTab() {
           `).join('')}
         ` : '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">Ningún ejercicio marcado con margen alto reciente.</div>'}
         ${diag.stagnant.length ? `
-          <div style="font-size:11.5px;font-weight:700;color:var(--amber);margin:8px 0 4px">Sin progresión en ≥3 sesiones:</div>
+          <div style="font-size:11.5px;font-weight:700;color:var(--amber);margin:8px 0 4px">Sin progresión en ≥3 sesiones (últimas 4 semanas):</div>
           ${diag.stagnant.map(x => `
             <div class="diag-row-act">
-              <div style="font-size:12px;color:var(--muted);min-width:0"><strong>${esc(x.ex)}</strong> (${x.count} ses. · ${esc(x.lastBrief)})</div>
+              <div style="font-size:12px;color:var(--muted);min-width:0"><strong>${esc(x.ex)}</strong> (${x.count} sesiones · ${esc(x.lastBrief)})</div>
               <div style="display:flex;gap:4px">
                 <button class="ex-tbtn" onclick="openAnalyticsForEx(${jsArg(x.ex)})" title="Ver progreso">${svgIcon('trend', 13)}</button>
                 <button class="ex-tbtn" onclick="openExerciseFormModal(${jsArg(x.ex)})" title="Editar ejercicio">${svgIcon('edit', 13)}</button>
@@ -1594,7 +1699,7 @@ function renderAnalyticsView() {
         : (analyticsSub === 'body' ? renderAnalyticsBodyTab() : renderAnalyticsDiagnosticsTab()));
   el.innerHTML = `
     <div class="seg-tabs four">
-      <button class="seg-btn ${analyticsSub==='volume'?'active':''}" onclick="analyticsSub='volume';renderAnalyticsView()">Volumen</button>
+      <button class="seg-btn ${analyticsSub==='volume'?'active':''}" onclick="analyticsSub='volume';renderAnalyticsView()">Músculos</button>
       <button class="seg-btn ${analyticsSub==='progress'?'active':''}" onclick="analyticsSub='progress';renderAnalyticsView()">Progreso</button>
       <button class="seg-btn ${analyticsSub==='body'?'active':''}" onclick="analyticsSub='body';renderAnalyticsView()">Corporal</button>
       <button class="seg-btn ${analyticsSub==='diagnostics'?'active':''}" onclick="analyticsSub='diagnostics';renderAnalyticsView()">Diagnóstico</button>

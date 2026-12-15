@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.16.3 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -122,7 +122,7 @@ function renderSettingsView() {
         </div>
       </div>
       <div class="version-foot">
-        FitNotes+ v2.16 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+        FitNotes+ v2.16.3 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
       </div>
     `;
   }
@@ -138,6 +138,31 @@ function renderSettingsView() {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.16.3',
+      items: [
+        'Tarjetas de sesión más limpias: el acceso a "Historial y progreso" pasa al menú ⋮ en todos los ejercicios (sueltos y en superserie) y "+ Ejercicio" pasa al pie de cada sección desplegada.',
+        'Fechas inteligentes en "Última" y "Máx": muestran dd/mm cuando corresponden al año en curso y dd/mm/aa cuando son de un año anterior.',
+        'Análisis → Progreso y Diagnóstico: eje X en formato dd/mm/aaaa, selección automática del último ejercicio entrenado, buscador ocultando ejercicios sin registros por defecto (con opción de verlos) y filtro de recencia de 4 semanas en estancamientos y listos para subir carga.',
+        'La pestaña Rutinas abre directamente en Ejercicios (primera subpestaña), y la exportación CSV mantiene todas las series con Completed (YES/NO) y el motivo legible en SkipReason.'
+      ]
+    },
+    {
+      v: 'v2.16.2',
+      items: [
+        'Vincular o cambiar rutina en días ya realizados (incluso días pasados bloqueados o huérfanos en "Sesión libre"): disponible en 1 toque desde el chip del pie de sesión, desde el menú Rutinas y directo desde la vista previa del Calendario, sugiriendo primero las rutinas con más ejercicios coincidentes y sin modificar los ejercicios del día ni la plantilla.',
+        'Al usar "Copiar día", el día destino ahora hereda automáticamente la rutina del día origen cuando no tenía una asignada, evitando que queden sesiones huérfanas.'
+      ]
+    },
+    {
+      v: 'v2.16.1',
+      items: [
+        'Gráficos con ejes compactos de abscisas (X) y ordenadas (Y) en Músculos, Progreso y Corporal, rango inicial en 3M por defecto y selector temporal (1S a Todo) agregado también a Composición corporal.',
+        'Tiradores de arrastre (≡) movidos al borde derecho en tarjetas de sesión, superseries (abiertas y colapsadas), orden interno de superseries y editor de rutinas.',
+        'Importador de rutinas preparado para Gemini: botón para copiar las instrucciones exactas (con tus categorías activas, repeticiones, tiempos, descansos, superseries SS-A/SS-B, unilateral I/D, lastre/asistido y manos libres), limpieza de bloques de código y vista previa antes de importar sin sobrescribir datos ni cargar en un día.',
+        'Navegación más limpia: pestaña "Volumen" renombrada a "Músculos", subpestañas de Rutinas reordenadas a Ejercicios · Categorías · Rutinas, acciones de rutina al pie de la sesión agrupadas en un único menú "Rutinas" y limpieza de abreviaturas residuales.'
+      ]
+    },
     {
       v: 'v2.16',
       items: [
@@ -330,7 +355,7 @@ function buildCSVString() {
           s.style ? `Estilo:${s.style}` : ''
         ].filter(Boolean).join(' | ');
         const effScale = (s.rir !== '' && s.rir != null) ? (getSetEffortScale(s) || 'RIR') : '';
-        const skipVal = !s.done && b.skipReason ? b.skipReason : '';
+        const skipVal = !s.done && b.skipReason ? (getSkipReasonMeta(b.skipReason)?.label || b.skipReason) : '';
         const row = [
           dt, b.ex, cfg.cat, w, wUnit, reps, dist, dUnit, tm, s.com || '',
           s.done ? 'YES' : 'NO',
