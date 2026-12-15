@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.3 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.16.5 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -9,6 +9,7 @@
 
 const SCHEMA_VERSION = 2;
 const LS_META_KEY = 'fitnotes_plus_meta_v2';
+const LS_APPEARANCE_KEY = 'fitnotes_plus_appearance_v1';
 const IDB_NAME = 'FitNotesPlusDB';
 const IDB_STORE = 'state';
 const IDB_KEY = 'main';
@@ -67,7 +68,7 @@ function isVolumeCategory(name) {
 }
 const SET_TYPES = ['W','E','D','M','F'];
 const SET_TYPE_INFO = {
-  W: { label: 'Aproximación', short: 'W', desc: 'Series livianas para entrar en calor. Se excluyen del volumen semanal y récords.' },
+  W: { label: 'Aproximación', short: 'W', desc: 'Series livianas para entrar en calor. Se excluyen de Músculos y récords.' },
   E: { label: 'Efectiva', short: 'E', desc: 'Series principales de trabajo (en pantalla se numeran 1, 2, 3...).' },
   D: { label: 'Drop Set', short: 'D', desc: 'Al terminar, bajás peso de inmediato y seguís sin descansar.' },
   M: { label: 'Myo-rep', short: 'M', desc: 'Serie exigente seguida de mini-series cortas con 10–15 s de pausa.' },
@@ -136,11 +137,11 @@ function svgIcon(name, size = 15, color = null, extraCls = '') {
 }
 
 const SKIP_REASONS = [
-  { key: 'tiempo',     label: 'Falta de tiempo',   icon: 'skip_time',       color: '#fcd34d', iconCol: '#f59e0b', bg: 'rgba(245,158,11,.15)', bd: 'rgba(245,158,11,.42)' },
-  { key: 'fatiga',     label: 'Fatiga',            icon: 'skip_fatigue',    color: '#fdba74', iconCol: '#f97316', bg: 'rgba(249,115,22,.15)', bd: 'rgba(249,115,22,.42)' },
-  { key: 'molestia',   label: 'Molestia',          icon: 'skip_pain',       color: '#fca5a5', iconCol: '#ef4444', bg: 'rgba(239,68,68,.15)',  bd: 'rgba(239,68,68,.42)'  },
-  { key: 'imprevisto', label: 'Imprevisto',        icon: 'skip_unexpected', color: '#fde047', iconCol: '#eab308', bg: 'rgba(234,179,8,.14)',  bd: 'rgba(234,179,8,.42)'  },
-  { key: 'no_quiero',  label: 'No quiero hacerlo', icon: 'skip_nope',       color: '#cbd5e1', iconCol: '#94a3b8', bg: 'rgba(148,163,184,.14)',bd: 'rgba(148,163,184,.38)'}
+  { key: 'tiempo',     label: 'Falta de tiempo',   icon: 'skip_time',       color: 'var(--skip-c-tiempo)',     iconCol: '#f59e0b', bg: 'rgba(245,158,11,.15)', bd: 'rgba(245,158,11,.42)' },
+  { key: 'fatiga',     label: 'Fatiga',            icon: 'skip_fatigue',    color: 'var(--skip-c-fatiga)',     iconCol: '#f97316', bg: 'rgba(249,115,22,.15)', bd: 'rgba(249,115,22,.42)' },
+  { key: 'molestia',   label: 'Molestia',          icon: 'skip_pain',       color: 'var(--skip-c-molestia)',   iconCol: '#ef4444', bg: 'rgba(239,68,68,.15)',  bd: 'rgba(239,68,68,.42)'  },
+  { key: 'imprevisto', label: 'Imprevisto',        icon: 'skip_unexpected', color: 'var(--skip-c-imprevisto)', iconCol: '#d97706', bg: 'rgba(234,179,8,.14)',  bd: 'rgba(234,179,8,.42)'  },
+  { key: 'no_quiero',  label: 'No quiero hacerlo', icon: 'skip_nope',       color: 'var(--skip-c-no_quiero)',  iconCol: '#64748b', bg: 'rgba(148,163,184,.14)',bd: 'rgba(148,163,184,.38)'}
 ];
 
 function getSkipReasonMeta(key) {
@@ -313,6 +314,8 @@ function defaultSettings() {
     effortMode: 'RIR', // 'RIR' | 'RPE'
     sessionLimitMin: 0, // 0 = sin tope horario
     volumeTargets: {},
+    themeMode: 'dark', // 'dark' | 'light' | 'auto'
+    contrastLevel: 'normal', // 'soft' | 'normal' | 'high'
     wakeLockEnabled: true,
     oledDimOpacity: 0.22,
     soundEnabled: true,
@@ -1132,6 +1135,42 @@ function formatSetBrief(s, exCfg, opts = {}) {
 }
 
 /* -------------------- Navigation, Modal Stack (←) & Custom OLED Dialogs -------------------- */
+function applyAppearance() {
+  const mode = state?.settings?.themeMode || 'dark';
+  const contrast = ['soft', 'normal', 'high'].includes(state?.settings?.contrastLevel) ? state.settings.contrastLevel : 'normal';
+  const prefersLight = !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+  const resolved = mode === 'auto' ? (prefersLight ? 'light' : 'dark') : (mode === 'light' ? 'light' : 'dark');
+  document.documentElement.dataset.theme = resolved;
+  document.documentElement.dataset.contrast = contrast;
+  const metaTc = document.getElementById('metaThemeColor') || document.querySelector('meta[name="theme-color"]');
+  if (metaTc) metaTc.setAttribute('content', resolved === 'light' ? '#f1f5f9' : '#000000');
+  try {
+    localStorage.setItem(LS_APPEARANCE_KEY, JSON.stringify({ themeMode: mode, contrastLevel: contrast }));
+  } catch (e) {}
+}
+
+function setThemeMode(mode) {
+  if (!['dark', 'light', 'auto'].includes(mode)) return;
+  state.settings.themeMode = mode;
+  applyAppearance();
+  persistState(false);
+  renderSettingsView();
+}
+
+function setContrastLevel(level) {
+  if (!['soft', 'normal', 'high'].includes(level)) return;
+  state.settings.contrastLevel = level;
+  applyAppearance();
+  persistState(false);
+  renderSettingsView();
+}
+
+function scrollToTopInstant() {
+  try { window.scrollTo({ top: 0, left: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); }
+  if (document.documentElement) document.documentElement.scrollTop = 0;
+  if (document.body) document.body.scrollTop = 0;
+}
+
 function switchTab(tab) {
   hideQuickStepper();
   if (!['workout','calendar','analytics','library','settings'].includes(tab)) tab = 'workout';
@@ -1142,6 +1181,7 @@ function switchTab(tab) {
   document.getElementById('workoutDateControls').style.display = tab === 'workout' ? 'block' : 'none';
   if (tab === 'calendar') calPreviewDate = currentDate;
   renderAll();
+  scrollToTopInstant();
 }
 
 let _modalStack = [];
@@ -1279,6 +1319,7 @@ async function confirmApplyDrivePull(doMerge = true) {
   saveLocalMeta();
   invalidatePrevCache();
   closeModal();
+  applyAppearance();
   applyWakeLock();
   renderAll();
   updateSyncBadge('ok', 'Drive OK');
@@ -1341,6 +1382,13 @@ async function boot() {
   const cd = parseISO(currentDate);
   calYear = cd.getFullYear(); calMonth = cd.getMonth();
 
+  applyAppearance();
+  if (window.matchMedia) {
+    const mqLight = window.matchMedia('(prefers-color-scheme: light)');
+    const onSysThemeChange = () => { if (state?.settings?.themeMode === 'auto') applyAppearance(); };
+    if (mqLight.addEventListener) mqLight.addEventListener('change', onSysThemeChange);
+    else if (mqLight.addListener) mqLight.addListener(onSysThemeChange);
+  }
   updateSyncBadge();
   applyWakeLock();
   renderAll();

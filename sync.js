@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.3 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.16.5 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -56,12 +56,34 @@ function renderSettingsView() {
         <div class="card">
           <div class="card-title"><span class="card-title-l">${svgIcon('display', 16)} Pantalla y alertas</span></div>
           <div class="field-row">
+            <div>
+              <div class="field-lbl">Tema de la app</div>
+              <div class="field-help">Modo entrenamiento se mantiene en negro OLED</div>
+            </div>
+            <div class="seg-inline">
+              <button class="seg-in-btn ${(s.themeMode||'dark')==='dark'?'active':''}" onclick="setThemeMode('dark')">Oscuro</button>
+              <button class="seg-in-btn ${s.themeMode==='light'?'active':''}" onclick="setThemeMode('light')">Claro</button>
+              <button class="seg-in-btn ${s.themeMode==='auto'?'active':''}" onclick="setThemeMode('auto')">Auto</button>
+            </div>
+          </div>
+          <div class="field-row">
+            <div>
+              <div class="field-lbl">Contraste de texto</div>
+              <div class="field-help">Suavizá o intensificá la lectura en ambos temas</div>
+            </div>
+            <div class="seg-inline">
+              <button class="seg-in-btn ${s.contrastLevel==='soft'?'active':''}" onclick="setContrastLevel('soft')">Suave</button>
+              <button class="seg-in-btn ${(s.contrastLevel||'normal')==='normal'?'active':''}" onclick="setContrastLevel('normal')">Normal</button>
+              <button class="seg-in-btn ${s.contrastLevel==='high'?'active':''}" onclick="setContrastLevel('high')">Alto</button>
+            </div>
+          </div>
+          <div class="field-row">
             <div class="field-lbl">Mantener pantalla encendida</div>
             <button class="switch ${s.wakeLockEnabled?'on':''}" onclick="toggleWakeLock();renderSettingsView();"></button>
           </div>
           <div class="field-row">
             <div class="field-lbl">Atenuación de pantalla (<span id="dimPctVal">${Math.round(s.oledDimOpacity*100)}%</span>)</div>
-            <input type="range" min="0" max="0.72" step="0.04" value="${s.oledDimOpacity}" style="width:120px"
+            <input type="range" min="0" max="0.72" step="0.01" value="${s.oledDimOpacity}" style="width:128px"
               oninput="state.settings.oledDimOpacity=+this.value;const lbl=document.getElementById('dimPctVal');if(lbl)lbl.textContent=Math.round(this.value*100)+'%';applyWakeLock();persistState(false);" />
           </div>
           <div class="field-row">
@@ -122,22 +144,45 @@ function renderSettingsView() {
         </div>
       </div>
       <div class="version-foot">
-        FitNotes+ v2.16.3 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+        FitNotes+ v2.16.5 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
       </div>
     `;
   }
 
   el.innerHTML = `
     <div class="seg-tabs" style="grid-template-columns:1fr 1fr">
-      <button class="seg-btn ${settingsSub==='prefs'?'active':''}" onclick="settingsSub='prefs';renderSettingsView()">Preferencias</button>
-      <button class="seg-btn ${settingsSub==='data'?'active':''}" onclick="settingsSub='data';renderSettingsView()">Datos y Drive</button>
+      <button class="seg-btn ${settingsSub==='prefs'?'active':''}" onclick="setSettingsSub('prefs')">Preferencias</button>
+      <button class="seg-btn ${settingsSub==='data'?'active':''}" onclick="setSettingsSub('data')">Datos y Drive</button>
     </div>
     ${body}
   `;
 }
 
+function setSettingsSub(sub) {
+  settingsSub = sub;
+  renderSettingsView();
+  scrollToTopInstant();
+}
+
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.16.5',
+      items: [
+        'Modo claro y modo oscuro (Oscuro · Claro · Auto) en Ajustes → Pantalla y alertas, con paleta completa recalibrada para fondo claro (superficies, bordes, badges, barra de descanso, historial y gráficos SVG), manteniendo la pantalla de Modo entrenamiento siempre en negro OLED.',
+        'Contraste de tipografía suavizado por defecto en ambos temas más selector de 3 niveles (Suave · Normal · Alto) en Ajustes → Pantalla y alertas.',
+        'Deslizador fluido de 1 % en 1 % en Atenuación de pantalla (se eliminan los saltos de a 4 %).',
+        'Scroll automático al inicio al cambiar entre pestañas principales y subpestañas internas.',
+        'Botón "Nota" reubicado al final de la barra de acciones del día (después de "Pendientes a Extras") para separarlo de los controles de ejercicios y rutinas.',
+        'En Categorías se reemplaza "Volumen semanal" por "Grupo muscular" (y se alinean las referencias residuales con la pestaña Músculos).'
+      ]
+    },
+    {
+      v: 'v2.16.4',
+      items: [
+        'Historial de ejercicios con diferenciación visual clara para registros no realizados (en el modal de Historial y en Análisis → Progreso): las sesiones sin completar muestran borde rojo atenuado, badge "No hecho", el motivo de omisión si fue cargado y las series tachadas con ✕; las sesiones parciales destacan el avance en ámbar y tachan solo las series sin hacer.'
+      ]
+    },
     {
       v: 'v2.16.3',
       items: [
@@ -432,6 +477,7 @@ function restoreBackupJSON(input) {
           resetPhaseOverrideForDate(currentDate);
           const cd = parseISO(currentDate);
           calYear = cd.getFullYear(); calMonth = cd.getMonth();
+          applyAppearance();
           applyWakeLock();
           switchTab('workout');
           let restoredSets = 0;
@@ -467,7 +513,7 @@ function setDriveLog(msg, isError = false) {
   if (box) {
     box.style.display = msg ? 'block' : 'none';
     box.textContent = msg;
-    box.style.color = isError ? '#fca5a5' : 'var(--muted)';
+    box.style.color = isError ? 'var(--ink-red)' : 'var(--muted)';
     box.style.borderColor = isError ? 'rgba(239,68,68,.5)' : 'var(--border)';
   }
 }
@@ -918,7 +964,7 @@ async function restoreDriveSnapshot(fileId, label) {
     _pendingDrivePull = { remote, fileId: null };
     openModal(`Restaurar snapshot ${label}`, `
       <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:12px">
-        <div style="font-weight:800;font-size:12.5px;color:#93c5fd;margin-bottom:4px">Snapshot semanal ${esc(label)}</div>
+        <div style="font-weight:800;font-size:12.5px;color:var(--ink-blue);margin-bottom:4px">Snapshot semanal ${esc(label)}</div>
         <div style="font-size:12px;color:var(--muted)">
           Fecha de copia: <strong>${esc(remote?.updatedAt ? formatDateTimeAR(remote.updatedAt) : 'Desconocida')}</strong><br/>
           ${days} días · ${sets.toLocaleString('es-AR')} series · ${(remote?.routines || []).length} rutinas
@@ -1165,7 +1211,7 @@ async function syncPullFromDrive(interactive = false) {
           </div>
         </div>
         <div class="card" style="padding:10px;background:var(--surface2);border-color:rgba(59,130,246,.5);margin-bottom:12px">
-          <div style="font-weight:800;font-size:12.5px;color:#93c5fd;margin-bottom:4px;display:flex;align-items:center;gap:6px">${svgIcon('cloud', 14)} Copia en Google Drive</div>
+          <div style="font-weight:800;font-size:12.5px;color:var(--ink-blue);margin-bottom:4px;display:flex;align-items:center;gap:6px">${svgIcon('cloud', 14)} Copia en Google Drive</div>
           <div style="font-size:12px;color:var(--muted)">
             Último cambio: <strong>${esc(remS.ts)}</strong><br/>
             ${remS.days} días · ${remS.sets.toLocaleString('es-AR')} series · ${remS.rts} rutinas · ${remS.bms} pesajes

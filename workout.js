@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.3 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.16.5 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -72,7 +72,7 @@ function renderWorkoutView() {
 
   if (!blocks.length && Object.keys(state.workouts).length === 0) {
     html += `
-      <div class="card" style="border-color:rgba(16,185,129,.45);background:linear-gradient(180deg,#091a14 0%,var(--surface) 100%)">
+      <div class="card" style="border-color:rgba(16,185,129,.45);background:linear-gradient(180deg,var(--green-bg) 0%,var(--surface) 100%)">
         <div style="font-size:14px;font-weight:800;margin-bottom:8px;">FitNotes+ · Datos locales</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <label class="chip-btn green" style="cursor:pointer;padding:9px 12px">
@@ -115,8 +115,8 @@ function renderWorkoutView() {
         <div class="ds-actions" style="margin-top:10px">
           <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
           <button class="chip-btn" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar día</button>
-          <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
           ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()">${svgIcon('pending_pull', 14)} Pendientes a Extras</button>` : ''}
+          <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
         </div>
       </div>
     `;
@@ -159,8 +159,8 @@ function renderWorkoutView() {
         <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
         <button class="chip-btn green" onclick="openSessionRoutinesMenu()">${svgIcon('routines', 14)} Rutinas</button>
         <button class="chip-btn" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar día</button>
-        <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
         ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()" title="Elegir ejercicios pendientes de tu última sesión y mandarlos a Extras">${svgIcon('pending_pull', 14)} Pendientes a Extras</button>` : ''}
+        <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
       </div>
     </div>
   `;
@@ -189,7 +189,7 @@ function openSessionRoutinesMenu() {
   const linkedRtId = state.dayMeta?.[currentDate]?.routineId;
   const linkedRt = linkedRtId ? state.routines.find(r => r.id === linkedRtId) : null;
   openModal('Rutinas de la sesión', `
-    <button class="menu-sheet-btn" style="border-color:rgba(16,185,129,.45);color:#6ee7b7" onclick="closeModal();openLoadRoutineModal();">
+    <button class="menu-sheet-btn" style="border-color:rgba(16,185,129,.45);color:var(--ink-green)" onclick="closeModal();openLoadRoutineModal();">
       <span>${svgIcon('routines', 15)} Cargar rutina en este día</span>
       <span>›</span>
     </button>
@@ -200,13 +200,13 @@ function openSessionRoutinesMenu() {
       </button>
     ` : ''}
     ${totalSets && state.routines.length ? `
-      <button class="menu-sheet-btn" style="border-color:rgba(59,130,246,.45);color:#93c5fd" onclick="closeModal();openUpdateTemplateModal();">
+      <button class="menu-sheet-btn" style="border-color:rgba(59,130,246,.45);color:var(--ink-blue)" onclick="closeModal();openUpdateTemplateModal();">
         <span>↻ Actualizar rutina${linkedRt ? ` (${esc(linkedRt.name)})` : ' existente'}</span>
         <span>›</span>
       </button>
     ` : ''}
     ${totalSets ? `
-      <button class="menu-sheet-btn" style="border-color:rgba(245,158,11,.45);color:#fcd34d" onclick="closeModal();saveDayAsRoutine();">
+      <button class="menu-sheet-btn" style="border-color:rgba(245,158,11,.45);color:var(--ink-amber)" onclick="closeModal();saveDayAsRoutine();">
         <span>${svgIcon('star', 15)} Guardar sesión como nueva rutina</span>
         <span>›</span>
       </button>
@@ -243,7 +243,7 @@ function renderPhaseSection(pKey, indices, blocks) {
         </button>
         ${hasPendingHandsFree ? `
           <div style="display:flex;gap:5px;align-items:center" class="lock-guard">
-            <button class="phase-add-btn" style="color:#6ee7b7;border-color:rgba(16,185,129,.45)" onclick="startPhaseHandsFreeSequence('${pKey}', true)" title="Correr ejercicios manos libres pendientes de esta sección">▶ Manos libres</button>
+            <button class="phase-add-btn" style="color:var(--ink-green);border-color:rgba(16,185,129,.45)" onclick="startPhaseHandsFreeSequence('${pKey}', true)" title="Correr ejercicios manos libres pendientes de esta sección">▶ Manos libres</button>
           </div>
         ` : ''}
       </div>
@@ -586,7 +586,7 @@ function openSupersetGroupMenu(ssKey) {
         </div>
       `).join('')}
     </div>
-    <button class="menu-sheet-btn" style="border-color:rgba(16,185,129,.45);color:#6ee7b7" onclick="openSupersetAddMemberModal(${jsArg(ssKey)})">
+    <button class="menu-sheet-btn" style="border-color:rgba(16,185,129,.45);color:var(--ink-green)" onclick="openSupersetAddMemberModal(${jsArg(ssKey)})">
       <span>+ Sumar ejercicio (del catálogo o del día)</span>
       <span>›</span>
     </button>
@@ -615,7 +615,7 @@ function openSupersetAddMemberModal(ssKey) {
         <div style="font-weight:700;font-size:12px;margin-bottom:6px">Ejercicios ya cargados hoy</div>
         <div style="max-height:150px;overflow-y:auto">
           ${looseToday.map(({ b, i }) => `
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.05)">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 2px;border-bottom:1px solid var(--line-hair)">
               <span style="font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(b.ex)} ${b.ss ? `<span class="mini-tag">SS-${esc(b.ss)}</span>` : ''}</span>
               <button class="chip-btn blue" style="padding:4px 9px;font-size:11px;flex-shrink:0" onclick="addIdxToSuperset(${i},${jsArg(ssKey)})">+ Vincular</button>
             </div>
@@ -1168,7 +1168,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
       <div class="ex-foot">
         <div style="display:flex;gap:5px;align-items:center" class="lock-guard">
           <button class="add-set-btn" onclick="addSetToBlock(${bIdx})">+ Serie</button>
-          ${(m.w && m.r && isMainLikePhase(blockPhase)) ? `<button class="sm-link" style="color:#fcd34d" onclick="addWarmupSetsToBlock(${bIdx})" title="Insertar series W de aproximación (50/70/85%)">+ Aproximación</button>` : ''}
+          ${(m.w && m.r && isMainLikePhase(blockPhase)) ? `<button class="sm-link" style="color:var(--ink-amber)" onclick="addWarmupSetsToBlock(${bIdx})" title="Insertar series W de aproximación (50/70/85%)">+ Aproximación</button>` : ''}
         </div>
         <div class="ex-foot-right">
           ${!allDone && !skipMeta ? `<button class="sm-link lock-guard" onclick="openSkipReasonModal(${bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}

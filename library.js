@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.3 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.16.5 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -173,7 +173,7 @@ function renderExerciseFormModal() {
         ${PHASE_LIST.map(p => `<option value="${p}" ${d.defaultPhase===p?'selected':''}>${PHASE_META[p].label}</option>`).join('')}
       </select>
     </div>
-    <div style="padding:9px 0;border-bottom:1px solid rgba(255,255,255,.05)">
+    <div style="padding:9px 0;border-bottom:1px solid var(--line-hair)">
       <div class="field-lbl">Métricas a registrar</div>
       <div class="metric-grid">
         ${METRIC_DEFS.map(([k, lbl]) => `
@@ -377,7 +377,7 @@ function openSupersetModal(bIdx) {
           <div style="font-weight:700;font-size:12px;margin-bottom:6px">+ Agregar otro ejercicio del día a ${cur.ss} (superserie)</div>
           <div style="max-height:170px;overflow-y:auto">
             ${others.map(({ b, i }) => `
-              <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.05)">
+              <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 2px;border-bottom:1px solid var(--line-hair)">
                 <span style="font-size:12px">${esc(b.ex)} ${b.ss ? `<span class="mini-tag">SS-${esc(b.ss)}</span>` : ''}</span>
                 <button class="chip-btn blue" style="padding:4px 8px;font-size:11px" onclick="addIdxToSuperset(${i},${jsArg(cur.ss)})">+ Agregar</button>
               </div>
@@ -416,7 +416,7 @@ function openSupersetModal(bIdx) {
         <div style="font-weight:700;font-size:12px;margin-bottom:6px">O elegí cualquier combinación del día (2 o más):</div>
         <div style="max-height:180px;overflow-y:auto">
           ${otherChoices.map(({ b, i }) => `
-            <label style="display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer">
+            <label style="display:flex;align-items:center;gap:8px;padding:6px 2px;border-bottom:1px solid var(--line-hair);cursor:pointer">
               <input type="checkbox" class="ss-pick-cb" value="${i}" style="width:18px;height:18px" />
               <span style="font-size:12px;flex:1">${esc(b.ex)}</span>
               ${b.ss ? `<span class="mini-tag">SS-${esc(b.ss)}</span>` : ''}
@@ -581,7 +581,7 @@ function renderAddExList() {
   const createHint = (rawQ && !exactExists) ? `
     <div class="list-item" style="border-color:rgba(16,185,129,.45)">
       <div style="min-width:0">
-        <div style="font-weight:700;font-size:13px;color:#6ee7b7">Crear "${esc(rawQ)}"</div>
+        <div style="font-weight:700;font-size:13px;color:var(--ink-green)">Crear "${esc(rawQ)}"</div>
         <div style="font-size:11px;color:var(--muted)">Elegí métricas y agregalo a ${phTargetLbl}</div>
       </div>
       <button class="chip-btn green" onclick="openExerciseFormModal(null, _addExPhase||'auto', ${jsArg(rawQ)})">+ Crear</button>
@@ -1006,7 +1006,7 @@ function openAssignRoutineModal(targetDate = null) {
     </div>
     ${curRt ? `
       <div style="margin-bottom:10px">
-        <button class="menu-sheet-btn" style="border-color:rgba(245,158,11,.45);color:#fcd34d" onclick="setDayRoutineLink('${dt}', '')">
+        <button class="menu-sheet-btn" style="border-color:rgba(245,158,11,.45);color:var(--ink-amber)" onclick="setDayRoutineLink('${dt}', '')">
           <span>${svgIcon('unlink', 15)} Quitar vínculo (dejar como Sesión libre)</span>
           <span>✕</span>
         </button>
@@ -1018,7 +1018,7 @@ function openAssignRoutineModal(targetDate = null) {
       return `
         <div class="list-item" style="${isCur ? 'border-color:var(--blue);background:var(--blue-bg)' : ''}">
           <div style="min-width:0;flex:1">
-            <div style="font-weight:700;font-size:13px">${esc(r.name)}${isCur ? ' <span class="mini-tag" style="color:#93c5fd;border-color:var(--blue);margin-left:4px">Actual</span>' : ''}</div>
+            <div style="font-weight:700;font-size:13px">${esc(r.name)}${isCur ? ' <span class="mini-tag" style="color:var(--ink-blue);border-color:var(--blue);margin-left:4px">Actual</span>' : ''}</div>
             <div style="font-size:11px;color:var(--muted)">${totalRt} ejercicios${matchTxt}</div>
           </div>
           <button class="chip-btn ${isCur ? '' : 'green'}" onclick="setDayRoutineLink('${dt}', ${jsArg(r.id)})">${isCur ? 'Mantener' : 'Asignar'}</button>
@@ -1128,7 +1128,7 @@ function renderRoutineEditorModal() {
         <div class="rt-edit-item" data-rtidx="${idx}" style="${it.ss ? `border-left:3px solid ${getSupersetColor(it.ss)}` : ''}">
           <div class="rt-edit-top">
             <div style="font-weight:700;font-size:13.5px;min-width:0;flex:1">${esc(it.ex)}</div>
-            <button style="color:#fcd34d;font-weight:700;font-size:11.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px" onclick="promptDraftRest(${idx})">${svgIcon('stopwatch', 12)} ${formatSec(resolveRestSec(it.rest,90))}</button>
+            <button style="color:var(--ink-amber);font-weight:700;font-size:11.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px" onclick="promptDraftRest(${idx})">${svgIcon('stopwatch', 12)} ${formatSec(resolveRestSec(it.rest,90))}</button>
             <button class="drag-handle" onpointerdown="startRoutineItemDrag(event, ${idx})" title="Arrastrar para reordenar">≡</button>
           </div>
           <div class="rt-edit-ctrls">
@@ -1184,7 +1184,7 @@ function renderDraftExPicker() {
   const el = document.getElementById('rtDraftPicker');
   if (!el) return;
   el.innerHTML = list.slice(0, 40).map(e => `
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.05)">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 4px;border-bottom:1px solid var(--line-hair)">
       <span style="font-size:12px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:5px"></span>${esc(e.name)}</span>
       <button class="chip-btn blue" style="padding:4px 8px;font-size:11px" onclick="addExToDraft(${jsArg(e.name)})">+ Agregar</button>
     </div>
@@ -1277,7 +1277,7 @@ function openCopyDayModal() {
           return `
             <div class="list-item">
               <div style="min-width:0;flex:1">
-                <div style="font-weight:700;font-size:13px">${formatDateLong(dt)}${srcRt ? ` <span class="mini-tag" style="margin-left:4px;color:#93c5fd">${esc(srcRt.name)}</span>` : ''}</div>
+                <div style="font-weight:700;font-size:13px">${formatDateLong(dt)}${srcRt ? ` <span class="mini-tag" style="margin-left:4px;color:var(--ink-blue)">${esc(srcRt.name)}</span>` : ''}</div>
                 <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${blks.length} ${blks.length===1?'ejercicio':'ejercicios'}: ${esc(names)}</div>
               </div>
               <button class="chip-btn green" onclick="openCopyDaySelectModal('${dt}')">Elegir ›</button>
@@ -1338,7 +1338,7 @@ function getExerciseHistoryEntries(exName) {
   for (const dt of dates) {
     for (const b of state.workouts[dt]) {
       if (b.ex === exName) {
-        entries.push({ dt, sets: b.sets, ss: b.ss || null });
+        entries.push({ dt, sets: b.sets || [], ss: b.ss || null, skipReason: b.skipReason || null });
       }
     }
   }
@@ -1349,18 +1349,53 @@ function renderExerciseHistoryListHtml(exName, showAll, toggleJsExpr) {
   const cfg = state.exercises[exName] || { type: 'wr' };
   const entries = getExerciseHistoryEntries(exName);
   if (!entries.length) return '<div class="empty-state">Sin registros</div>';
+  const today = todayISO();
   const visible = showAll ? entries : entries.slice(0, 25);
-  return visible.map(e => `
-    <div class="card" style="padding:9px;margin-bottom:7px">
-      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-        <strong style="display:inline-flex;align-items:center;gap:6px">${formatDateDMY4(e.dt)} ${e.ss ? `<span class="mini-tag" style="color:${getSupersetColor(e.ss)};border-color:${getSupersetColor(e.ss)}">${svgIcon('link', 11, getSupersetColor(e.ss))} SS-${esc(e.ss)}</span>` : ''}</strong>
-        <button style="color:var(--blue);font-size:11px;font-weight:700" onclick="closeModal();selectDate('${e.dt}')">Ir al día ›</button>
+  return visible.map(e => {
+    const totalCnt = e.sets.length;
+    const doneCnt = e.sets.filter(s => s.done).length;
+    const allUndone = totalCnt > 0 && doneCnt === 0;
+    const isPartial = doneCnt > 0 && doneCnt < totalCnt;
+    const isClosedDay = e.dt < today || !!e.skipReason || !!state.dayMeta?.[e.dt]?.sessionEndTs;
+    const cardCls = allUndone
+      ? (isClosedDay ? 'hist-skipped' : 'hist-pending')
+      : (isPartial ? 'hist-partial' : '');
+    const statusBadge = allUndone
+      ? (isClosedDay
+          ? '<span class="mini-tag hist-badge-skip">No hecho</span>'
+          : '<span class="mini-tag hist-badge-pend">Pendiente</span>')
+      : (isPartial
+          ? `<span class="mini-tag hist-badge-part">${doneCnt}/${totalCnt} ✓</span>`
+          : '');
+    const skipMeta = (doneCnt < totalCnt && e.skipReason) ? getSkipReasonMeta(e.skipReason) : null;
+
+    return `
+      <div class="card hist-card ${cardCls}">
+        <div class="hist-card-head">
+          <div class="hist-card-title">
+            <strong class="${allUndone && isClosedDay ? 'hist-date-skip' : ''}">${formatDateDMY4(e.dt)}</strong>
+            ${statusBadge}
+            ${e.ss ? `<span class="mini-tag" style="color:${getSupersetColor(e.ss)};border-color:${getSupersetColor(e.ss)}">${svgIcon('link', 11, getSupersetColor(e.ss))} SS-${esc(e.ss)}</span>` : ''}
+          </div>
+          <button style="color:var(--blue);font-size:11px;font-weight:700;flex-shrink:0" onclick="closeModal();selectDate('${e.dt}')">Ir al día ›</button>
+        </div>
+        ${skipMeta ? `<div class="hist-skip-row">${renderSkipTagHtml(skipMeta, { compact: true, size: 11 })}</div>` : ''}
+        <div class="hist-sets-list">
+          ${e.sets.map((s, i) => {
+            const brief = esc(formatSetBrief(s, cfg, { date: e.dt }));
+            const comHtml = s.com ? ` <em>(${esc(s.com)})</em>` : '';
+            if (s.done) {
+              return `<div class="hist-set-row done"><span class="hist-set-mark ok">✓</span><span>Serie ${i + 1}: ${brief}${comHtml}</span></div>`;
+            }
+            if (isClosedDay) {
+              return `<div class="hist-set-row skipped"><span class="hist-set-mark no">✕</span><span class="hist-set-txt">Serie ${i + 1}: ${brief}${comHtml}</span></div>`;
+            }
+            return `<div class="hist-set-row pending"><span class="hist-set-mark pend">○</span><span class="hist-set-txt">Serie ${i + 1}: ${brief}${comHtml}</span></div>`;
+          }).join('')}
+        </div>
       </div>
-      <div style="font-size:12px;color:var(--muted)">
-        ${e.sets.map((s,i) => `<div>${s.done?'✓':'○'} Serie ${i+1}: ${esc(formatSetBrief(s, cfg, { date: e.dt }))}${s.com?` <em>(${esc(s.com)})</em>`:''}</div>`).join('')}
-      </div>
-    </div>
-  `).join('') + (!showAll && entries.length > 25 ? `
+    `;
+  }).join('') + (!showAll && entries.length > 25 ? `
     <button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px;margin-top:4px" onclick="${toggleJsExpr}">Ver todas (${entries.length})</button>
   ` : '');
 }
@@ -1446,7 +1481,7 @@ function renderLibraryView() {
                   <span class="cat-dot" style="background:${c.color};margin-right:6px"></span>${esc(c.name)}
                 </div>
                 <div style="font-size:11px;color:var(--muted)">
-                  ${c.countVolume ? `${svgIcon('volume_bar', 11)} Volumen semanal` : `${svgIcon('tag', 11)} Actividad`} · ${phaseIcon(c.defaultPhase, 11)} ${pm.short} · ${cnt} ${cnt===1?'ejercicio':'ejercicios'}
+                  ${c.countVolume ? `${svgIcon('volume_bar', 11)} Grupo muscular` : `${svgIcon('tag', 11)} Actividad`} · ${phaseIcon(c.defaultPhase, 11)} ${pm.short} · ${cnt} ${cnt===1?'ejercicio':'ejercicios'}
                 </div>
               </div>
               <div style="display:flex;gap:4px">
@@ -1462,13 +1497,19 @@ function renderLibraryView() {
 
   el.innerHTML = `
     <div class="seg-tabs">
-      <button class="seg-btn ${librarySub==='exercises'?'active':''}" onclick="librarySub='exercises';renderLibraryView()">Ejercicios</button>
-      <button class="seg-btn ${librarySub==='categories'?'active':''}" onclick="librarySub='categories';renderLibraryView()">Categorías</button>
-      <button class="seg-btn ${librarySub==='routines'?'active':''}" onclick="librarySub='routines';renderLibraryView()">Rutinas</button>
+      <button class="seg-btn ${librarySub==='exercises'?'active':''}" onclick="setLibrarySub('exercises')">Ejercicios</button>
+      <button class="seg-btn ${librarySub==='categories'?'active':''}" onclick="setLibrarySub('categories')">Categorías</button>
+      <button class="seg-btn ${librarySub==='routines'?'active':''}" onclick="setLibrarySub('routines')">Rutinas</button>
     </div>
     ${body}
   `;
   if (librarySub === 'exercises') renderLibraryExerciseList();
+}
+
+function setLibrarySub(sub) {
+  librarySub = sub;
+  renderLibraryView();
+  scrollToTopInstant();
 }
 
 function setLibraryCategory(cat) {
@@ -1613,7 +1654,7 @@ function updateRoutineImportPreview() {
     return;
   }
   prevEl.innerHTML = `
-    <div style="font-weight:700;color:#6ee7b7;margin-bottom:4px">
+    <div style="font-weight:700;color:var(--ink-green);margin-bottom:4px">
       Vista previa: ${routines.length} rutina${routines.length === 1 ? '' : 's'}${newExercises.length ? ` · +${newExercises.length} ${newExercises.length === 1 ? 'ejercicio nuevo' : 'ejercicios nuevos'}` : ''}
     </div>
     ${routines.map(rt => {
@@ -1851,7 +1892,7 @@ function renderCategoryEditorModal() {
     </div>
     <div class="field-row">
       <div>
-        <div class="field-lbl">Cuenta en Volumen semanal</div>
+        <div class="field-lbl">Grupo muscular (cuenta en Músculos)</div>
         <div class="field-help">Activado = grupo muscular · Desactivado = actividad</div>
       </div>
       <button class="switch ${d.countVolume?'on':''}" onclick="_catDraft.countVolume=!_catDraft.countVolume;renderCategoryEditorModal();"></button>

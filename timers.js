@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.3 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.16.5 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -835,7 +835,7 @@ function renderRestBarHtml() {
         <button class="rb-btn" id="rbMinusBtn" onclick="adjustTimer(-15)">−15s</button>
         <button class="rb-btn" id="rbPlusBtn" onclick="adjustTimer(15)">+15s</button>
         <button class="rb-btn" id="rbPauseBtn" style="display:none" onclick="toggleTimerPause()">⏸</button>
-        <button class="rb-btn" onclick="enterOledSleep()" title="Modo entrenamiento">${svgIcon('bolt', 14, '#fcd34d')}</button>
+        <button class="rb-btn" onclick="enterOledSleep()" title="Modo entrenamiento">${svgIcon('bolt', 14, 'var(--bolt-sleep)')}</button>
         <button class="rb-btn go" id="rbGoBtn" onclick="startNextSetFromTimer()">▶ Arranqué serie</button>
       </div>
     </div>
@@ -1285,7 +1285,7 @@ function renderFinishSessionModal() {
         `).join('')}
       </div>
     ` : `
-      <div style="text-align:center;padding:12px 8px;margin-bottom:10px;border-radius:10px;background:var(--green-bg);border:1px solid rgba(16,185,129,.4);color:#a7f3d0;font-size:12.5px;font-weight:700">
+      <div style="text-align:center;padding:12px 8px;margin-bottom:10px;border-radius:10px;background:var(--green-bg);border:1px solid rgba(16,185,129,.4);color:var(--ink-green-hi);font-size:12.5px;font-weight:700">
         ✓ Todos los ejercicios pendientes quedaron clasificados
       </div>
     `}
@@ -1406,7 +1406,7 @@ function openSessionSummaryModal(iso = currentDate) {
     </div>
     ${prs.length ? `
       <div class="card" style="padding:9px;background:var(--amber-bg);border-color:rgba(245,158,11,.45);margin-bottom:8px">
-        <div style="font-weight:800;font-size:12px;color:#fde68a;margin-bottom:3px;display:flex;align-items:center;gap:5px">${svgIcon('trophy', 14)} Récords personales hoy (${prs.length})</div>
+        <div style="font-weight:800;font-size:12px;color:var(--ink-amber);margin-bottom:3px;display:flex;align-items:center;gap:5px">${svgIcon('trophy', 14)} Récords personales hoy (${prs.length})</div>
         <div style="font-size:12px;color:var(--text)">${[...new Set(prs)].map(p => esc(p)).join(' · ')}</div>
       </div>
     ` : ''}
@@ -1473,7 +1473,7 @@ function renderSessionBar() {
       <div class="session-bar done" style="flex-direction:column;align-items:stretch">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
           <div class="sb-left">
-            <span class="sb-clock" style="color:#93c5fd;display:inline-flex;align-items:center;gap:5px">${svgIcon('unlock', 13)} Editando</span>
+            <span class="sb-clock" style="color:var(--ink-blue);display:inline-flex;align-items:center;gap:5px">${svgIcon('unlock', 13)} Editando</span>
             <button class="sb-meta" style="text-decoration:underline" onclick="openEditSessionTimesModal('${iso}')">${timeRange}</button>
           </div>
           <div class="sb-actions">

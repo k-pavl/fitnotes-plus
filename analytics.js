@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.3 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.16.5 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;
@@ -109,7 +109,7 @@ function renderCalendarView() {
           ${pvBlocks.map(b => {
             const c = (state.exercises[b.ex] || {}).cat;
             const dCnt = b.sets.filter(s => s.done).length;
-            return `<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04)">
+            return `<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid var(--line-subtle)">
               <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="cat-dot" style="background:${getCatColor(c)};margin-right:6px"></span>${esc(b.ex)}</span>
               <span style="font-size:11px;color:${dCnt===b.sets.length?'var(--green)':'var(--muted)'};font-weight:700;margin-left:8px">${dCnt}/${b.sets.length}</span>
             </div>`;
@@ -835,17 +835,17 @@ function buildMiniTrendSvg(points, color, unit, emptyMsg = 'Necesitás al menos 
     <svg class="chart-svg" style="height:160px;touch-action:none" viewBox="0 0 ${W} ${H}"
       onpointerdown="onChartScrub(event,'${cid}')" onpointermove="if(event.buttons||event.pointerType==='touch')onChartScrub(event,'${cid}')"
       ontouchstart="onChartScrub(event,'${cid}')" ontouchmove="onChartScrub(event,'${cid}')">
-      ${unitClean ? `<text x="${padL - 5}" y="10" text-anchor="end" fill="#64748b" font-size="8.5">${esc(unitClean)}</text>` : ''}
+      ${unitClean ? `<text x="${padL - 5}" y="10" text-anchor="end" fill="var(--chart-lbl)" font-size="8.5">${esc(unitClean)}</text>` : ''}
       ${yTicks.map((t, i) => `
-        <line x1="${padL}" y1="${t.y.toFixed(1)}" x2="${W - padR}" y2="${t.y.toFixed(1)}" stroke="${i === 2 ? '#334155' : '#1f2937'}" ${i === 2 ? '' : 'stroke-dasharray="3"'}/>
-        <text x="${padL - 5}" y="${(t.y + 3).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="9">${fmtAxisNum(t.v, hi - lo)}</text>
+        <line x1="${padL}" y1="${t.y.toFixed(1)}" x2="${W - padR}" y2="${t.y.toFixed(1)}" stroke="${i === 2 ? 'var(--chart-axis)' : 'var(--chart-grid)'}" ${i === 2 ? '' : 'stroke-dasharray="3"'}/>
+        <text x="${padL - 5}" y="${(t.y + 3).toFixed(1)}" text-anchor="end" fill="var(--chart-lbl)" font-size="9">${fmtAxisNum(t.v, hi - lo)}</text>
       `).join('')}
-      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#334155"/>
-      <line id="chGuide_${cid}" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#64748b" stroke-dasharray="3" style="display:none"/>
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="var(--chart-axis)"/>
+      <line id="chGuide_${cid}" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="var(--chart-lbl)" stroke-dasharray="3" style="display:none"/>
       <polyline fill="none" stroke="${color}" stroke-width="2.4" points="${poly}" />
-      ${pts.map(p => `<circle cx="${p.cx}" cy="${p.cy}" r="${p.note ? 3.8 : 2.8}" fill="${color}" stroke="${p.note ? '#93c5fd' : 'none'}" stroke-width="1.4" />`).join('')}
-      <circle id="chHi_${cid}" cx="0" cy="0" r="5.5" fill="${color}" stroke="#fff" stroke-width="2" style="display:none"/>
-      ${xTicks.map(t => `<text x="${t.cx}" y="${H - 6}" text-anchor="${t.anchor}" fill="#64748b" font-size="8.5">${formatDateDMY4(t.dt)}</text>`).join('')}
+      ${pts.map(p => `<circle cx="${p.cx}" cy="${p.cy}" r="${p.note ? 3.8 : 2.8}" fill="${color}" stroke="${p.note ? 'var(--ink-blue)' : 'none'}" stroke-width="1.4" />`).join('')}
+      <circle id="chHi_${cid}" cx="0" cy="0" r="5.5" fill="${color}" stroke="var(--chart-hi-stroke)" stroke-width="2" style="display:none"/>
+      ${xTicks.map(t => `<text x="${t.cx}" y="${H - 6}" text-anchor="${t.anchor}" fill="var(--chart-lbl)" font-size="8.5">${formatDateDMY4(t.dt)}</text>`).join('')}
     </svg>
   `;
 }
@@ -1083,19 +1083,19 @@ function buildWeeklyVolumeSvg(weeks, color, targetVal = 0) {
     <svg class="chart-svg" style="height:164px;touch-action:none" viewBox="0 0 ${W} ${H}"
       onpointerdown="onVolChartScrub(event,'${cid}')" onpointermove="if(event.buttons||event.pointerType==='touch')onVolChartScrub(event,'${cid}')"
       ontouchstart="onVolChartScrub(event,'${cid}')" ontouchmove="onVolChartScrub(event,'${cid}')">
-      <text x="${padL - 5}" y="10" text-anchor="end" fill="#64748b" font-size="8.5">series</text>
+      <text x="${padL - 5}" y="10" text-anchor="end" fill="var(--chart-lbl)" font-size="8.5">series</text>
       ${yTicks.map((t, i) => `
-        <line x1="${padL}" y1="${t.y.toFixed(1)}" x2="${W - padR}" y2="${t.y.toFixed(1)}" stroke="${i === 2 ? '#334155' : '#1f2937'}" ${i === 2 ? '' : 'stroke-dasharray="3"'}/>
-        <text x="${padL - 5}" y="${(t.y + 3).toFixed(1)}" text-anchor="end" fill="#64748b" font-size="9">${fmtAxisNum(t.v, maxVal)}</text>
+        <line x1="${padL}" y1="${t.y.toFixed(1)}" x2="${W - padR}" y2="${t.y.toFixed(1)}" stroke="${i === 2 ? 'var(--chart-axis)' : 'var(--chart-grid)'}" ${i === 2 ? '' : 'stroke-dasharray="3"'}/>
+        <text x="${padL - 5}" y="${(t.y + 3).toFixed(1)}" text-anchor="end" fill="var(--chart-lbl)" font-size="9">${fmtAxisNum(t.v, maxVal)}</text>
       `).join('')}
-      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#334155"/>
+      <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="var(--chart-axis)"/>
       ${tgtY != null ? `<line x1="${padL}" y1="${tgtY}" x2="${W - padR}" y2="${tgtY}" stroke="#f59e0b" stroke-width="1.3" stroke-dasharray="4,3"/>` : ''}
       ${pts.map((p, idx) => `<rect x="${(p.cx - barW / 2).toFixed(1)}" y="${p.cy}" width="${barW}" height="${p.bh}" rx="4" fill="${color}" fill-opacity="${idx === pts.length - 1 ? '0.36' : '0.18'}" />`).join('')}
-      <line id="vchGuide_${cid}" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="#64748b" stroke-dasharray="3" style="display:none"/>
+      <line id="vchGuide_${cid}" x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="var(--chart-lbl)" stroke-dasharray="3" style="display:none"/>
       <polyline fill="none" stroke="${color}" stroke-width="2.2" points="${poly}" />
       ${pts.map(p => `<circle cx="${p.cx}" cy="${p.cy}" r="3" fill="${color}" />`).join('')}
-      <circle id="vchHi_${cid}" cx="0" cy="0" r="5.5" fill="${color}" stroke="#fff" stroke-width="2" style="display:none"/>
-      ${pts.map((p, idx) => (idx === 0 || idx === pts.length - 1 || idx % 2 === 1) ? `<text x="${p.cx}" y="${H - 6}" text-anchor="middle" fill="#64748b" font-size="9">${formatDateDM(p.mon)}</text>` : '').join('')}
+      <circle id="vchHi_${cid}" cx="0" cy="0" r="5.5" fill="${color}" stroke="var(--chart-hi-stroke)" stroke-width="2" style="display:none"/>
+      ${pts.map((p, idx) => (idx === 0 || idx === pts.length - 1 || idx % 2 === 1) ? `<text x="${p.cx}" y="${H - 6}" text-anchor="middle" fill="var(--chart-lbl)" font-size="9">${formatDateDM(p.mon)}</text>` : '').join('')}
     </svg>
   `;
 }
@@ -1233,7 +1233,7 @@ function renderAnalyticsVolumeTab() {
             ` : ''}
           </div>
         `;
-      }).join('') || '<div class="empty-state">No hay grupos musculares activos para volumen. Configuralos en Rutinas → Categorías.</div>'}
+      }).join('') || '<div class="empty-state">No hay grupos musculares activos. Configuralos en Rutinas → Categorías.</div>'}
     </div>
     <div class="card">
       <div class="card-title">
@@ -1325,7 +1325,7 @@ function renderAnalyticsProgressTab() {
           <div style="font-weight:800;font-size:13.5px"><span class="cat-dot" style="background:${getCatColor(cfg.cat)};margin-right:6px"></span>${esc(selectedChartEx)}</div>
           <div style="font-size:11px;color:var(--muted)">${esc(cfg.cat)} · Tocá para buscar otro ejercicio</div>
         </div>
-        <span style="color:#93c5fd;font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:4px">${svgIcon('search', 13)} Cambiar</span>
+        <span style="color:var(--ink-blue);font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:4px">${svgIcon('search', 13)} Cambiar</span>
       </button>
 
       ${m.w ? `
@@ -1564,7 +1564,7 @@ function renderAnalyticsDiagnosticsTab() {
 
       <div class="card span-2">
         <div class="card-title">
-          <span class="card-title-l">${svgIcon('bolt', 16, '#fcd34d')} Alertas accionables</span>
+          <span class="card-title-l">${svgIcon('bolt', 16, 'var(--bolt-sleep)')} Alertas accionables</span>
           <span class="mini-tag">${alerts.length}</span>
         </div>
         ${alerts.length ? alerts.map(a => `
@@ -1614,7 +1614,7 @@ function renderAnalyticsDiagnosticsTab() {
             </div>
           </div>
           ${diag.schedule.routineDurations.map(r => `
-            <div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04)">
+            <div style="display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid var(--line-subtle)">
               <span>${esc(r.name)} <span style="color:var(--dim)">(${r.count})</span></span>
               <strong>${r.avgMin} min</strong>
             </div>
@@ -1689,6 +1689,12 @@ function renderAnalyticsDiagnosticsTab() {
   `;
 }
 
+function setAnalyticsSub(sub) {
+  analyticsSub = sub;
+  renderAnalyticsView();
+  scrollToTopInstant();
+}
+
 function renderAnalyticsView() {
   const el = document.getElementById('view-analytics');
   if (!['volume','progress','body','diagnostics'].includes(analyticsSub)) analyticsSub = 'volume';
@@ -1699,10 +1705,10 @@ function renderAnalyticsView() {
         : (analyticsSub === 'body' ? renderAnalyticsBodyTab() : renderAnalyticsDiagnosticsTab()));
   el.innerHTML = `
     <div class="seg-tabs four">
-      <button class="seg-btn ${analyticsSub==='volume'?'active':''}" onclick="analyticsSub='volume';renderAnalyticsView()">Músculos</button>
-      <button class="seg-btn ${analyticsSub==='progress'?'active':''}" onclick="analyticsSub='progress';renderAnalyticsView()">Progreso</button>
-      <button class="seg-btn ${analyticsSub==='body'?'active':''}" onclick="analyticsSub='body';renderAnalyticsView()">Corporal</button>
-      <button class="seg-btn ${analyticsSub==='diagnostics'?'active':''}" onclick="analyticsSub='diagnostics';renderAnalyticsView()">Diagnóstico</button>
+      <button class="seg-btn ${analyticsSub==='volume'?'active':''}" onclick="setAnalyticsSub('volume')">Músculos</button>
+      <button class="seg-btn ${analyticsSub==='progress'?'active':''}" onclick="setAnalyticsSub('progress')">Progreso</button>
+      <button class="seg-btn ${analyticsSub==='body'?'active':''}" onclick="setAnalyticsSub('body')">Corporal</button>
+      <button class="seg-btn ${analyticsSub==='diagnostics'?'active':''}" onclick="setAnalyticsSub('diagnostics')">Diagnóstico</button>
     </div>
     ${body}
   `;
