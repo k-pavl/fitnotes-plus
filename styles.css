@@ -768,6 +768,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   margin-top: 22px;
 }
 #oledSleep .sleep-hf-controls.open { display: flex; }
+#oledSleep .sleep-time-adj {
+  display: none; align-items: center; justify-content: center; gap: 10px;
+  margin-top: 14px;
+}
+#oledSleep .sleep-time-adj.open { display: flex; }
+#oledSleep .sleep-time-adj .sleep-ed-btn {
+  min-width: 72px; padding: 8px 16px; border-radius: 10px; font-size: 13px;
+}
 .sleep-hf-btn {
   min-width: 52px; height: 46px; padding: 0 15px; border-radius: 13px;
   background: #0a0d12; border: 1px solid #1c222d; color: #94a3b8;
@@ -780,6 +788,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   #oledSleep.handsfree .sleep-time { font-size: clamp(86px, 34vh, 210px); }
   #oledSleep.handsfree .sleep-status { font-size: 17px; margin-top: 4px; }
   #oledSleep.handsfree .sleep-next { margin-top: 6px; }
+  #oledSleep.handsfree .sleep-time-adj { margin-top: 8px; }
   #oledSleep.handsfree .sleep-hf-controls { margin-top: 12px; }
   #oledSleep.handsfree .sleep-hf-btn { height: 40px; font-size: 13px; }
   #oledSleep.handsfree .sleep-hint { margin-top: 10px; }
@@ -854,3 +863,30 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   padding: 6px 8px; border-radius: 8px; background: var(--surface2); font-size: 12px;
 }
+
+/* ==================== v2.16 Styles ==================== */
+.vol-chart-chips {
+  display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 8px;
+}
+.vol-chart-chips .chip-btn {
+  padding: 5px 9px; font-size: 11px; white-space: nowrap; flex-shrink: 0;
+}
+.diag-alert-item {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 8px 10px; border-radius: 10px; margin-bottom: 7px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-left-width: 3px;
+}
+.diag-alert-item:last-child { margin-bottom: 0; }
+.diag-alert-item.sev-high { border-left-color: var(--amber); }
+.diag-alert-item.sev-up { border-left-color: var(--green); }
+.diag-alert-item.sev-info { border-left-color: var(--blue); }
+.diag-alert-title { font-size: 12.5px; font-weight: 700; color: var(--text); }
+.diag-alert-sub { font-size: 11px; color: var(--muted); line-height: 1.4; }
+.diag-alert-actions { display: flex; gap: 5px; flex-wrap: wrap; }
+.diag-alert-actions .chip-btn { padding: 4px 8px; font-size: 11px; }
+.diag-row-act {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,.04);
+}
+.diag-row-act:last-child { border-bottom: none; }

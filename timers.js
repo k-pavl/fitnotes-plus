@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15.2 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.16 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -192,26 +192,37 @@ function buildHandsFreeQueue(dt, startBIdx, startSIdx, restrictPhase = null) {
   const dayBlocks = state.workouts[dt] || [];
   const allItems = getOrderedDayWorkItems(dt);
   const queue = [];
-  let started = (startBIdx == null);
+
+  // Phase mode (header button): chain ALL pending hands-free exercises in that phase,
+  // skipping over any manual exercises in between without cutting the sequence.
+  if (restrictPhase && startBIdx == null) {
+    for (const it of allItems) {
+      const blk = dayBlocks[it.bIdx];
+      if (!blk || !blk.sets[it.sIdx] || blk.sets[it.sIdx].done) continue;
+      if (getBlockPhase(blk) !== restrictPhase) continue;
+      const cfg = state.exercises[blk.ex] || {};
+      if (isExerciseHandsFree(cfg)) queue.push({ bIdx: it.bIdx, sIdx: it.sIdx });
+    }
+    return queue;
+  }
+
+  // Card mode (single exercise or its superset): run only this block (or superset) and stop.
+  const startBlk = dayBlocks[startBIdx];
+  if (!startBlk) return queue;
+  const startSs = startBlk.ss || '';
+  let started = false;
   for (const it of allItems) {
     const blk = dayBlocks[it.bIdx];
     if (!blk || !blk.sets[it.sIdx]) continue;
-    if (restrictPhase && getBlockPhase(blk) !== restrictPhase) {
-      if (started && queue.length) break;
-      continue;
-    }
     if (!started) {
       if (it.bIdx === startBIdx && it.sIdx === startSIdx) started = true;
       else continue;
     }
+    const sameUnit = startSs ? (blk.ss === startSs) : (it.bIdx === startBIdx);
+    if (!sameUnit) continue;
     if (blk.sets[it.sIdx].done) continue;
     const cfg = state.exercises[blk.ex] || {};
-    if (isExerciseHandsFree(cfg)) {
-      queue.push({ bIdx: it.bIdx, sIdx: it.sIdx });
-    } else if (queue.length > 0) {
-      // Stop hands-free chain as soon as a manual exercise is reached
-      break;
-    }
+    if (isExerciseHandsFree(cfg)) queue.push({ bIdx: it.bIdx, sIdx: it.sIdx });
   }
   return queue;
 }
@@ -323,7 +334,11 @@ function onOledSleepActionBtn() {
     return;
   }
   if (isExerciseHandsFree(next.cfg)) {
-    startHandsFreeSequence(next.bIdx, { sIdx: next.sIdx, openTrainingMode: true });
+    if (getBlockPhase(next.block) === 'cooldown') {
+      startPhaseHandsFreeSequence('cooldown', true);
+    } else {
+      startHandsFreeSequence(next.bIdx, { sIdx: next.sIdx, openTrainingMode: true });
+    }
     updateOledSleepDisplay();
     return;
   }
@@ -341,10 +356,12 @@ function updateOledSleepDisplay() {
   const btn = document.getElementById('sleepActionBtn');
   const progWrap = document.getElementById('sleepProgWrap');
   const progFill = document.getElementById('sleepProgFill');
+  const timeAdj = document.getElementById('sleepTimeAdj');
   const hfCtrls = document.getElementById('sleepHfControls');
   const hfPauseBtn = document.getElementById('sleepHfPauseBtn');
   el.classList.remove('overtime', 'active-set', 'handsfree', 'hf-prep', 'hf-work', 'hf-rest', 'hf-switch', 'hf-paused');
   if (progWrap) progWrap.classList.remove('open');
+  if (timeAdj) timeAdj.classList.remove('open');
   if (hfCtrls) hfCtrls.classList.remove('open');
 
   if (oledActiveSet) {
@@ -381,6 +398,7 @@ function updateOledSleepDisplay() {
     el.classList.add('handsfree');
     if (timer.paused) el.classList.add('hf-paused');
     if (progWrap) progWrap.classList.add('open');
+    if (timeAdj && ['exercise', 'exercise_r', 'seq_gap'].includes(timer.mode)) timeAdj.classList.add('open');
     if (hfCtrls) hfCtrls.classList.add('open');
     if (hfPauseBtn) hfPauseBtn.textContent = timer.paused ? '▶ Reanudar' : '⏸ Pausar';
     if (btn) btn.style.display = 'none';
@@ -431,6 +449,7 @@ function updateOledSleepDisplay() {
       progWrap.classList.add('open');
       if (progFill) progFill.style.width = Math.min(100, (elapsed / timer.targetSec) * 100) + '%';
     }
+    if (timeAdj) timeAdj.classList.add('open');
     if (rem <= 0) {
       el.classList.add('overtime');
       clk.textContent = '+' + formatSec(Math.abs(rem));
@@ -551,7 +570,7 @@ function startHandsFreeSequence(startBIdx, opts = {}) {
   timer.seqQueue = queue;
   timer.seqPos = 0;
   startExerciseTimer(queue[0].bIdx, { sIdx: queue[0].sIdx, date: dt, keepSequence: true, openTrainingMode: opts.openTrainingMode !== false });
-  showToast(`Secuencia manos libres (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
+  showToast(`Manos libres iniciado (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
 }
 
 function startPhaseHandsFreeSequence(pKey, openTrainingMode = true) {
@@ -566,7 +585,7 @@ function startPhaseHandsFreeSequence(pKey, openTrainingMode = true) {
   timer.seqQueue = queue;
   timer.seqPos = 0;
   startExerciseTimer(queue[0].bIdx, { sIdx: queue[0].sIdx, date: currentDate, keepSequence: true, openTrainingMode });
-  showToast(`Secuencia iniciada (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
+  showToast(`Manos libres · ${PHASE_META[pKey]?.label || pKey} (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
 }
 
 function startExerciseTimer(bIdx, opts = {}) {
@@ -741,7 +760,7 @@ function finishTimedExerciseSet() {
     vibrate([220, 90, 220, 90, 380]);
     stopTimer();
     renderAll();
-    showToast('✓ Secuencia completada');
+    showToast('✓ Manos libres completado');
     return;
   }
 
@@ -786,7 +805,12 @@ function stopTimer() {
 function adjustTimer(delta) {
   if (!['rest', 'exercise', 'exercise_r', 'seq_gap'].includes(timer.mode)) return;
   timer.targetSec = Math.max(3, timer.targetSec + delta);
+  const nowTs = timer.paused ? timer.pausedAt : Date.now();
+  if (timer.mode === 'rest' && (timer.targetSec - (nowTs - timer.startTs) / 1000) > 0) {
+    timer.overtimeAlerted = false;
+  }
   tickTimer();
+  updateOledSleepDisplay();
 }
 
 function ensureTimerLoop() {

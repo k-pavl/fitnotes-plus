@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15.2 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.16 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -203,7 +203,7 @@ function renderExerciseFormModal() {
     ${m.t ? `
       <div class="field-row">
         <div>
-          <div class="field-lbl" style="display:flex;align-items:center;gap:5px">${svgIcon('bolt', 14)} Secuencia manos libres</div>
+          <div class="field-lbl" style="display:flex;align-items:center;gap:5px">${svgIcon('bolt', 14)} Modo manos libres</div>
           <div class="field-help">Corre trabajo y descanso solos en Modo entrenamiento (descanso 0 s = continuo / EMOM)</div>
         </div>
         <button class="switch ${d.autoSeq?'on':''}" onclick="_exFormDraft.autoSeq=!_exFormDraft.autoSeq;renderExerciseFormModal();"></button>
@@ -594,7 +594,7 @@ function renderAddExList() {
       <div class="list-item">
         <div style="min-width:0">
           <div style="font-weight:700;font-size:13px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
-          <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ${phaseIcon(autoPhKey, 11)} ${autoPh.short} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}${isExerciseHandsFree(e)?` · ${svgIcon('bolt', 11)} Auto`:''}</div>
+          <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ${phaseIcon(autoPhKey, 11)} ${autoPh.short} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}${isExerciseHandsFree(e)?` · ${svgIcon('bolt', 11)} Manos libres`:''}</div>
         </div>
         <button class="chip-btn blue" onclick="addExerciseToDay(${jsArg(e.name)}, _addExPhase==='auto'?null:_addExPhase)">+ Agregar</button>
       </div>
@@ -1287,7 +1287,7 @@ function renderExerciseHistoryListHtml(exName, showAll, toggleJsExpr) {
         <button style="color:var(--blue);font-size:11px;font-weight:700" onclick="closeModal();selectDate('${e.dt}')">Ir al día ›</button>
       </div>
       <div style="font-size:12px;color:var(--muted)">
-        ${e.sets.map((s,i) => `<div>${s.done?'✓':'○'} Serie ${i+1}: ${esc(formatSetBrief(s, cfg))}${s.com?` <em>(${esc(s.com)})</em>`:''}</div>`).join('')}
+        ${e.sets.map((s,i) => `<div>${s.done?'✓':'○'} Serie ${i+1}: ${esc(formatSetBrief(s, cfg, { date: e.dt }))}${s.com?` <em>(${esc(s.com)})</em>`:''}</div>`).join('')}
       </div>
     </div>
   `).join('') + (!showAll && entries.length > 25 ? `
@@ -1420,7 +1420,7 @@ function renderLibraryExerciseList() {
     <div class="list-item">
       <div style="min-width:0">
         <div style="font-weight:700;font-size:13px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
-        <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}${isExerciseHandsFree(e)?` · ${svgIcon('bolt', 11)} Auto`:''} ${getExBwMode(e)==='weighted'?'· Lastre':(getExBwMode(e)==='assisted'?'· Asistido':'')} ${e.uni?'· I/D':''}</div>
+        <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}${isExerciseHandsFree(e)?` · ${svgIcon('bolt', 11)} Manos libres`:''} ${getExBwMode(e)==='weighted'?'· Lastre':(getExBwMode(e)==='assisted'?'· Asistido':'')} ${e.uni?'· I/D':''}</div>
       </div>
       <div style="display:flex;gap:5px">
         <button class="ex-tbtn" onclick="openExerciseFormModal(${jsArg(e.name)})" title="Editar ejercicio">${svgIcon('settings', 14)}</button>

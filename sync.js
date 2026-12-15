@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15.2 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.16 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -94,9 +94,13 @@ function renderSettingsView() {
             <input type="text" style="width:100%;font-size:12px" value="${esc(s.driveClientId||'')}" placeholder="xxxxx.apps.googleusercontent.com"
               onchange="state.settings.driveClientId=this.value.trim();persistState(false);updateSyncBadge();" />
           </div>
+          <div class="field-help" style="margin-top:8px">
+            Respaldo semanal rotativo (4 sem): <strong>${s.lastWeeklyBackupWeek ? `${esc(s.lastWeeklyBackupWeek)} · ${formatDateTimeAR(s.lastWeeklyBackupTs)}` : 'se crea al subir'}</strong>
+          </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
             <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">${svgIcon('cloud', 14)} Subir ahora</button>
             <button class="chip-btn" onclick="connectAndSyncDrive('pull')">${svgIcon('download', 14)} Traer</button>
+            <button class="chip-btn" onclick="openDriveSnapshotsModal()">${svgIcon('backup', 14)} Snapshots</button>
             <button class="chip-btn red" onclick="resetDriveSyncLock()">↻ Destrabar</button>
           </div>
           ${lastDriveLog ? `<div id="driveStatusBox" style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:11px;color:var(--muted)">${esc(lastDriveLog)}</div>` : '<div id="driveStatusBox" style="display:none"></div>'}
@@ -118,7 +122,7 @@ function renderSettingsView() {
         </div>
       </div>
       <div class="version-foot">
-        FitNotes+ v2.15.2 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+        FitNotes+ v2.16 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
       </div>
     `;
   }
@@ -134,6 +138,17 @@ function renderSettingsView() {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.16',
+      items: [
+        'Manos libres unificado: se retiran "Secuencia" y "Auto" en favor de "Modo manos libres" / "Manos libres" (rayo cian). El botón de una tarjeta corre solo ese ejercicio o superserie y frena; el botón del encabezado encadena todos los manos libres de la sección sin cortarse ante ejercicios manuales. En Elongación se quitan la etiqueta y el botón repetidos de cada tarjeta, manejando todo desde el encabezado.',
+        'Controles −15s / +15s integrados directo en la pantalla negra OLED (Modo entrenamiento) durante descansos y cuentas regresivas activas, sin salir de la vista.',
+        'Criterio unificado de Máx y comparación en ejercicios lastrados y asistidos usando peso efectivo (peso corporal ± lastre/asistencia) en tarjetas, historial, PRs, Progreso y Diagnóstico.',
+        'Análisis renovado: gráfico táctil semanal de 8 semanas en Volumen (Total o por músculo con línea de meta) y tarjeta de Alertas accionables en Diagnóstico con accesos directos a Progreso, Historial, Edición y Volumen.',
+        'Copia de seguridad semanal rotativa en Google Drive (últimos 4 snapshots en FitNotes+) con visor y restauración segura desde Ajustes → Datos y Drive, más protección contra doble toque en la píldora superior de Drive.',
+        'Limpieza final de nombres de íconos (icon.svg, icon-192.png, icon-512.png) y manifiesto con entradas separadas any / maskable.'
+      ]
+    },
     {
       v: 'v2.15.2',
       items: [
@@ -451,6 +466,7 @@ function updateSyncBadge(status, text) {
 }
 
 function onSyncPillClick() {
+  if (driveSyncBusy) return;
   if (state?.settings?.driveClientId) {
     connectAndSyncDrive('push');
   } else {
@@ -773,6 +789,130 @@ async function driveUploadText(name, content, mime, token, cachedIdKey, folderId
   }
 }
 
+const DRIVE_WEEKLY_PREFIX = 'FitNotesPlus_Weekly_';
+const DRIVE_WEEKLY_KEEP = 4;
+
+function getISOWeekKey(d = new Date()) {
+  const dt = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const dayNum = dt.getUTCDay() || 7;
+  dt.setUTCDate(dt.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((dt - yearStart) / 86400000) + 1) / 7);
+  return `${dt.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+async function driveListWeeklySnapshots(token, folderId = '') {
+  let qRaw = `name contains '${DRIVE_WEEKLY_PREFIX}' and trashed=false`;
+  if (folderId) qRaw += ` and '${folderId}' in parents`;
+  const q = encodeURIComponent(qRaw);
+  const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=name desc&fields=files(id,name,modifiedTime,size)`, {
+    headers: { Authorization: 'Bearer ' + token }
+  }, 15000);
+  if (r.status === 401) handleDriveAuthExpired('Snapshots');
+  if (!r.ok) return [];
+  const j = await r.json().catch(() => ({}));
+  return (j.files || []).filter(f => f.name && f.name.startsWith(DRIVE_WEEKLY_PREFIX));
+}
+
+async function runDriveWeeklySnapshot(token, folderId, jsonStr, weekKey) {
+  const snapName = `${DRIVE_WEEKLY_PREFIX}${weekKey}.json`;
+  await driveUploadText(snapName, jsonStr, 'application/json', token, '', folderId);
+  const snaps = await driveListWeeklySnapshots(token, folderId);
+  if (snaps.length > DRIVE_WEEKLY_KEEP) {
+    const stale = snaps.slice(DRIVE_WEEKLY_KEEP);
+    await Promise.all(stale.map(f =>
+      fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${f.id}`, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trashed: true })
+      }, 12000).catch(() => {})
+    ));
+  }
+  state.settings.lastWeeklyBackupWeek = weekKey;
+  state.settings.lastWeeklyBackupTs = Date.now();
+}
+
+async function openDriveSnapshotsModal() {
+  if (!state.settings.driveClientId) {
+    showToast('Configurá primero tu Google OAuth Client ID');
+    return;
+  }
+  if (driveSyncBusy) {
+    showToast('Esperá a que termine la sincronización actual');
+    return;
+  }
+  driveSyncBusy = true;
+  updateSyncBadge('busy', 'Leyendo...');
+  try {
+    const token = await ensureDriveToken(true);
+    const folderId = await driveEnsureFolder(token);
+    const snaps = await driveListWeeklySnapshots(token, folderId);
+    openModal('Snapshots semanales (Drive)', `
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
+        Copias automáticas rotativas en <strong>Drive/${DRIVE_FOLDER_NAME}</strong> (se conservan las últimas ${DRIVE_WEEKLY_KEEP} semanas).
+      </div>
+      ${snaps.length ? snaps.map(f => {
+        const kb = f.size ? `${Math.round(Number(f.size) / 1024)} KB` : '';
+        const dtTxt = f.modifiedTime ? formatDateTimeAR(new Date(f.modifiedTime).getTime()) : '';
+        const wkLbl = f.name.replace(DRIVE_WEEKLY_PREFIX, '').replace('.json', '');
+        return `
+          <div class="list-item">
+            <div style="min-width:0;flex:1">
+              <div style="font-weight:700;font-size:13px">${esc(wkLbl)}</div>
+              <div style="font-size:11px;color:var(--muted)">${esc(dtTxt)}${kb ? ` · ${kb}` : ''}</div>
+            </div>
+            <button class="chip-btn blue" onclick="restoreDriveSnapshot(${jsArg(f.id)}, ${jsArg(wkLbl)})">Restaurar</button>
+          </div>
+        `;
+      }).join('') : '<div class="empty-state">Todavía no hay snapshots semanales en Drive. Se genera el primero al tocar <strong>Subir ahora</strong>.</div>'}
+    `, { icon: 'backup' });
+    updateSyncBadge('ok', 'Drive OK');
+  } catch (e) {
+    updateSyncBadge('err', 'Sin sync');
+    showToast(e?.message || 'Error consultando snapshots');
+  } finally {
+    driveSyncBusy = false;
+  }
+}
+
+async function restoreDriveSnapshot(fileId, label) {
+  if (!fileId || driveSyncBusy) return;
+  driveSyncBusy = true;
+  updateSyncBadge('busy', 'Leyendo...');
+  try {
+    const token = await ensureDriveToken(true);
+    const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
+      headers: { Authorization: 'Bearer ' + token }
+    }, 25000);
+    if (r.status === 401) handleDriveAuthExpired('Snapshots');
+    if (!r.ok) throw new Error(`Error leyendo snapshot (${r.status})`);
+    const remote = await r.json();
+    const days = Object.keys(remote?.workouts || {}).length;
+    let sets = 0;
+    Object.values(remote?.workouts || {}).forEach(bs => bs.forEach(b => sets += (b.sets || []).length));
+    _pendingDrivePull = { remote, fileId: null };
+    openModal(`Restaurar snapshot ${label}`, `
+      <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:12px">
+        <div style="font-weight:800;font-size:12.5px;color:#93c5fd;margin-bottom:4px">Snapshot semanal ${esc(label)}</div>
+        <div style="font-size:12px;color:var(--muted)">
+          Fecha de copia: <strong>${esc(remote?.updatedAt ? formatDateTimeAR(remote.updatedAt) : 'Desconocida')}</strong><br/>
+          ${days} días · ${sets.toLocaleString('es-AR')} series · ${(remote?.routines || []).length} rutinas
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(true)">${svgIcon('merge', 15)} Fusionar con local</button>
+        <button class="chip-btn blue" style="flex:1;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(false)">Reemplazar todo</button>
+      </div>
+    `, { icon: 'backup' });
+    updateSyncBadge('ok', 'Drive OK');
+  } catch (e) {
+    updateSyncBadge('err', 'Sin sync');
+    showToast(e?.message || 'Error abriendo snapshot');
+  } finally {
+    driveSyncBusy = false;
+  }
+}
+
 async function syncPushToDrive(interactive = false) {
   if (driveSyncBusy || !state.settings.driveClientId) return;
   driveSyncBusy = true;
@@ -790,13 +930,24 @@ async function syncPushToDrive(interactive = false) {
       driveUploadText('FitNotesPlus_Export.csv', csvStr, 'text/csv', token, 'driveCsvId', folderId),
       driveUploadText('FitNotesPlus_State.json', jsonStr, 'application/json', token, 'driveJsonId', folderId)
     ]);
+    let weeklyNote = '';
+    const curWeek = getISOWeekKey();
+    if (state.settings.lastWeeklyBackupWeek !== curWeek) {
+      try {
+        await runDriveWeeklySnapshot(token, folderId, jsonStr, curWeek);
+        weeklyNote = ` + snapshot ${curWeek}`;
+      } catch (snapErr) {
+        console.warn('Weekly snapshot skipped:', snapErr);
+      }
+    }
     state.settings.lastDriveSync = Date.now();
     hasDrivePendingChanges = false;
     await idbSet(IDB_KEY, state);
+    saveLocalMeta();
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
     updateSyncBadge('ok', 'Drive OK');
-    setDriveLog(`✓ Guardado en Drive/${DRIVE_FOLDER_NAME} en ${secs}s (${totalKB} KB) · ${formatTimeAR(Date.now())}`);
-    if (interactive) showToast(`Guardado en Drive/${DRIVE_FOLDER_NAME} en ${secs}s ✓`);
+    setDriveLog(`✓ Guardado en Drive/${DRIVE_FOLDER_NAME}${weeklyNote} en ${secs}s (${totalKB} KB) · ${formatTimeAR(Date.now())}`);
+    if (interactive) showToast(`Guardado en Drive/${DRIVE_FOLDER_NAME}${weeklyNote} en ${secs}s ✓`);
   } catch (e) {
     updateSyncBadge('err', 'Sin sync');
     const msg = e?.message || 'Error al sincronizar con Drive';
@@ -1019,7 +1170,8 @@ async function syncPullFromDrive(interactive = false) {
 
 function connectAndSyncDrive(dir) {
   if (driveSyncBusy) {
-    resetDriveSyncLock();
+    showToast('Sincronización en curso...');
+    return;
   }
   if (dir === 'pull') syncPullFromDrive(true);
   else syncPushToDrive(true);

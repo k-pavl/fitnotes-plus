@@ -10,7 +10,7 @@
 <title>FitNotes+</title>
 <link rel="manifest" href="./manifest.json" />
 <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-<link rel="apple-touch-icon" href="./icon-05-192.png" />
+<link rel="apple-touch-icon" href="./icon-192.png" />
 
 <link rel="stylesheet" href="./styles.css" />
 
@@ -24,6 +24,10 @@
   <div class="sleep-status" id="sleepStatus">Modo entrenamiento · Pantalla en ahorro</div>
   <div class="sleep-next" id="sleepNext"></div>
   <div class="sleep-prog-wrap" id="sleepProgWrap"><div class="sleep-prog-fill" id="sleepProgFill"></div></div>
+  <div class="sleep-time-adj" id="sleepTimeAdj" onclick="event.stopPropagation()">
+    <button class="sleep-ed-btn" onclick="adjustTimer(-15)">−15s</button>
+    <button class="sleep-ed-btn" onclick="adjustTimer(15)">+15s</button>
+  </div>
   <div class="sleep-edit-row" id="sleepEditRow" onclick="event.stopPropagation()"></div>
   <div class="sleep-hf-controls" id="sleepHfControls" onclick="event.stopPropagation()">
     <button class="sleep-hf-btn" onclick="stepHandsFreePhase(-1)" title="Anterior">‹</button>
@@ -41,7 +45,7 @@
     <div class="topbar-row">
       <div class="brand">
         <span>FitNotes+</span>
-        <span class="brand-badge">v2.15.2</span>
+        <span class="brand-badge">v2.16</span>
         <button class="sync-pill" id="syncPillBtn" onclick="onSyncPillClick()" title="Sincronizar con Google Drive">
           <span class="sync-dot" id="syncDot"></span>
           <span id="syncText">Local</span>

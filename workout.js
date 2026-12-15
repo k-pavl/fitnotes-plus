@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15.2 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.16 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -205,7 +205,7 @@ function renderPhaseSection(pKey, indices, blocks) {
           <span class="phase-badge" style="color:${allSecDone ? 'var(--green)' : 'var(--muted)'}">${indices.length ? `${dn}/${tot}${allSecDone ? ' ✓' : ''}` : '0'}</span>
         </button>
         <div style="display:flex;gap:5px;align-items:center" class="lock-guard">
-          ${hasPendingHandsFree ? `<button class="phase-add-btn" style="color:#6ee7b7;border-color:rgba(16,185,129,.45)" onclick="startPhaseHandsFreeSequence('${pKey}', true)" title="Correr ejercicios manos libres pendientes de esta sección">▶ Secuencia</button>` : ''}
+          ${hasPendingHandsFree ? `<button class="phase-add-btn" style="color:#6ee7b7;border-color:rgba(16,185,129,.45)" onclick="startPhaseHandsFreeSequence('${pKey}', true)" title="Correr ejercicios manos libres pendientes de esta sección">▶ Manos libres</button>` : ''}
           <button class="phase-add-btn" onclick="openAddExerciseModal('${pKey}')">+ Ejercicio</button>
         </div>
       </div>
@@ -891,8 +891,8 @@ function renderExHistoryFooterHtml(exName, cfg) {
   }
   return `
     <div class="ex-hist-foot">
-      ${prevBest ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Última (${formatDateDM(prevBest.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(prevBest.set, cfg))}</span></div>` : ''}
-      ${allMax ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Máx (${formatDateDMY2(allMax.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(allMax.set, cfg))}</span></div>` : ''}
+      ${prevBest ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Última (${formatDateDM(prevBest.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(prevBest.set, cfg, { date: prevBest.date }))}</span></div>` : ''}
+      ${allMax ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Máx (${formatDateDMY2(allMax.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(allMax.set, cfg, { date: allMax.date }))}</span></div>` : ''}
     </div>
   `;
 }
@@ -953,7 +953,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
         <div class="ss-member-row">
           <span class="cat-dot" style="background:${getCatColor(m.cfg.cat)}"></span>
           <span class="ss-member-name">${esc(m.block.ex)}</span>
-          ${mHf ? `<span class="mini-tag auto-tag" style="padding:1px 5px;font-size:9.5px">${svgIcon('bolt', 11)} Auto</span>` : ''}
+          ${(mHf && blockPhase !== 'cooldown') ? `<span class="mini-tag auto-tag" style="padding:1px 5px;font-size:9.5px">${svgIcon('bolt', 11)} Manos libres</span>` : ''}
           <span class="ss-member-cnt">${mDone}/${m.block.sets.length}</span>
           ${(!mAllDone && !mSkip) ? `<button class="ss-member-menu-btn lock-guard" onclick="openSkipReasonModal(${m.bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
           <button class="ss-member-menu-btn lock-guard" onclick="openCardActionsModal(${m.bIdx})" title="Opciones de ${esc(m.block.ex)}">⋮</button>
@@ -971,8 +971,8 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
         <div class="ss-hist-ex"><span class="cat-dot" style="background:${getCatColor(m.cfg.cat)}"></span><span>${esc(m.block.ex)}</span></div>
         ${(!pb && !am)
           ? '<div style="color:var(--dim);padding-left:14px">Sin historial previo</div>'
-          : `${pb ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Última (${formatDateDM(pb.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(pb.set, m.cfg))}</span></div>` : ''}
-             ${am ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Máx (${formatDateDMY2(am.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(am.set, m.cfg))}</span></div>` : ''}`
+          : `${pb ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Última (${formatDateDM(pb.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(pb.set, m.cfg, { date: pb.date }))}</span></div>` : ''}
+             ${am ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Máx (${formatDateDMY2(am.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(am.set, m.cfg, { date: am.date }))}</span></div>` : ''}`
         }
       </div>
     `;
@@ -1110,7 +1110,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
               ${ssMeta ? `<button class="mini-tag ss-tag lock-guard" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">${svgIcon('link', 11, ssMeta.color)} ${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>` : ''}
               <span class="mini-tag">${esc(cfg.cat)}</span>
               ${!hideRestInSS ? `<button class="mini-tag rest-tag lock-guard" onclick="openRestEditModal(${bIdx})" title="Descanso solo hoy">${svgIcon('stopwatch', 11)} ${formatSec(blockRest)}</button>` : ''}
-              ${isAuto ? `<span class="mini-tag auto-tag" title="Corre trabajo y descanso solos en Modo entrenamiento">${svgIcon('bolt', 11)} Auto</span>` : ''}
+              ${(isAuto && blockPhase !== 'cooldown') ? `<span class="mini-tag auto-tag" title="Corre trabajo y descanso solos en Modo entrenamiento">${svgIcon('bolt', 11)} Manos libres</span>` : ''}
               ${bwMode === 'weighted' ? `<span class="mini-tag bw">Lastre · ${fmtDec(bwKg)}kg</span>` : ''}
               ${bwMode === 'assisted' ? `<span class="mini-tag bw">Asistido · ${fmtDec(bwKg)}kg</span>` : ''}
               ${cfg.uni ? `<span class="mini-tag uni">I/D</span>` : ''}
@@ -1133,7 +1133,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
         </div>
         <div class="ex-foot-right">
           ${!allDone && !skipMeta ? `<button class="sm-link lock-guard" onclick="openSkipReasonModal(${bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
-          ${m.t ? `<button class="chip-btn green lock-guard" style="padding:5px 8px;font-size:11px" onclick="startExerciseTimer(${bIdx}, {openTrainingMode: ${isAuto ? 'true' : 'false'}})">▶ ${isAuto ? 'Manos libres' : 'Temporizador'}</button>` : ''}
+          ${(m.t && blockPhase !== 'cooldown') ? `<button class="chip-btn green lock-guard" style="padding:5px 8px;font-size:11px" onclick="startExerciseTimer(${bIdx}, {openTrainingMode: ${isAuto ? 'true' : 'false'}})">▶ ${isAuto ? 'Manos libres' : 'Temporizador'}</button>` : ''}
           <button class="sm-link" onclick="openExerciseHistoryModal(${jsArg(block.ex)})" title="Historial">${svgIcon('trend', 14)}</button>
           ${(!hideRestInSS && blockRest > 0) ? `<button class="sm-link lock-guard" onclick="startRestTimer(${blockRest},${jsArg(block.ex)},${bIdx},false)">${svgIcon('stopwatch', 13)} Descanso</button>` : ''}
         </div>

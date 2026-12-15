@@ -1,4 +1,4 @@
-/* FitNotes+ v2.15.2 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.16 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -217,6 +217,7 @@ const METRIC_DEFS = [
 ];
 let sectionOverridesByDate = {};
 let expandedVolMuscle = null;
+let volumeChartMuscle = 'ALL';
 let _addExPhase = 'auto';
 let _addExCat = 'Todas';
 let _ssAddTarget = null;
@@ -322,7 +323,9 @@ function defaultSettings() {
     driveFolderId: '',
     driveCsvId: '',
     driveJsonId: '',
-    lastDriveSync: null
+    lastDriveSync: null,
+    lastWeeklyBackupWeek: '',
+    lastWeeklyBackupTs: null
   };
 }
 
@@ -748,10 +751,18 @@ function getPreviousCompleted(exName, beforeDate) {
   return null;
 }
 
-function compareEffectiveSets(a, b, exCfg) {
+function getEffectiveLoad(setObj, exCfg, dateIso = null) {
+  const rawW = Number(setObj?.w) || 0;
+  const bwMode = getExBwMode(exCfg);
+  if (bwMode === 'weighted') return getBodyweightForDate(dateIso || todayISO()) + rawW;
+  if (bwMode === 'assisted') return Math.max(0, getBodyweightForDate(dateIso || todayISO()) - rawW);
+  return rawW;
+}
+
+function compareEffectiveSets(a, b, exCfg, dateA = null, dateB = null) {
   const m = getExMetrics(exCfg);
   if (m.w) {
-    const wa = Number(a.w) || 0, wb = Number(b.w) || 0;
+    const wa = getEffectiveLoad(a, exCfg, dateA), wb = getEffectiveLoad(b, exCfg, dateB);
     if (Math.abs(wa - wb) > 0.001) return wa - wb;
     if (m.r) {
       const ra = exCfg?.uni ? Math.max(Number(a.rL) || 0, Number(a.rR) || 0, Number(a.r) || 0) : (Number(a.r) || 0);
@@ -776,13 +787,13 @@ function compareEffectiveSets(a, b, exCfg) {
   return 0;
 }
 
-function getBestEffectiveSet(sets, exCfg) {
+function getBestEffectiveSet(sets, exCfg, dateIso = null) {
   if (!Array.isArray(sets)) return null;
   const eff = sets.filter(s => s && s.done && (s.st || 'E') !== 'W');
   if (!eff.length) return null;
   let best = eff[0];
   for (let i = 1; i < eff.length; i++) {
-    if (compareEffectiveSets(eff[i], best, exCfg) > 0) best = eff[i];
+    if (compareEffectiveSets(eff[i], best, exCfg, dateIso, dateIso) > 0) best = eff[i];
   }
   return best;
 }
@@ -801,7 +812,7 @@ function getPreviousBestEffective(exName, beforeDate) {
     for (const b of (state.workouts[dt] || [])) {
       if (b.ex === exName) daySets = daySets.concat(b.sets || []);
     }
-    const best = getBestEffectiveSet(daySets, cfg);
+    const best = getBestEffectiveSet(daySets, cfg, dt);
     if (best) {
       const res = { date: dt, set: best };
       prevBestCacheMap[exName] = res;
@@ -823,8 +834,8 @@ function getAllTimeMaxEffective(exName) {
     for (const b of (state.workouts[dt] || [])) {
       if (b.ex === exName) daySets = daySets.concat(b.sets || []);
     }
-    const dayBest = getBestEffectiveSet(daySets, cfg);
-    if (dayBest && (!best || compareEffectiveSets(dayBest, best, cfg) >= 0)) {
+    const dayBest = getBestEffectiveSet(daySets, cfg, dt);
+    if (dayBest && (!best || compareEffectiveSets(dayBest, best, cfg, dt, bestDate) >= 0)) {
       best = dayBest;
       bestDate = dt;
     }
@@ -983,25 +994,15 @@ function evaluateSetPR(exName, s, targetDate) {
   const cfg = state.exercises[exName];
   if (!cfg) return '';
   const m = getExMetrics(cfg);
-  const bwMode = getExBwMode(cfg);
-  const curBw = getBodyweightForDate(targetDate);
-
   let priorSessions = 0;
   let bestE1rm = 0, bestLoad = 0, bestReps = 0, bestSec = 0, bestRepsAtLoad = 0;
 
-  const calcLoad = (setObj, bw) => {
-    const rawW = Number(setObj.w) || 0;
-    if (bwMode === 'weighted') return bw + rawW;
-    if (bwMode === 'assisted') return Math.max(0, bw - rawW);
-    return rawW;
-  };
-  const curLoad = m.w ? calcLoad(s, curBw) : 0;
+  const curLoad = m.w ? getEffectiveLoad(s, cfg, targetDate) : 0;
   const curReps = Number(s.r) || 0;
   const curSec = m.t ? parseTimeToSec(cfg.uni ? (s.tL || s.t) : s.t) : 0;
 
   Object.keys(state.workouts).forEach(dt => {
     if (dt >= targetDate) return;
-    const bw = getBodyweightForDate(dt);
     let foundDay = false;
     (state.workouts[dt] || []).forEach(b => {
       if (b.ex !== exName) return;
@@ -1009,7 +1010,7 @@ function evaluateSetPR(exName, s, targetDate) {
         if (!ps.done || (ps.st || 'E') === 'W') return;
         foundDay = true;
         if (m.w) {
-          const pl = calcLoad(ps, bw);
+          const pl = getEffectiveLoad(ps, cfg, dt);
           const pr = Number(ps.r) || 0;
           const e1 = pr > 0 ? pl * (1 + pr / 30) : pl;
           if (e1 > bestE1rm) bestE1rm = e1;
@@ -1076,6 +1077,16 @@ function formatSetBrief(s, exCfg, opts = {}) {
   const m = getExMetrics(exCfg);
   const wu = 'kg';
   const du = getExDistUnit(exCfg);
+  const bwMode = getExBwMode(exCfg);
+  const fmtWeightTxt = () => {
+    const rawW = Number(s.w) || 0;
+    if (opts.date && (bwMode === 'weighted' || bwMode === 'assisted')) {
+      const eff = getEffectiveLoad(s, exCfg, opts.date);
+      const tag = rawW > 0 ? (bwMode === 'weighted' ? `+${fmtDec(rawW)}` : `−${fmtDec(rawW)}`) : 'PC';
+      return `${fmtDec(eff)}${wu} (${tag})`;
+    }
+    return `${fmtDec(s.w ?? 0)}${wu}`;
+  };
   const tDisp = s.t ? formatTimeForInput(s.t) : '0:00';
   const parts = [];
   if (m.w && m.r) {
@@ -1083,9 +1094,9 @@ function formatSetBrief(s, exCfg, opts = {}) {
       ? `${s.rL ?? s.r ?? 0}/${s.rR ?? s.r ?? 0}`
       : `${s.r ?? 0}`;
     const pTxt = s.p ? `+${s.p}p` : '';
-    parts.push(`${fmtDec(s.w ?? 0)}${wu} × ${repsTxt}${pTxt}`);
+    parts.push(`${fmtWeightTxt()} × ${repsTxt}${pTxt}`);
   } else {
-    if (m.w) parts.push(`${fmtDec(s.w ?? 0)}${wu}`);
+    if (m.w) parts.push(fmtWeightTxt());
     if (m.r) {
       const repsTxt = (exCfg.uni && (s.rL != null || s.rR != null))
         ? `${s.rL ?? s.r ?? 0}/${s.rR ?? s.r ?? 0}`
@@ -1256,9 +1267,10 @@ async function confirmApplyDrivePull(doMerge = true) {
   _pendingDrivePull = null;
   if (!p || !p.remote) { closeModal(); return; }
   state = doMerge ? mergeStates(state, p.remote) : migrateState(p.remote);
-  state.settings.driveJsonId = p.fileId;
+  if (p.fileId) state.settings.driveJsonId = p.fileId;
   hasDrivePendingChanges = false;
   await idbSet(IDB_KEY, state);
+  saveLocalMeta();
   invalidatePrevCache();
   closeModal();
   applyWakeLock();
