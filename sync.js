@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.5 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.16.6 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -144,7 +144,7 @@ function renderSettingsView() {
         </div>
       </div>
       <div class="version-foot">
-        FitNotes+ v2.16.5 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+        FitNotes+ v2.16.6 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
       </div>
     `;
   }
@@ -166,6 +166,19 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.16.6',
+      items: [
+        'Pestaña Rutinas reordenada a Rutinas · Ejercicios · Categorías (abriendo directo en Rutinas) y formulario de ejercicio nuevo con todas las métricas destildadas por defecto.',
+        'Ajuste de máquina (📌) editable en 1 toque desde la tarjeta o desde ⋮; en superseries se muestra solo en el encabezado de cada integrante y nunca repetido en las rondas.',
+        'Corrección de scroll automático en superseries: descuenta la altura real de la barra superior fija (sesión + descanso) para no tapar el ejercicio siguiente.',
+        '+ Aproximación movido al menú ⋮ e inserta 1 sola serie W en blanco y editable al principio de todo; corrección de PR duplicados en la misma sesión.',
+        'Natación y Escalada reemplazan Turno independiente por la caja Tiempo total (H:mm) independiente del gimnasio y exportada en columna propia del CSV (ActivityTotalTime); en Natación el selector de Estilo ahora comparte fila con Distancia y Tiempo.',
+        'Días anteriores simplificados en la barra superior: muestran duración en H:mm (+ natación/escalada si hubo) y botón de candado cerrado/abierto.',
+        'Cajas numéricas vacías completan automáticamente con 0 al salir del campo y corrección de pérdida de foco en el selector RIR/RPE en Modo entrenamiento.',
+        'Código de colores unificado entre barra de temporizador y Modo entrenamiento OLED (Preparate ámbar · Trabajo verde · Descanso azul · Cambio de lado violeta · Excedido rojo), segundos en color apagado en OLED, texto simplificado "Descanso" y simplificación general a 5 familias cromáticas + gris.'
+      ]
+    },
     {
       v: 'v2.16.5',
       items: [
@@ -359,7 +372,7 @@ function csvEsc(v) {
 
 function buildCSVString() {
   const lines = [
-    'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment,Completed,SetType,Effort,EffortScale,LeftReps,RightReps,Partials,BodyweightAddedKg,SupersetGroup,SupersetOrder,SupersetRound,Phase,InclinePct,SpeedKmh,SportDetail,SkipReason,SessionStart,SessionEnd,BodyWeightKg,BodyMMEKg,BodyFatPct'
+    'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment,Completed,SetType,Effort,EffortScale,LeftReps,RightReps,Partials,BodyweightAddedKg,SupersetGroup,SupersetOrder,SupersetRound,Phase,InclinePct,SpeedKmh,SportDetail,SkipReason,SessionStart,SessionEnd,BodyWeightKg,BodyMMEKg,BodyFatPct,ActivityTotalTime'
   ];
   Object.keys(state.workouts).sort().forEach(dt => {
     const bm = getBodyMetricsForDate(dt);
@@ -385,6 +398,7 @@ function buildCSVString() {
       const bwMode = getExBwMode(cfg);
       const rowStart = ph === 'sport' ? (b.startTs ? formatClockHHMM(b.startTs) : '') : mainStart;
       const rowEnd = ph === 'sport' ? (b.endTs ? formatClockHHMM(b.endTs) : '') : mainEnd;
+      const actTotCol = isActivityTotalTimeBlock(cfg, b) ? getBlockActivityTotalTimeStr(b, cfg) : '';
       b.sets.forEach((s, sIdx) => {
         const w = m.w && s.w != null ? s.w : (cfg.type === 'wr' ? '0.0' : '');
         const wUnit = w !== '' ? wu : '';
@@ -423,7 +437,8 @@ function buildCSVString() {
           rowEnd,
           bmWeightCol,
           bmMmeCol,
-          bmFatCol
+          bmFatCol,
+          actTotCol
         ];
         lines.push(row.map(csvEsc).join(','));
       });
@@ -691,6 +706,7 @@ function serializeStateCompact(st) {
       if (b.skipReason) cb.skipReason = b.skipReason;
       if (b.startTs) cb.startTs = b.startTs;
       if (b.endTs) cb.endTs = b.endTs;
+      if (b.totalTime) cb.totalTime = b.totalTime;
       return cb;
     });
   });

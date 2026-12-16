@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.5 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.16.6 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -171,14 +171,21 @@ function renderWorkoutView() {
   if (pendingScrollBlockIdx != null) {
     const targetBIdx = pendingScrollBlockIdx;
     pendingScrollBlockIdx = null;
-    requestAnimationFrame(() => {
-      const cardEl = container.querySelector(`[data-bidx="${targetBIdx}"]`);
-      if (cardEl) {
-        cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        cardEl.classList.add('ss-jump-target');
-        setTimeout(() => cardEl.classList.remove('ss-jump-target'), 1600);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const rowEl = container.querySelector(`.set-row[data-bidx="${targetBIdx}"]:not(.done)`)
+        || container.querySelector(`.set-row[data-bidx="${targetBIdx}"]`);
+      const cardEl = container.querySelector(`.ex-card[data-bidx="${targetBIdx}"]`);
+      const targetEl = rowEl || cardEl;
+      if (targetEl) {
+        const topbar = document.querySelector('.topbar');
+        const headerH = topbar ? Math.ceil(topbar.getBoundingClientRect().height) : 0;
+        const rect = targetEl.getBoundingClientRect();
+        const desiredTop = Math.max(0, window.scrollY + rect.top - headerH - 12);
+        window.scrollTo({ top: desiredTop, behavior: 'smooth' });
+        targetEl.classList.add('ss-jump-target');
+        setTimeout(() => targetEl.classList.remove('ss-jump-target'), 1600);
       }
-    });
+    }));
   }
 }
 
@@ -456,12 +463,6 @@ function openCardActionsModal(bIdx) {
         <span>+ Agregar serie solo a este</span>
         <span style="color:var(--blue)">+</span>
       </button>
-      ${(m.w && m.r && isMainLikePhase(ph)) ? `
-        <button class="menu-sheet-btn" onclick="closeModal();addWarmupSetsToBlock(${bIdx});">
-          <span>+ Series de aproximación (W)</span>
-          <span style="color:var(--amber)">+</span>
-        </button>
-      ` : ''}
       <button class="menu-sheet-btn" onclick="unlinkFromSuperset(${bIdx})">
         <span>↗ Sacar de la superserie (dejar suelto)</span>
         <span style="color:var(--muted)">›</span>
@@ -476,6 +477,16 @@ function openCardActionsModal(bIdx) {
         <span style="color:var(--muted)">›</span>
       </button>
     `}
+    ${isMainLikePhase(ph) ? `
+      <button class="menu-sheet-btn" onclick="closeModal();addWarmupSetsToBlock(${bIdx});">
+        <span>+ Aproximación (1 serie W al inicio)</span>
+        <span style="color:var(--amber)">+</span>
+      </button>
+    ` : ''}
+    <button class="menu-sheet-btn" onclick="openExerciseNoteModal(${jsArg(block.ex)})">
+      <span>${svgIcon('pin', 15)} ${cfg.note ? 'Editar ajuste de máquina / nota' : 'Agregar ajuste de máquina / nota'}</span>
+      <span style="color:var(--muted)">›</span>
+    </button>
     <button class="menu-sheet-btn" onclick="openExerciseHistoryModal(${jsArg(block.ex)})">
       <span>${svgIcon('trend', 15)} Historial y progreso</span>
       <span style="color:var(--muted)">›</span>
@@ -493,6 +504,36 @@ function openCardActionsModal(bIdx) {
       <span>✕</span>
     </button>
   `, { key: `cardAct_${bIdx}`, reopen: () => openCardActionsModal(bIdx) });
+}
+
+
+function openExerciseNoteModal(exName) {
+  const cfg = state.exercises[exName];
+  if (!cfg) return;
+  openModal(`Ajuste · ${exName}`, `
+    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Se guarda fija en el ejercicio (asiento, altura de polea, agarre, etc.) para todas tus sesiones.</div>
+    <input type="text" id="exQuickNoteIn" style="width:100%" value="${esc(cfg.note || '')}" placeholder="Ej: Banco 30°, asiento en 5, polea altura 13" />
+    <div style="display:flex;gap:8px;margin-top:12px">
+      ${cfg.note ? `<button class="chip-btn red" onclick="saveExerciseNote(${jsArg(exName)}, '')">Borrar</button>` : ''}
+      <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="saveExerciseNote(${jsArg(exName)}, document.getElementById('exQuickNoteIn').value)">Guardar ajuste ✓</button>
+    </div>
+  `, { icon: 'pin' });
+  setTimeout(() => {
+    const inp = document.getElementById('exQuickNoteIn');
+    if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+  }, 60);
+}
+
+function saveExerciseNote(exName, text) {
+  const cfg = state.exercises[exName];
+  if (!cfg) return;
+  const clean = String(text || '').trim();
+  cfg.note = clean;
+  cfg.updatedAt = Date.now();
+  persistState();
+  closeModal();
+  renderAll();
+  showToast(clean ? 'Ajuste guardado ✓' : 'Ajuste borrado');
 }
 
 function renderBlocksWithUnifiedSupersets(indices, blocks) {
@@ -559,7 +600,6 @@ function openSupersetAddSetMenu(ssKey) {
         <div style="font-weight:700;font-size:13px;min-width:0;flex:1">${esc(blocks[bIdx].ex)}</div>
         <div style="display:flex;gap:5px">
           <button class="chip-btn blue" style="padding:5px 8px;font-size:11px" onclick="closeModal();addSetToBlock(${bIdx});">+ Serie</button>
-          <button class="chip-btn amber" style="padding:5px 8px;font-size:11px" onclick="closeModal();addWarmupSetsToBlock(${bIdx});">+ Aproximación</button>
         </div>
       </div>
     `).join('')}
@@ -754,34 +794,37 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
     return formatTimeForInput(s.t || '0:00:30');
   };
 
+  const styleInline = !!(m.style && !(m.w && m.r) && !cfg.uni);
+  let swimPaceSubTxt = '';
+
   if (m.w && m.r) {
     if (cfg.uni) {
       rowParts.push(`
-        <input class="num-in sm" type="text" inputmode="decimal" value="${esc(fmtDec(s.w ?? 0))}" placeholder="${wu}"
-          onfocus="openQuickStepper(this,'w',${bIdx},${sIdx},'w')" onblur="scheduleHideQuickStepper()"
+        <input class="num-in sm" type="text" inputmode="decimal" value="${esc(fmtDec(s.w ?? (st === 'W' ? '' : 0)))}" placeholder="${wu}"
+          onfocus="openQuickStepper(this,'w',${bIdx},${sIdx},'w')" onblur="blurSetNumField(${bIdx},${sIdx},'w',this);scheduleHideQuickStepper()"
           oninput="liveUpdateSetField(${bIdx},${sIdx},'w',this.value)"
           onchange="commitSetField(${bIdx},${sIdx},'w',this.value)" />
         <span class="unit-lbl">${wu} ·</span>
         <span class="unit-lbl">I</span>
         <input class="num-in sm" type="number" inputmode="numeric" value="${uniVal('rL')}" placeholder="I"
-          onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'rL')" onblur="scheduleHideQuickStepper()"
+          onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'rL')" onblur="blurUniRepsField(${bIdx},${sIdx},'rL',this);scheduleHideQuickStepper()"
           oninput="liveUpdateUniReps(${bIdx},${sIdx},'rL',this.value)"
           onchange="commitUniReps(${bIdx},${sIdx},'rL',this.value)" />
         <span class="unit-lbl">D</span>
         <input class="num-in sm" type="number" inputmode="numeric" value="${uniVal('rR')}" placeholder="D"
-          onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'rR')" onblur="scheduleHideQuickStepper()"
+          onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'rR')" onblur="blurUniRepsField(${bIdx},${sIdx},'rR',this);scheduleHideQuickStepper()"
           oninput="liveUpdateUniReps(${bIdx},${sIdx},'rR',this.value)"
           onchange="commitUniReps(${bIdx},${sIdx},'rR',this.value)" />
       `);
     } else {
       rowParts.push(`
-        <input class="num-in" type="text" inputmode="decimal" value="${esc(fmtDec(s.w ?? 0))}" placeholder="${wu}"
-          onfocus="openQuickStepper(this,'w',${bIdx},${sIdx},'w')" onblur="scheduleHideQuickStepper()"
+        <input class="num-in" type="text" inputmode="decimal" value="${esc(fmtDec(s.w ?? (st === 'W' ? '' : 0)))}" placeholder="${wu}"
+          onfocus="openQuickStepper(this,'w',${bIdx},${sIdx},'w')" onblur="blurSetNumField(${bIdx},${sIdx},'w',this);scheduleHideQuickStepper()"
           oninput="liveUpdateSetField(${bIdx},${sIdx},'w',this.value)"
           onchange="commitSetField(${bIdx},${sIdx},'w',this.value)" />
         <span class="unit-lbl">${wu} ×</span>
         <input class="num-in sm" type="number" inputmode="numeric" value="${s.r ?? ''}" placeholder="reps"
-          onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'r')" onblur="scheduleHideQuickStepper()"
+          onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'r')" onblur="blurSetNumField(${bIdx},${sIdx},'r',this);scheduleHideQuickStepper()"
           oninput="liveUpdateSetField(${bIdx},${sIdx},'r',this.value)"
           onchange="commitSetField(${bIdx},${sIdx},'r',this.value)" />
         <span class="unit-lbl">reps</span>
@@ -791,8 +834,8 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
   } else {
     if (m.w) {
       rowParts.push(`
-        <input class="num-in sm" type="text" inputmode="decimal" value="${esc(fmtDec(s.w ?? 0))}" placeholder="${wu}"
-          onfocus="openQuickStepper(this,'w',${bIdx},${sIdx},'w')" onblur="scheduleHideQuickStepper()"
+        <input class="num-in sm" type="text" inputmode="decimal" value="${esc(fmtDec(s.w ?? (st === 'W' ? '' : 0)))}" placeholder="${wu}"
+          onfocus="openQuickStepper(this,'w',${bIdx},${sIdx},'w')" onblur="blurSetNumField(${bIdx},${sIdx},'w',this);scheduleHideQuickStepper()"
           oninput="liveUpdateSetField(${bIdx},${sIdx},'w',this.value)"
           onchange="commitSetField(${bIdx},${sIdx},'w',this.value)" />
         <span class="unit-lbl">${wu}</span>
@@ -803,12 +846,12 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
         rowParts.push(`
           <span class="unit-lbl">I</span>
           <input class="num-in sm" type="number" inputmode="numeric" value="${uniVal('rL')}" placeholder="I"
-            onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'rL')" onblur="scheduleHideQuickStepper()"
+            onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'rL')" onblur="blurUniRepsField(${bIdx},${sIdx},'rL',this);scheduleHideQuickStepper()"
             oninput="liveUpdateUniReps(${bIdx},${sIdx},'rL',this.value)"
             onchange="commitUniReps(${bIdx},${sIdx},'rL',this.value)" />
           <span class="unit-lbl">D</span>
           <input class="num-in sm" type="number" inputmode="numeric" value="${uniVal('rR')}" placeholder="D"
-            onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'rR')" onblur="scheduleHideQuickStepper()"
+            onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'rR')" onblur="blurUniRepsField(${bIdx},${sIdx},'rR',this);scheduleHideQuickStepper()"
             oninput="liveUpdateUniReps(${bIdx},${sIdx},'rR',this.value)"
             onchange="commitUniReps(${bIdx},${sIdx},'rR',this.value)" />
           <span class="unit-lbl">reps</span>
@@ -816,7 +859,7 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
       } else {
         rowParts.push(`
           <input class="num-in sm" type="number" inputmode="numeric" value="${s.r ?? ''}" placeholder="reps"
-            onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'r')" onblur="scheduleHideQuickStepper()"
+            onfocus="openQuickStepper(this,'r',${bIdx},${sIdx},'r')" onblur="blurSetNumField(${bIdx},${sIdx},'r',this);scheduleHideQuickStepper()"
             oninput="liveUpdateSetField(${bIdx},${sIdx},'r',this.value)"
             onchange="commitSetField(${bIdx},${sIdx},'r',this.value)" />
           <span class="unit-lbl">reps</span>
@@ -830,7 +873,8 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
     rowParts.push(`
       <input class="num-in sm" type="text" inputmode="decimal" value="${esc(fmtDec(s.d))}" placeholder="${du}"
         oninput="updateCardioField(${bIdx},${sIdx},'d',this.value)"
-        onchange="updateCardioField(${bIdx},${sIdx},'d',this.value)" />
+        onchange="updateCardioField(${bIdx},${sIdx},'d',this.value)"
+        onblur="blurCardioField(${bIdx},${sIdx},'d',this)" />
       <span class="unit-lbl">${du}</span>
     `);
   }
@@ -851,15 +895,29 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
     } else {
       const tSecVal = parseTimeToSec(s.t || '0:00:30');
       const tUnitLbl = tSecVal >= 3600 ? 'h:mm:ss' : 'm:ss';
+      const tCls = styleInline ? 'num-in time-in compact' : 'num-in time-in';
       timeInputHtml = `
-        <input class="num-in time-in" type="text" inputmode="decimal" value="${esc(s.t===''?'':formatTimeForInput(s.t||'0:00:30'))}" placeholder="0:30"
+        <input class="${tCls}" type="text" inputmode="decimal" value="${esc(s.t===''?'':formatTimeForInput(s.t||'0:00:30'))}" placeholder="0:30"
           oninput="liveUpdateSetTime(${bIdx},${sIdx},this.value)"
           onchange="updateSetTime(${bIdx},${sIdx},this.value,this)" />
-        <span class="unit-lbl" data-tunit="${bIdx}_${sIdx}">${tUnitLbl}</span>
+        ${styleInline ? '' : `<span class="unit-lbl" data-tunit="${bIdx}_${sIdx}">${tUnitLbl}</span>`}
       `;
     }
     if (m.w && m.r) extraInputsHtml += `<div class="cardio-sub-inputs">${timeInputHtml}</div>`;
     else rowParts.push(timeInputHtml);
+  }
+
+  if (styleInline) {
+    rowParts.push(`
+      <select class="style-in" onchange="updateSetField(${bIdx},${sIdx},'style',this.value)">
+        ${['','Crol / Libre','Espalda','Pecho','Mariposa','Mixto'].map(opt => `<option value="${opt}" ${(s.style||'')===opt?'selected':''}>${opt||'Estilo'}</option>`).join('')}
+      </select>
+    `);
+    if (m.d && m.t) {
+      const secVal = parseTimeToSec(s.t);
+      const distM = du === 'km' ? (Number(s.d)||0)*1000 : (Number(s.d)||0);
+      if (distM > 0 && secVal > 0) swimPaceSubTxt = `Ritmo ${formatSec(secVal / (distM / 100))}/100m`;
+    }
   }
 
   if (m.inc || m.spd) {
@@ -872,15 +930,15 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
     }
     extraInputsHtml += `
       <div class="cardio-sub-inputs">
-        ${m.inc ? `<span class="unit-lbl">Pend.</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.inc))}" placeholder="0" oninput="updateCardioField(${bIdx},${sIdx},'inc',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'inc',this.value)" /><span class="unit-lbl">%</span>` : ''}
-        ${m.spd ? `<span class="unit-lbl" style="${m.inc?'margin-left:4px':''}">Vel.</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.spd))}" placeholder="${spdCalcHint || '0,0'}" oninput="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'spd',this.value)" /><span class="unit-lbl">km/h</span>` : ''}
+        ${m.inc ? `<span class="unit-lbl">Pend.</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.inc))}" placeholder="0" oninput="updateCardioField(${bIdx},${sIdx},'inc',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'inc',this.value)" onblur="blurCardioField(${bIdx},${sIdx},'inc',this)" /><span class="unit-lbl">%</span>` : ''}
+        ${m.spd ? `<span class="unit-lbl" style="${m.inc?'margin-left:4px':''}">Vel.</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.spd))}" placeholder="${spdCalcHint || '0,0'}" oninput="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onblur="blurCardioField(${bIdx},${sIdx},'spd',this)" /><span class="unit-lbl">km/h</span>` : ''}
       </div>
     `;
   }
 
-  if (m.grade || m.style) {
+  if (m.grade || (m.style && !styleInline)) {
     let paceTxt = '';
-    if (m.style && m.d && m.t) {
+    if (m.style && !styleInline && m.d && m.t) {
       const secVal = parseTimeToSec(s.t);
       const distM = du === 'km' ? (Number(s.d)||0)*1000 : (Number(s.d)||0);
       if (distM > 0 && secVal > 0) paceTxt = `Ritmo ${formatSec(secVal / (distM / 100))}/100m`;
@@ -888,7 +946,7 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
     extraInputsHtml += `
       <div class="cardio-sub-inputs">
         ${m.grade ? `<span class="unit-lbl">Grado</span><input class="num-in xs" type="text" value="${esc(s.grade || '')}" placeholder="V4" oninput="liveUpdateSetField(${bIdx},${sIdx},'grade',this.value)" onchange="commitSetField(${bIdx},${sIdx},'grade',this.value)" />` : ''}
-        ${m.style ? `<select style="height:28px;padding:0 4px;font-size:11px" onchange="updateSetField(${bIdx},${sIdx},'style',this.value)">${['','Crol / Libre','Espalda','Pecho','Mariposa','Mixto'].map(opt => `<option value="${opt}" ${(s.style||'')===opt?'selected':''}>${opt||'Estilo'}</option>`).join('')}</select>` : ''}
+        ${(m.style && !styleInline) ? `<select style="height:28px;padding:0 4px;font-size:11px" onchange="updateSetField(${bIdx},${sIdx},'style',this.value)">${['','Crol / Libre','Espalda','Pecho','Mariposa','Mixto'].map(opt => `<option value="${opt}" ${(s.style||'')===opt?'selected':''}>${opt||'Estilo'}</option>`).join('')}</select>` : ''}
         ${paceTxt ? `<span class="bw-tot">${paceTxt}</span>` : ''}
       </div>
     `;
@@ -898,7 +956,7 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
   const rirOptions = rowScale === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '10', '9', '8', '7', '6'];
 
   return `
-    <div class="set-row ${showRir ? '' : 'no-rir'} ${s.done ? 'done' : ''} ${st === 'W' ? 'warmup' : ''}">
+    <div class="set-row ${showRir ? '' : 'no-rir'} ${s.done ? 'done' : ''} ${st === 'W' ? 'warmup' : ''}" data-bidx="${bIdx}" data-sidx="${sIdx}">
       <button class="stype-btn ${st}" onclick="cycleSetType(${bIdx},${sIdx})" title="${SET_TYPE_INFO[st].label}">${st === 'E' ? (sIdx + 1) : st}</button>
       <div class="set-main">
         ${opts.showExLabel ? `<div class="ss-ex-mini"><span class="cat-dot" style="background:${getCatColor(cfg.cat)}"></span><span>${esc(block.ex)}</span></div>` : ''}
@@ -913,6 +971,7 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
       <button class="check-btn ${s.done ? 'done' : ''}" onclick="toggleSetDone(${bIdx},${sIdx})" title="Marcar completada">${s.done ? '✓' : '○'}</button>
       <div class="set-sub">
         <div class="set-sub-tags">
+          ${swimPaceSubTxt ? `<span class="bw-tot">${swimPaceSubTxt}</span>` : ''}
           ${s.done && s.pr ? `<span class="pr-badge">${svgIcon('trophy', 11)} PR ${esc(s.pr)}</span>` : ''}
           ${s.com ? `<span class="comment-chip" onclick="openSetDetailModal(${bIdx},${sIdx})">${svgIcon('comment', 12)} <span>${esc(s.com)}</span></span>` : ''}
         </div>
@@ -997,6 +1056,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
           ${(!mAllDone && !mSkip) ? `<button class="ss-member-menu-btn lock-guard" onclick="openSkipReasonModal(${m.bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
           <button class="ss-member-menu-btn lock-guard" onclick="openCardActionsModal(${m.bIdx})" title="Opciones de ${esc(m.block.ex)}">⋮</button>
         </div>
+        ${m.cfg.note ? `<button class="ex-note-bar ex-note-btn ss-member-note lock-guard" onclick="openExerciseNoteModal(${jsArg(m.block.ex)})" title="Tocá para editar ajuste">${svgIcon('pin', 12)}<span>${esc(m.cfg.note)}</span></button>` : ''}
         ${mSkip ? `<div class="ss-member-skip-row">${renderSkipTagHtml(mSkip, { compact: true, size: 12, onclick: `openSkipReasonModal(${m.bIdx})` })}</div>` : ''}
       </div>
     `;
@@ -1042,7 +1102,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
       <div class="ex-foot">
         <div style="display:flex;gap:5px;align-items:center" class="lock-guard">
           <button class="add-set-btn" onclick="addRoundToSuperset(${jsArg(ssKey)})">+ Ronda</button>
-          <button class="sm-link" onclick="openSupersetAddSetMenu(${jsArg(ssKey)})">+ Serie / Aproximación</button>
+          <button class="sm-link" onclick="openSupersetAddSetMenu(${jsArg(ssKey)})">+ Serie</button>
         </div>
         <div class="ex-foot-right">
           ${restSec > 0 ? `<button class="sm-link lock-guard" onclick="startRestTimer(${restSec},${jsArg(dayBlocks[lastIdx].ex)},${lastIdx},false)">${svgIcon('stopwatch', 13)} Descanso</button>` : ''}
@@ -1098,7 +1158,21 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
   }
 
   let sportTurnHtml = '';
-  if (isSport) {
+  if (isActivityTotalTimeBlock(cfg, block)) {
+    const curTotStr = getBlockActivityTotalTimeStr(block, cfg);
+    sportTurnHtml = `
+      <div class="sport-turn-bar activity-total-bar lock-guard">
+        <span style="display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-weight:700">${svgIcon('clock', 13)} Tiempo total</span>
+        <div style="display:flex;align-items:center;gap:5px">
+          <input class="num-in time-in compact" style="height:30px;width:68px" type="text" inputmode="decimal" value="${esc(curTotStr)}" placeholder="0:55"
+            oninput="liveUpdateBlockTotalTime(${bIdx}, this.value)"
+            onchange="commitBlockTotalTime(${bIdx}, this.value, this)"
+            onblur="commitBlockTotalTime(${bIdx}, this.value, this)" />
+          <span class="unit-lbl">H:mm</span>
+        </div>
+      </div>
+    `;
+  } else if (isSport) {
     if (!block.startTs) {
       sportTurnHtml = `
         <div class="sport-turn-bar lock-guard">
@@ -1162,13 +1236,12 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
           </div>
         </div>
         ${sportTurnHtml}
-        ${cfg.note ? `<div class="ex-note-bar">${svgIcon('pin', 13)}<span>${esc(cfg.note)}</span></div>` : ''}
+        ${cfg.note ? `<button class="ex-note-bar ex-note-btn lock-guard" onclick="openExerciseNoteModal(${jsArg(block.ex)})" title="Tocá para editar ajuste">${svgIcon('pin', 13)}<span>${esc(cfg.note)}</span></button>` : ''}
       </div>
       <div class="sets-wrap lock-guard">${setsHtml}</div>
       <div class="ex-foot">
         <div style="display:flex;gap:5px;align-items:center" class="lock-guard">
           <button class="add-set-btn" onclick="addSetToBlock(${bIdx})">+ Serie</button>
-          ${(m.w && m.r && isMainLikePhase(blockPhase)) ? `<button class="sm-link" style="color:var(--ink-amber)" onclick="addWarmupSetsToBlock(${bIdx})" title="Insertar series W de aproximación (50/70/85%)">+ Aproximación</button>` : ''}
         </div>
         <div class="ex-foot-right">
           ${!allDone && !skipMeta ? `<button class="sm-link lock-guard" onclick="openSkipReasonModal(${bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
@@ -1216,6 +1289,75 @@ function setBlockSkipReason(bIdx, reasonKey) {
 function updateInlineTimeUnit(bIdx, sIdx, sec) {
   const el = document.querySelector(`[data-tunit="${bIdx}_${sIdx}"]`);
   if (el) el.textContent = sec >= 3600 ? 'h:mm:ss' : 'm:ss';
+}
+function liveUpdateBlockTotalTime(bIdx, rawVal) {
+  const b = (state.workouts[currentDate] || [])[bIdx];
+  if (!b) return;
+  const trimmed = String(rawVal || '').trim();
+  if (!trimmed) {
+    delete b.totalTime;
+  } else {
+    const mins = parseHHMMDurationMin(trimmed);
+    if (mins > 0) b.totalTime = formatMinAsHHMM(mins);
+  }
+  delete b.startTs;
+  delete b.endTs;
+  markDayUpdated(currentDate);
+  persistState();
+}
+function commitBlockTotalTime(bIdx, rawVal, inputEl = null) {
+  const b = (state.workouts[currentDate] || [])[bIdx];
+  if (!b) return;
+  const trimmed = String(rawVal || '').trim();
+  if (!trimmed) {
+    delete b.totalTime;
+    if (inputEl) inputEl.value = '';
+  } else {
+    const mins = parseHHMMDurationMin(trimmed);
+    if (mins > 0) {
+      const fmt = formatMinAsHHMM(mins);
+      b.totalTime = fmt;
+      if (inputEl) inputEl.value = fmt;
+    } else {
+      delete b.totalTime;
+      if (inputEl) inputEl.value = '';
+    }
+  }
+  delete b.startTs;
+  delete b.endTs;
+  markDayUpdated(currentDate);
+  persistState();
+  renderSessionBar();
+}
+function blurSetNumField(bIdx, sIdx, field, inputEl) {
+  if (!inputEl || String(inputEl.value || '').trim() !== '') return;
+  const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
+  if (!s) return;
+  s[field] = 0;
+  inputEl.value = '0';
+  markDayUpdated(currentDate);
+  persistState();
+}
+function blurUniRepsField(bIdx, sIdx, side, inputEl) {
+  if (!inputEl || String(inputEl.value || '').trim() !== '') return;
+  const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
+  if (!s) return;
+  const other = side === 'rL' ? 'rR' : 'rL';
+  if (s[other] == null && s.r != null) s[other] = s.r;
+  s[side] = 0;
+  s.r = (s.rL != null && s.rR != null) ? Math.round((s.rL + s.rR) / 2) : (s.rL ?? s.rR ?? 0);
+  inputEl.value = '0';
+  markDayUpdated(currentDate);
+  persistState();
+}
+function blurCardioField(bIdx, sIdx, field, inputEl) {
+  if (!inputEl || String(inputEl.value || '').trim() !== '') return;
+  const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
+  if (!s) return;
+  s[field] = 0;
+  inputEl.value = '0';
+  markDayUpdated(currentDate);
+  persistState();
 }
 function updateCardioField(bIdx, sIdx, field, val) {
   const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
@@ -1528,7 +1670,7 @@ function toggleSetDone(bIdx, sIdx, opts = {}) {
 
   let prHit = '';
   if (s.done) {
-    if (ph === 'sport') startSportTurnIfNeeded(block, currentDate);
+    if (ph === 'sport') { const _cfg = state.exercises[block.ex] || {}; if (!isActivityTotalTimeBlock(_cfg, block)) startSportTurnIfNeeded(block, currentDate); }
     else startSessionClockIfNeeded(currentDate);
 
     if (isMainLikePhase(ph) && (s.st || 'E') !== 'W') {
@@ -1635,43 +1777,19 @@ function addSetToBlock(bIdx) {
 function addWarmupSetsToBlock(bIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
   if (!block) return;
-  const firstWork = block.sets.find(s => (s.st || 'E') !== 'W' && Number(s.w) > 0);
-  const applyW = (targetW) => {
-    if (targetW <= 0) { showToast('Ingresá un peso mayor a 0 kg'); return; }
-    const round25 = x => Math.max(0, Math.round(x / 2.5) * 2.5);
-    const scheme = targetW >= 40 ? [[0.50, 8], [0.70, 5], [0.85, 2]] : [[0.50, 8], [0.75, 4]];
-    const cfg = state.exercises[block.ex] || {};
-    const wSets = scheme.map(([pct, reps]) => ({
-      w: round25(targetW * pct),
-      r: reps,
-      rL: cfg.uni ? reps : null,
-      rR: cfg.uni ? reps : null,
-      p: null, d: null, t: null, tL: null, tR: null,
-      inc: null, spd: null, grade: '', routes: null, style: '',
-      com: `${Math.round(pct * 100)}% aproximación`,
-      done: false, st: 'W', rir: '', effScale: '', pr: ''
-    }));
-    block.sets = [...wSets, ...block.sets];
-    block._expanded = true;
-    openPhaseForDate(currentDate, getBlockPhase(block));
-    markDayUpdated(currentDate);
-    persistState();
-    renderWorkoutView();
-    showToast(`+${wSets.length} series W agregadas (descanso automático al 50%) ✓`);
+  const wSet = {
+    w: null, r: null, rL: null, rR: null,
+    p: null, d: null, t: null, tL: null, tR: null,
+    inc: null, spd: null, grade: '', routes: null, style: '',
+    com: '', done: false, st: 'W', rir: '', effScale: '', pr: ''
   };
-  if (firstWork && Number(firstWork.w) > 0) {
-    applyW(Number(firstWork.w));
-  } else {
-    openPromptModal({
-      title: `Aproximaciones · ${block.ex}`,
-      label: 'Peso de trabajo (kg) para calcular las series W',
-      defaultValue: '60',
-      inputType: 'text',
-      inputMode: 'decimal',
-      confirmLabel: 'Agregar aproximación ✓',
-      onConfirm: (raw) => applyW(parseDec(raw) || 0)
-    });
-  }
+  block.sets.unshift(wSet);
+  block._expanded = true;
+  openPhaseForDate(currentDate, getBlockPhase(block));
+  markDayUpdated(currentDate);
+  persistState();
+  renderWorkoutView();
+  showToast('+1 serie de aproximación (W) agregada al inicio ✓');
 }
 
 /* ---- Move Block (moves supersets as a single cohesive unit!) ---- */

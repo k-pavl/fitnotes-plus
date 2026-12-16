@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.5 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.16.6 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -134,12 +134,21 @@ function renderOledEditRow(bIdx, sIdx) {
   if (!row) return;
   const blk = (state.workouts[currentDate] || [])[bIdx];
   const s = blk?.sets?.[sIdx];
-  if (!blk || !s) { row.classList.remove('open'); row.innerHTML = ''; return; }
+  if (!blk || !s) { row.classList.remove('open'); row.innerHTML = ''; delete row.dataset.editKey; return; }
   const cfg = state.exercises[blk.ex] || { type: 'wr' };
   const m = getExMetrics(cfg);
   const showRir = shouldShowRir(blk, cfg);
-  if (!m.w && !m.r && !showRir) { row.classList.remove('open'); row.innerHTML = ''; return; }
+  if (!m.w && !m.r && !showRir) { row.classList.remove('open'); row.innerHTML = ''; delete row.dataset.editKey; return; }
   const effMode = state.settings.effortMode || 'RIR';
+  const targetKey = `${currentDate}|${bIdx}|${sIdx}|${effMode}|${m.w?1:0}|${m.r?1:0}|${showRir?1:0}`;
+  if (row.dataset.editKey === targetKey && row.classList.contains('open')) {
+    const sel = row.querySelector('select.sleep-ed-sel');
+    if (sel && document.activeElement !== sel) {
+      const want = String(s.rir || '');
+      if (sel.value !== want) sel.value = want;
+    }
+    return;
+  }
   const rirOpts = effMode === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '10', '9', '8', '7', '6'];
   let h = '';
   if (m.w) {
@@ -153,6 +162,7 @@ function renderOledEditRow(bIdx, sIdx) {
   if (showRir) {
     h += `<select class="sleep-ed-sel" onchange="oledSetRir(${bIdx},${sIdx},this.value)">${rirOpts.map(v => `<option value="${v}" ${String(s.rir||'')===v?'selected':''}>${v===''?effMode:effMode+' '+v}</option>`).join('')}</select>`;
   }
+  row.dataset.editKey = targetKey;
   row.innerHTML = h;
   row.classList.add('open');
 }
@@ -359,7 +369,7 @@ function updateOledSleepDisplay() {
   const timeAdj = document.getElementById('sleepTimeAdj');
   const hfCtrls = document.getElementById('sleepHfControls');
   const hfPauseBtn = document.getElementById('sleepHfPauseBtn');
-  el.classList.remove('overtime', 'active-set', 'handsfree', 'hf-prep', 'hf-work', 'hf-rest', 'hf-switch', 'hf-paused');
+  el.classList.remove('overtime', 'active-set', 'oled-rest', 'handsfree', 'hf-prep', 'hf-work', 'hf-rest', 'hf-switch', 'hf-paused');
   if (progWrap) progWrap.classList.remove('open');
   if (timeAdj) timeAdj.classList.remove('open');
   if (hfCtrls) hfCtrls.classList.remove('open');
@@ -389,12 +399,13 @@ function updateOledSleepDisplay() {
 
   const nextInfo = getNextPendingSetForOled(timer.blockIdx);
   const editRowEl = document.getElementById('sleepEditRow');
-  if (editRowEl) { editRowEl.classList.remove('open'); editRowEl.innerHTML = ''; }
+  const clearEditRow = () => { if (editRowEl) { editRowEl.classList.remove('open'); editRowEl.innerHTML = ''; delete editRowEl.dataset.editKey; } };
 
   const nowTs = timer.paused ? timer.pausedAt : Date.now();
   const isHf = isHandsFreeTimerMode();
 
   if (isHf) {
+    clearEditRow();
     el.classList.add('handsfree');
     if (timer.paused) el.classList.add('hf-paused');
     if (progWrap) progWrap.classList.add('open');
@@ -455,8 +466,9 @@ function updateOledSleepDisplay() {
       clk.textContent = '+' + formatSec(Math.abs(rem));
       st.textContent = 'Fin del descanso · Pasado de tiempo';
     } else {
+      el.classList.add('oled-rest');
       clk.textContent = formatSec(Math.ceil(rem));
-      st.textContent = `${timer.isWarmupRest ? 'Descanso aproximación (½)' : 'Descansando'} · ${timer.exerciseName || ''}`;
+      st.textContent = timer.isWarmupRest ? 'Descanso (½)' : 'Descanso';
     }
   } else {
     const now = new Date();
@@ -469,12 +481,14 @@ function updateOledSleepDisplay() {
     const isAuto = isExerciseHandsFree(nextInfo.cfg);
     nxt.textContent = `Siguiente: ${nextInfo.block.ex} · Serie ${nextInfo.sIdx + 1}${stLbl} (${formatSetBrief(nextInfo.set, nextInfo.cfg)})`;
     if (!isAuto && (timer.mode === 'rest' || timer.mode === 'idle')) renderOledEditRow(nextInfo.bIdx, nextInfo.sIdx);
+    else clearEditRow();
     if (btn) {
       btn.style.display = 'inline-block';
       btn.className = 'sleep-btn';
       btn.textContent = isAuto ? '▶ Iniciar manos libres' : '▶ Empezar serie';
     }
   } else {
+    clearEditRow();
     nxt.textContent = '¡Sesión del día completada!';
     if (btn) btn.style.display = 'none';
   }
@@ -712,7 +726,7 @@ function finishTimedExerciseSet() {
     stObj.done = true;
     isW = (stObj.st || 'E') === 'W';
     const ph = getBlockPhase(blk);
-    if (ph === 'sport') startSportTurnIfNeeded(blk, dt);
+    if (ph === 'sport' && !isActivityTotalTimeBlock(cfg, blk)) startSportTurnIfNeeded(blk, dt);
     else startSessionClockIfNeeded(dt);
     if (!isMainLikePhase(ph)) shouldChainRest = false;
     if (isMainLikePhase(ph) && !isW) {
@@ -858,7 +872,7 @@ function tickTimer() {
   const barCard = document.getElementById('restTimerBar');
   if (!barCard) return;
 
-  barCard.classList.remove('overtime','exercise-mode','prep-mode');
+  barCard.classList.remove('overtime','exercise-mode','prep-mode','switch-mode');
 
   const clk = document.getElementById('rbClock');
   const title = document.getElementById('rbTitle');
@@ -880,12 +894,13 @@ function tickTimer() {
   if (timer.mode === 'prep' || timer.mode === 'switch_side' || timer.mode === 'seq_gap') {
     const rem = Math.max(0, timer.targetSec - elapsed);
     const ceilRem = Math.ceil(rem);
-    barCard.classList.add('prep-mode');
+    if (timer.mode === 'prep') barCard.classList.add('prep-mode');
+    else if (timer.mode === 'switch_side') barCard.classList.add('switch-mode');
     clk.textContent = formatSec(ceilRem);
     title.innerHTML = timer.mode === 'switch_side'
       ? `⇄ Cambiá al lado derecho...${esc(pauseTag)}`
       : (timer.mode === 'seq_gap'
-          ? `${svgIcon('stopwatch', 13)} Descanso · sigue ${timer.seqPos + 1}/${timer.seqQueue.length}${esc(pauseTag)}`
+          ? `${svgIcon('stopwatch', 13, 'var(--blue)')} Descanso · sigue ${timer.seqPos + 1}/${timer.seqQueue.length}${esc(pauseTag)}`
           : `${svgIcon('hourglass', 13)} Preparate${timer.isUniTimer ? ' (Lado izquierdo)' : ''}...${esc(pauseTag)}`);
     sub.textContent = `${timer.exerciseName} · Serie ${(timer.setIdx ?? 0) + 1}`;
     bar.style.width = (timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100) + '%';
@@ -907,7 +922,7 @@ function tickTimer() {
     clk.textContent = formatSec(ceilRem);
     const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'Lado izquierdo' : 'Lado derecho') : 'Trabajo';
     const seqTxt = timer.seqActive ? ` (${timer.seqPos + 1}/${timer.seqQueue.length})` : '';
-    title.innerHTML = `${svgIcon('stopwatch', 13, '#22d3ee')} ${esc(sideLbl + seqTxt + pauseTag)}`;
+    title.innerHTML = `${svgIcon('stopwatch', 13, 'var(--green)')} ${esc(sideLbl + seqTxt + pauseTag)}`;
     sub.textContent = timer.exerciseName;
     bar.style.width = (timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100) + '%';
     goBtn.className = 'rb-btn go';
@@ -960,7 +975,7 @@ function tickTimer() {
       }
     } else {
       clk.textContent = formatSec(Math.ceil(rem));
-      title.innerHTML = timer.isWarmupRest ? `${svgIcon('stopwatch', 13)} Descanso aproximación (½)` : `${svgIcon('stopwatch', 13)} Descanso`;
+      title.innerHTML = timer.isWarmupRest ? `${svgIcon('stopwatch', 13, 'var(--blue)')} Descanso aproximación (½)` : `${svgIcon('stopwatch', 13, 'var(--blue)')} Descanso`;
       sub.textContent = `${timer.exerciseName || 'Serie'} · ${formatSec(timer.targetSec)}`;
       goBtn.className = 'rb-btn go';
       goBtn.textContent = '▶ Arranqué serie';
@@ -1444,19 +1459,17 @@ function renderSessionBar() {
     </div>
   ` : '';
 
+  const durSummary = buildDayDurationSummary(iso);
   if (isPast && isLocked) {
-    const timeRange = (dm.sessionStartTs && dm.sessionEndTs)
-      ? `${formatClockHHMM(dm.sessionStartTs)}–${formatClockHHMM(dm.sessionEndTs)}`
-      : (dm.sessionStartTs ? `Inicio ${formatClockHHMM(dm.sessionStartTs)}` : '');
+    const fallbackTxt = dm.sessionStartTs ? `Inicio ${formatClockHHMM(dm.sessionStartTs)}` : 'Sin tiempo';
     slot.innerHTML = `
       <div class="session-bar locked" style="flex-direction:column;align-items:stretch">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
           <div class="sb-left">
-            <span class="sb-clock" style="display:inline-flex;align-items:center;gap:5px">${svgIcon('lock', 13)} Solo lectura</span>
-            ${timeRange ? `<span class="sb-meta">${timeRange}</span>` : ''}
+            <span class="sb-clock" style="display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis">${svgIcon('clock', 13)} <span>${esc(durSummary || fallbackTxt)}</span></span>
           </div>
           <div class="sb-actions">
-            <button class="sb-btn unlock" style="display:inline-flex;align-items:center;gap:4px" onclick="togglePastDateUnlock()">${svgIcon('unlock', 13)} Editar</button>
+            <button class="sb-btn lock-icon-btn" onclick="togglePastDateUnlock()" title="Bloqueado · Tocá para editar" aria-label="Desbloquear día">${svgIcon('lock', 15)}</button>
           </div>
         </div>
         ${progHtml}
@@ -1466,19 +1479,15 @@ function renderSessionBar() {
   }
 
   if (isPast && !isLocked) {
-    const timeRange = (dm.sessionStartTs && dm.sessionEndTs)
-      ? `${formatClockHHMM(dm.sessionStartTs)} – ${formatClockHHMM(dm.sessionEndTs)}`
-      : (dm.sessionStartTs ? `Inicio ${formatClockHHMM(dm.sessionStartTs)}` : 'Sin horario');
+    const fallbackTxt = dm.sessionStartTs ? `Inicio ${formatClockHHMM(dm.sessionStartTs)}` : 'Cargar horario';
     slot.innerHTML = `
       <div class="session-bar done" style="flex-direction:column;align-items:stretch">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-          <div class="sb-left">
-            <span class="sb-clock" style="color:var(--ink-blue);display:inline-flex;align-items:center;gap:5px">${svgIcon('unlock', 13)} Editando</span>
-            <button class="sb-meta" style="text-decoration:underline" onclick="openEditSessionTimesModal('${iso}')">${timeRange}</button>
-          </div>
+          <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar horario de entrenamiento">
+            <span class="sb-clock" style="color:var(--ink-blue);display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis">${svgIcon('clock', 13)} <span>${esc(durSummary || fallbackTxt)}</span> ${svgIcon('edit', 12)}</span>
+          </button>
           <div class="sb-actions">
-            <button class="sb-btn" style="display:inline-flex;align-items:center;gap:4px" onclick="openEditSessionTimesModal('${iso}')">${svgIcon('edit', 13)} Hora</button>
-            <button class="sb-btn" style="display:inline-flex;align-items:center;gap:4px" onclick="togglePastDateUnlock()">${svgIcon('lock', 13)} Bloquear</button>
+            <button class="sb-btn unlock lock-icon-btn" onclick="togglePastDateUnlock()" title="Abierto para editar · Tocá para bloquear" aria-label="Bloquear día">${svgIcon('unlock', 15)}</button>
           </div>
         </div>
         ${progHtml}
@@ -1527,13 +1536,13 @@ function renderSessionBar() {
       </div>
     `;
   } else {
-    const durMin = Math.max(1, Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000));
+    const finSummary = buildDayDurationSummary(iso) || formatMinAsHHMM(Math.max(1, Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000)));
     slot.innerHTML = `
       <div class="session-bar done" style="flex-direction:column;align-items:stretch">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
           <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar horarios">
-            <span class="sb-clock" style="color:var(--green)">✓ ${formatClockHHMM(dm.sessionStartTs)}–${formatClockHHMM(dm.sessionEndTs)}</span>
-            <span class="sb-meta">${durMin} min</span>
+            <span class="sb-clock" style="color:var(--green)">✓ ${esc(finSummary)}</span>
+            <span class="sb-meta">${formatClockHHMM(dm.sessionStartTs)}–${formatClockHHMM(dm.sessionEndTs)}</span>
           </button>
           <div class="sb-actions">
             <button class="sb-btn" onclick="openSessionSummaryModal('${iso}')">Resumen</button>

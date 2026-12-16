@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.5 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.16.6 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -90,11 +90,7 @@ function openExerciseFormModal(exName, addToPhaseAfterCreate = null, prefillName
   const defaultPh = (addToPhaseAfterCreate && addToPhaseAfterCreate !== 'auto') ? addToPhaseAfterCreate : (orig ? (orig.defaultPhase || ((orig.cat==='Escalada'||orig.cat==='Natación')?'sport':(orig.cat==='Movilidad'?'warmup':(orig.cat==='Estiramiento'?'cooldown':'main')))) : 'main');
   const initMetrics = isEdit
     ? { w:false, r:false, t:false, d:false, inc:false, spd:false, grade:false, style:false, ...getExMetrics(orig) }
-    : (defaultPh === 'cardio'
-        ? { w:false, r:false, t:true, d:true, inc:false, spd:false, grade:false, style:false }
-        : (defaultPh === 'sport' || defaultPh === 'cooldown'
-            ? { w:false, r:false, t:true, d:false, inc:false, spd:false, grade:false, style:false }
-            : { w:true, r:true, t:false, d:false, inc:false, spd:false, grade:false, style:false }));
+    : { w:false, r:false, t:false, d:false, inc:false, spd:false, grade:false, style:false };
 
   _exFormDraft = {
     origName: isEdit ? exName : null,
@@ -120,11 +116,6 @@ function openExerciseFormModal(exName, addToPhaseAfterCreate = null, prefillName
 function toggleDraftMetric(key) {
   const m = _exFormDraft.metrics;
   m[key] = !m[key];
-  if (!Object.values(m).some(Boolean)) {
-    m[key] = true;
-    showToast('Seleccioná al menos una métrica');
-    return;
-  }
   if (key === 't' && !m.t) _exFormDraft.autoSeq = false;
   renderExerciseFormModal();
 }
@@ -140,8 +131,6 @@ function onDraftCatChange(newCat) {
     if (!_exFormDraft.defaultDuration) _exFormDraft.defaultDuration = '2:00:00';
   } else if (newCat === 'Natación') {
     _exFormDraft.defaultPhase = 'sport';
-    _exFormDraft.metrics.d = true;
-    _exFormDraft.metrics.t = true;
     if (!_exFormDraft.defaultDuration) _exFormDraft.defaultDuration = '1:00:00';
   }
   renderExerciseFormModal();
@@ -266,6 +255,10 @@ function saveExerciseForm(forceOverwrite = false) {
   const d = _exFormDraft;
   const newName = (d.name || '').trim();
   if (!newName) { showToast('Escribí un nombre para el ejercicio'); return; }
+  if (!Object.values(d.metrics || {}).some(Boolean)) {
+    showToast('Seleccioná al menos una métrica para registrar');
+    return;
+  }
   const isEdit = !!d.origName;
   if (isEdit && newName !== d.origName) {
     if (state.exercises[newName] && !forceOverwrite) {
@@ -1497,9 +1490,9 @@ function renderLibraryView() {
 
   el.innerHTML = `
     <div class="seg-tabs">
+      <button class="seg-btn ${librarySub==='routines'?'active':''}" onclick="setLibrarySub('routines')">Rutinas</button>
       <button class="seg-btn ${librarySub==='exercises'?'active':''}" onclick="setLibrarySub('exercises')">Ejercicios</button>
       <button class="seg-btn ${librarySub==='categories'?'active':''}" onclick="setLibrarySub('categories')">Categorías</button>
-      <button class="seg-btn ${librarySub==='routines'?'active':''}" onclick="setLibrarySub('routines')">Rutinas</button>
     </div>
     ${body}
   `;

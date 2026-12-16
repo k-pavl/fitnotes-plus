@@ -16,7 +16,7 @@
   --red: #ef4444;
   --red-bg: rgba(239,68,68,.18);
   --purple: #a855f7;
-  --cyan: #06b6d4;
+  --cyan: #3b82f6;
   --ink-blue: #93c5fd;
   --ink-green: #6ee7b7;
   --ink-green-hi: #a7f3d0;
@@ -29,9 +29,9 @@
   --on-green: #022c22;
   --bolt-sleep: #fcd34d;
   --skip-c-tiempo: #fcd34d;
-  --skip-c-fatiga: #fdba74;
+  --skip-c-fatiga: #fcd34d;
   --skip-c-molestia: #fca5a5;
-  --skip-c-imprevisto: #fde047;
+  --skip-c-imprevisto: #fcd34d;
   --skip-c-no_quiero: #cbd5e1;
   --glass-top: rgba(0,0,0,.92);
   --glass-nav: rgba(8,10,14,.96);
@@ -53,12 +53,16 @@
   --sb-over-bg: #220a0d;
   --sb-done-bg: #091322;
   --sb-lock-bg: #10131a;
-  --rb-rest-bg: #231804;
-  --rb-rest-clock: #fbbf24;
+  --rb-rest-bg: #081529;
+  --rb-rest-clock: #60a5fa;
+  --rb-prep-bg: #231804;
+  --rb-prep-clock: #fbbf24;
   --rb-over-bg: #28080c;
   --rb-over-clock: #f87171;
-  --rb-ex-bg: #071b22;
-  --rb-ex-clock: #22d3ee;
+  --rb-ex-bg: #071d14;
+  --rb-ex-clock: #34d399;
+  --rb-switch-bg: #1c0f2b;
+  --rb-switch-clock: #c084fc;
   --rb-prog-bg: rgba(255,255,255,.1);
   --rb-btn-bg: rgba(255,255,255,.08);
   --chart-axis: #334155;
@@ -116,7 +120,7 @@
   --red: #dc2626;
   --red-bg: rgba(220,38,38,.11);
   --purple: #7c3aed;
-  --cyan: #0891b2;
+  --cyan: #2563eb;
   --ink-blue: #1d4ed8;
   --ink-green: #047857;
   --ink-green-hi: #065f46;
@@ -129,9 +133,9 @@
   --on-green: #ffffff;
   --bolt-sleep: #d97706;
   --skip-c-tiempo: #b45309;
-  --skip-c-fatiga: #c2410c;
+  --skip-c-fatiga: #b45309;
   --skip-c-molestia: #b91c1c;
-  --skip-c-imprevisto: #a16207;
+  --skip-c-imprevisto: #b45309;
   --skip-c-no_quiero: #475569;
   --glass-top: rgba(241,245,249,.94);
   --glass-nav: rgba(255,255,255,.96);
@@ -153,12 +157,16 @@
   --sb-over-bg: #fef2f2;
   --sb-done-bg: #eff6ff;
   --sb-lock-bg: #f1f5f9;
-  --rb-rest-bg: #fffbeb;
-  --rb-rest-clock: #b45309;
+  --rb-rest-bg: #eff6ff;
+  --rb-rest-clock: #1d4ed8;
+  --rb-prep-bg: #fffbeb;
+  --rb-prep-clock: #b45309;
   --rb-over-bg: #fef2f2;
   --rb-over-clock: #dc2626;
-  --rb-ex-bg: #ecfeff;
-  --rb-ex-clock: #0e7490;
+  --rb-ex-bg: #ecfdf5;
+  --rb-ex-clock: #047857;
+  --rb-switch-bg: #f5f3ff;
+  --rb-switch-clock: #6d28d9;
   --rb-prog-bg: rgba(15,23,42,.1);
   --rb-btn-bg: rgba(15,23,42,.07);
   --chart-axis: #94a3b8;
@@ -231,7 +239,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   color: #5b687a; letter-spacing: 2px;
 }
 #oledSleep.overtime .sleep-time { color: #c53030; }
-#oledSleep.active-set .sleep-time { color: #4f6f8a; }
+#oledSleep.overtime .sleep-prog-fill { background: #c53030; }
+#oledSleep.active-set .sleep-time { color: #4d9a7a; }
+#oledSleep.active-set .sleep-status { color: #4d9a7a; }
+#oledSleep.oled-rest .sleep-time { color: #5682b0; }
+#oledSleep.oled-rest .sleep-status { color: #5682b0; }
+#oledSleep.oled-rest .sleep-prog-fill { background: #5682b0; }
 #oledSleep .sleep-status { color: #68768a; font-size: 15px; margin-top: 8px; }
 #oledSleep.overtime .sleep-status { color: #b91c1c; font-weight: 700; }
 #oledSleep .sleep-next { color: #556375; font-size: 13.5px; margin-top: 14px; max-width: 310px; line-height: 1.4; }
@@ -385,11 +398,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .ex-collapsed-title { font-weight: 700; font-size: 13.5px; color: var(--ink-green-hi); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ex-collapsed-meta { font-size: 11px; color: var(--muted); white-space: nowrap; }
 @keyframes ssJumpFlash {
-  0% { box-shadow: 0 0 0 0 rgba(6,182,212,.75); border-color: var(--cyan); }
-  50% { box-shadow: 0 0 0 8px rgba(6,182,212,.15); border-color: var(--cyan); }
-  100% { box-shadow: 0 0 0 0 rgba(6,182,212,0); }
+  0% { box-shadow: 0 0 0 0 rgba(59,130,246,.75); border-color: var(--blue); }
+  50% { box-shadow: 0 0 0 8px rgba(59,130,246,.15); border-color: var(--blue); }
+  100% { box-shadow: 0 0 0 0 rgba(59,130,246,0); }
 }
-.ex-card.ss-jump-target { animation: ssJumpFlash 1.5s ease-out; }
+.ex-card.ss-jump-target, .set-row.ss-jump-target { animation: ssJumpFlash 1.5s ease-out; }
 .metric-grid {
   display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 6px;
 }
@@ -473,7 +486,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   background: var(--surface2); border: 1px solid var(--border); color: var(--muted);
 }
 .stype-btn.W { color: var(--amber); border-color: rgba(245,158,11,.45); background: var(--amber-bg); }
-.stype-btn.D { color: var(--cyan); border-color: rgba(6,182,212,.45); background: rgba(6,182,212,.14); }
+.stype-btn.D { color: var(--blue); border-color: rgba(59,130,246,.45); background: var(--blue-bg); }
 .stype-btn.M { color: var(--purple); border-color: rgba(168,85,247,.45); background: rgba(168,85,247,.14); }
 .stype-btn.F { color: var(--red); border-color: rgba(239,68,68,.45); background: var(--red-bg); }
 
@@ -724,23 +737,26 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 #restTimerSlot { margin-top: 7px; display: none; }
 .rest-bar {
   padding: 8px 10px; border-radius: 11px;
-  background: var(--rb-rest-bg); border: 1.5px solid var(--amber);
+  background: var(--rb-rest-bg); border: 1.5px solid var(--blue);
   box-shadow: var(--toast-shadow);
 }
 .rest-bar .rb-clock { color: var(--rb-rest-clock); }
-.rest-bar .rb-bar { background: var(--amber); }
+.rest-bar .rb-bar { background: var(--blue); }
 .rest-bar.overtime {
   background: var(--rb-over-bg); border-color: var(--red);
   animation: overtimePulse 1.15s infinite;
 }
 .rest-bar.overtime .rb-clock { color: var(--rb-over-clock); }
 .rest-bar.overtime .rb-bar { background: var(--red); }
-.rest-bar.exercise-mode { background: var(--rb-ex-bg); border-color: var(--cyan); }
+.rest-bar.exercise-mode { background: var(--rb-ex-bg); border-color: var(--green); }
 .rest-bar.exercise-mode .rb-clock { color: var(--rb-ex-clock); }
-.rest-bar.exercise-mode .rb-bar { background: var(--cyan); }
-.rest-bar.prep-mode { background: var(--rb-rest-bg); border-color: var(--amber); }
-.rest-bar.prep-mode .rb-clock { color: var(--rb-rest-clock); }
+.rest-bar.exercise-mode .rb-bar { background: var(--green); }
+.rest-bar.prep-mode { background: var(--rb-prep-bg); border-color: var(--amber); }
+.rest-bar.prep-mode .rb-clock { color: var(--rb-prep-clock); }
 .rest-bar.prep-mode .rb-bar { background: var(--amber); }
+.rest-bar.switch-mode { background: var(--rb-switch-bg); border-color: var(--purple); }
+.rest-bar.switch-mode .rb-clock { color: var(--rb-switch-clock); }
+.rest-bar.switch-mode .rb-bar { background: var(--purple); }
 .rb-top { display: flex; align-items: center; gap: 8px; }
 .rb-clock { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; min-width: 66px; }
 .rb-info { flex: 1; min-width: 0; }
@@ -760,7 +776,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .sport-turn-bar {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
   padding: 5px 8px; border-radius: 8px;
-  background: rgba(56,189,248,.08); border: 1px solid rgba(56,189,248,.28);
+  background: rgba(59,130,246,.08); border: 1px solid rgba(59,130,246,.28);
   font-size: 11.5px;
 }
 .sport-turn-bar.running { background: rgba(16,185,129,.12); border-color: rgba(16,185,129,.45); }
@@ -930,17 +946,21 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 }
 #oledSleep .sleep-prog-wrap.open { display: block; }
 #oledSleep .sleep-prog-fill { height: 100%; width: 0%; background: #4d9a7a; transition: width .2s linear; }
+#oledSleep.handsfree .sleep-time {
+  font-size: clamp(78px, 23vw, 180px); font-weight: 800; line-height: 0.96; color: #8b95a7;
+}
 #oledSleep.hf-prep .sleep-prog-fill { background: #b5944e; }
 #oledSleep.hf-prep .sleep-status { color: #b5944e; font-weight: 800; letter-spacing: 1px; }
+#oledSleep.hf-prep .sleep-time { color: #b5944e; }
 #oledSleep.hf-work .sleep-prog-fill { background: #4d9a7a; }
 #oledSleep.hf-work .sleep-status { color: #4d9a7a; font-weight: 800; letter-spacing: 1px; }
+#oledSleep.hf-work .sleep-time { color: #4d9a7a; }
 #oledSleep.hf-rest .sleep-prog-fill { background: #5682b0; }
 #oledSleep.hf-rest .sleep-status { color: #5682b0; font-weight: 800; letter-spacing: 1px; }
+#oledSleep.hf-rest .sleep-time { color: #5682b0; }
 #oledSleep.hf-switch .sleep-prog-fill { background: #8a6ab0; }
 #oledSleep.hf-switch .sleep-status { color: #8a6ab0; font-weight: 800; letter-spacing: 1px; }
-#oledSleep.handsfree .sleep-time {
-  font-size: clamp(78px, 23vw, 180px); font-weight: 800; line-height: 0.96; color: #cbd5e1;
-}
+#oledSleep.hf-switch .sleep-time { color: #8a6ab0; }
 #oledSleep.handsfree.hf-paused .sleep-time { opacity: .65; }
 #oledSleep .sleep-hf-controls {
   display: none; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
@@ -1149,4 +1169,19 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 }
 :root[data-theme="light"] .ex-card.collapsed:not(.all-done) {
   background: var(--surface);
+}
+
+/* v2.16.6 Additions: tappable machine note, inline swim style, compact time, padlock button */
+.ex-note-btn { width: 100%; text-align: left; cursor: pointer; }
+.ex-note-btn:active { opacity: .82; }
+.ss-member-note { margin-top: 3px; padding: 3px 7px; font-size: 10.5px; }
+.num-in.time-in.compact { width: 56px; font-size: 13px; padding: 4px 3px; }
+.style-in {
+  flex: 1; min-width: 82px; max-width: 148px; height: 34px;
+  padding: 0 5px; font-size: 11.5px; font-weight: 700;
+  border-radius: 8px; background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+}
+.sb-btn.lock-icon-btn {
+  width: 32px; height: 30px; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
 }

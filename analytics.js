@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.5 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.16.6 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;
@@ -67,9 +67,8 @@ function renderCalendarView() {
   const pvBlocks = state.workouts[pvDate] || [];
   const pvMeta = state.dayMeta?.[pvDate] || {};
   const pvRt = pvMeta.routineId ? state.routines.find(r => r.id === pvMeta.routineId) : null;
-  const pvTime = (pvMeta.sessionStartTs && pvMeta.sessionEndTs)
-    ? `${formatClockHHMM(pvMeta.sessionStartTs)}–${formatClockHHMM(pvMeta.sessionEndTs)}`
-    : (pvMeta.sessionStartTs ? `Inicio ${formatClockHHMM(pvMeta.sessionStartTs)}` : '');
+  const pvTime = buildDayDurationSummary(pvDate)
+    || (pvMeta.sessionStartTs ? `Inicio ${formatClockHHMM(pvMeta.sessionStartTs)}` : '');
   let pvTot = 0, pvDone = 0;
   pvBlocks.forEach(b => b.sets.forEach(s => { pvTot++; if (s.done) pvDone++; }));
 
@@ -634,10 +633,10 @@ function computeDiagnosticsData(weeksBack = 8) {
       const doneS = b.sets.filter(s => s.done);
       if (!doneS.length) return;
       if (ph === 'sport' || isClimbingEx(cfg, b) || isSwimmingEx(cfg, b)) {
-        if (b.startTs && b.endTs && b.endTs > b.startTs) {
-          const mins = Math.round((b.endTs - b.startTs) / 60000);
-          if (isClimbingEx(cfg, b)) climbMin += mins;
-          else if (isSwimmingEx(cfg, b)) { swimMin += mins; doneS.forEach(s => { swimM += (Number(s.d) || 0); }); }
+        const actMin = getBlockActivityMinutes(b, cfg);
+        if (actMin > 0) {
+          if (isClimbingEx(cfg, b)) climbMin += actMin;
+          else if (isSwimmingEx(cfg, b)) { swimMin += actMin; doneS.forEach(s => { swimM += (Number(s.d) || 0); }); }
         } else {
           doneS.forEach(s => {
             const mins = Math.round(parseTimeToSec(s.t) / 60);
@@ -1465,7 +1464,7 @@ function renderAnalyticsBodyTab() {
       ${hasFatKg ? `
         <div class="card">
           <div class="card-title">Masa Grasa Corporal · MGC (kg)</div>
-          ${buildMiniTrendSvg(fatKgPts, '#f97316', ' kg', rangeEmptyMsg)}
+          ${buildMiniTrendSvg(fatKgPts, '#a855f7', ' kg', rangeEmptyMsg)}
         </div>
       ` : ''}
 
