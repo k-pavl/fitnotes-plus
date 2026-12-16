@@ -1,4 +1,4 @@
-/* FitNotes+ v2.17.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.18.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -341,6 +341,7 @@ function defaultSettings() {
     oledDimOpacity: 0.22,
     soundEnabled: true,
     vibrateEnabled: true,
+    restNotifyEnabled: false,
     chainRestAfterExTimer: true,
     groupWarmupStretch: true,
     driveClientId: '',
@@ -1217,13 +1218,21 @@ function getDayActivityTotals(iso) {
   });
   return { gymMin, swimMin, climbMin };
 }
+function formatDurationReadable(mins) {
+  const mTot = Math.max(0, Math.round(Number(mins) || 0));
+  const h = Math.floor(mTot / 60);
+  const m = mTot % 60;
+  if (h > 0 && m > 0) return `${h}h ${m}m`;
+  if (h > 0) return `${h}h`;
+  return `${m}m`;
+}
 function buildDayDurationSummary(iso) {
   const { gymMin, swimMin, climbMin } = getDayActivityTotals(iso);
   const parts = [];
-  if (gymMin > 0) parts.push(formatMinAsHHMM(gymMin));
-  if (swimMin > 0) parts.push(`${formatMinAsHHMM(swimMin)} natación`);
-  if (climbMin > 0) parts.push(`${formatMinAsHHMM(climbMin)} escalada`);
-  return parts.join(' + ');
+  if (gymMin > 0) parts.push(`Gym ${formatDurationReadable(gymMin)}`);
+  if (swimMin > 0) parts.push(`Natación ${formatDurationReadable(swimMin)}`);
+  if (climbMin > 0) parts.push(`Escalada ${formatDurationReadable(climbMin)}`);
+  return parts.join(' · ');
 }
 
 
@@ -1522,6 +1531,12 @@ async function boot() {
           saveSafetyBackup(state);
         }
       } catch (bkErr) {}
+      if (!state.settings._v218PrCleaned) {
+        recalculateAllExercisePRs(state);
+        state.settings._v218PrCleaned = true;
+        await idbSet(IDB_KEY, state);
+        saveLocalMeta();
+      }
     } else {
       const bk = await idbGet(IDB_BACKUP_KEY).catch(() => null);
       if (isValidStateObject(bk)) {
@@ -1611,5 +1626,21 @@ async function boot() {
       syncPushToDrive(false);
     }
   });
+
+  let _lastWinY = window.scrollY || 0;
+  window.addEventListener('scroll', () => {
+    const topbar = document.querySelector('.topbar');
+    if (!topbar) return;
+    const y = window.scrollY || 0;
+    const isWorkout = currentTab === 'workout' && !document.getElementById('oledSleep')?.classList.contains('active');
+    if (!isWorkout || y <= 24) {
+      topbar.classList.remove('compact-scroll');
+    } else if (y > _lastWinY + 14 && y > 90) {
+      topbar.classList.add('compact-scroll');
+    } else if (y < _lastWinY - 10) {
+      topbar.classList.remove('compact-scroll');
+    }
+    _lastWinY = y;
+  }, { passive: true });
 }
 

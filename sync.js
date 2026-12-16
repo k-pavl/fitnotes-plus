@@ -1,4 +1,4 @@
-/* FitNotes+ v2.17.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.18.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -90,6 +90,13 @@ function renderSettingsView() {
             <div class="field-lbl">Sonido y vibración</div>
             <button class="switch ${s.soundEnabled?'on':''}" onclick="state.settings.soundEnabled=!state.settings.soundEnabled;state.settings.vibrateEnabled=state.settings.soundEnabled;persistState(false);renderSettingsView();"></button>
           </div>
+          <div class="field-row">
+            <div>
+              <div class="field-lbl">Aviso de descanso en otra app</div>
+              <div class="field-help">Notificación al llegar a 0:00 si cambiás de pantalla</div>
+            </div>
+            <button class="switch ${s.restNotifyEnabled?'on':''}" onclick="toggleRestBackgroundNotify();renderSettingsView();"></button>
+          </div>
         </div>
       </div>
     `;
@@ -135,6 +142,7 @@ function renderSettingsView() {
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="chip-btn green" onclick="exportCSV(false)">${svgIcon('download', 14)} Exportar CSV</button>
+            <button class="chip-btn" onclick="checkAppUpdateNow()">${svgIcon('cloud', 14)} Buscar actualización</button>
             <button class="chip-btn blue" onclick="exportBackupJSON()">${svgIcon('download', 14)} Respaldo JSON</button>
             <label class="chip-btn" style="cursor:pointer">
               ${svgIcon('upload', 14)} Restaurar JSON
@@ -144,7 +152,7 @@ function renderSettingsView() {
         </div>
       </div>
       <div class="version-foot">
-        FitNotes+ v2.17.0 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+        FitNotes+ v2.18.0 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
       </div>
     `;
   }
@@ -166,6 +174,15 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.18.0',
+      items: [
+        'Barra de duración en formato legible (Opción A: Gym 1h 11m · Natación 20m / Escalada 2h), sin rango horario en el día de hoy finalizado y con ocultamiento automático del título al scrollear hacia abajo (Variante A).',
+        'Tarjeta «Resumen del día» directa arriba al cerrarse la sesión (sin botón extra ni en la barra superior), mostrando duración, horario editable, series, actividades, PRs y nota.',
+        'Limpieza automática de marcas PR duplicadas heredadas al iniciar en la nueva versión y parámetro de versión en scripts/estilos para evitar mezclas de caché.',
+        'Atenuador de pantalla aplicado únicamente en Modo Oscuro, zoom habilitado en viewport, mejor ergonomía táctil, aviso opcional de descanso al cambiar de app y botón «Buscar actualización» en Ajustes.'
+      ]
+    },
     {
       v: 'v2.17.0',
       items: [
@@ -466,6 +483,51 @@ function downloadFile(filename, content, mime) {
   a.href = url; a.download = filename;
   document.body.appendChild(a); a.click();
   setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 300);
+}
+
+async function toggleRestBackgroundNotify() {
+  if (!state.settings.restNotifyEnabled) {
+    if ('Notification' in window && Notification.permission === 'default') {
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') {
+          showToast('Permiso de notificaciones no concedido');
+          return;
+        }
+      } catch (e) {}
+    } else if ('Notification' in window && Notification.permission === 'denied') {
+      showToast('Notificaciones bloqueadas en el navegador');
+      return;
+    }
+    state.settings.restNotifyEnabled = true;
+  } else {
+    state.settings.restNotifyEnabled = false;
+  }
+  persistState(false);
+}
+
+async function checkAppUpdateNow() {
+  showToast('Buscando actualización...');
+  try {
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        await reg.update();
+        if (reg.waiting) {
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+      }
+    }
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+    const url = new URL(location.href);
+    url.searchParams.set('v', '2.18.0_' + Date.now());
+    location.replace(url.toString());
+  } catch (e) {
+    location.reload();
+  }
 }
 
 function exportCSV(silent = false) {

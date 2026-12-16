@@ -1,4 +1,4 @@
-/* FitNotes+ v2.17.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.18.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -85,10 +85,70 @@ function renderWorkoutView() {
     `;
   }
 
+function renderClosedDaySummaryCard(iso, blocks, doneSets, totalSets) {
+  const dm = state.dayMeta?.[iso] || {};
+  const isClosed = !!dm.sessionEndTs || (iso < todayISO() && blocks.length > 0);
+  if (!isClosed || !blocks.length) return '';
+
+  const locked = isCurrentDateLocked();
+  const durTxt = buildDayDurationSummary(iso) || (dm.sessionStartTs && dm.sessionEndTs
+    ? `Gym ${formatDurationReadable(Math.max(1, Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000)))}`
+    : 'Sin duración registrada');
+  const rangeTxt = (dm.sessionStartTs && dm.sessionEndTs)
+    ? `${formatClockHHMM(dm.sessionStartTs)}–${formatClockHHMM(dm.sessionEndTs)}`
+    : (dm.sessionStartTs ? `Inicio ${formatClockHHMM(dm.sessionStartTs)}` : 'Sin horario');
+
+  const prs = [];
+  const actNotes = [];
+  blocks.forEach(b => {
+    const cfg = state.exercises?.[b.ex] || {};
+    b.sets.forEach(s => {
+      if (s.done && s.pr) prs.push(`${b.ex} (${s.pr})`);
+    });
+    if (isActivityTotalTimeBlock(cfg, b)) {
+      const mTot = b.sets.reduce((acc, s) => acc + (s.done ? (Number(s.d) || 0) : 0), 0);
+      const tStr = getBlockActivityTotalTimeStr(b, cfg);
+      if (tStr || mTot > 0) {
+        actNotes.push(`${b.ex}${tStr ? ` ${tStr}` : ''}${mTot > 0 ? ` · ${fmtDec(mTot)} ${getExDistUnit(cfg)}` : ''}`);
+      }
+    }
+  });
+  const uniquePrs = [...new Set(prs)];
+  const noteTxt = String(dm.note || '').trim();
+
+  const timeHtml = locked
+    ? `<span class="day-sum-val">${esc(rangeTxt)}</span>`
+    : `<button class="day-sum-time-btn" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar horario">${esc(rangeTxt)} ${svgIcon('edit', 12)}</button>`;
+
+  return `
+    <div class="card closed-day-summary">
+      <div class="closed-day-head">
+        <span class="closed-day-title">Resumen del día</span>
+        <span class="closed-day-dur">${esc(durTxt)}</span>
+      </div>
+      <div class="closed-day-grid">
+        <div class="closed-day-cell">
+          <div class="closed-day-lbl">Horario</div>
+          ${timeHtml}
+        </div>
+        <div class="closed-day-cell">
+          <div class="closed-day-lbl">Series</div>
+          <div class="day-sum-val">${doneSets}/${totalSets}</div>
+        </div>
+      </div>
+      ${actNotes.length ? `<div class="closed-day-line"><strong>Actividades:</strong> ${esc(actNotes.join(' · '))}</div>` : ''}
+      ${uniquePrs.length ? `<div class="closed-day-line pr">${svgIcon('trophy', 13)} <strong>PRs:</strong> ${esc(uniquePrs.join(' · '))}</div>` : ''}
+      ${noteTxt ? `<div class="closed-day-line note">${svgIcon('note', 13)} <span>${esc(noteTxt)}</span></div>` : ''}
+    </div>
+  `;
+}
+
   const dayNote = state.dayMeta?.[currentDate]?.note || '';
   if (dayNote) {
     html += `<button class="day-note-banner" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)}<span>${esc(dayNote)}</span><span style="flex:0;color:var(--muted);display:inline-flex">${svgIcon('edit', 13)}</span></button>`;
   }
+
+  html += renderClosedDaySummaryCard(currentDate, blocks, doneSets, totalSets);
 
   if (!blocks.length) {
     const rts = state.routines || [];

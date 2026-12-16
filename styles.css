@@ -245,9 +245,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 #oledSleep.oled-rest .sleep-time { color: #5682b0; }
 #oledSleep.oled-rest .sleep-status { color: #5682b0; }
 #oledSleep.oled-rest .sleep-prog-fill { background: #5682b0; }
-#oledSleep .sleep-status { color: #68768a; font-size: 15px; margin-top: 8px; }
+#oledSleep .sleep-status { color: #68768a; font-size: 17px; margin-top: 8px; }
 #oledSleep.overtime .sleep-status { color: #b91c1c; font-weight: 700; }
-#oledSleep .sleep-next { color: #556375; font-size: 13.5px; margin-top: 14px; max-width: 310px; line-height: 1.4; }
+#oledSleep.oled-rest .sleep-status { font-size: 20px; font-weight: 800; }
+#oledSleep.active-set .sleep-status { font-size: 19px; font-weight: 800; }
+#oledSleep .sleep-next { color: #68768a; font-size: 15.5px; margin-top: 14px; max-width: 340px; line-height: 1.42; font-weight: 600; }
+#oledSleep .sleep-ctx-note { font-size: 12.5px; color: #5b687a; font-weight: 500; margin-top: 6px; line-height: 1.35; }
 #oledSleep .sleep-btn {
   margin-top: 30px; padding: 15px 28px; border-radius: 999px;
   background: #070d0a; border: 1px solid #1a3328; color: #5b8774;
@@ -265,7 +268,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   background: var(--glass-top); backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
   padding: 10px 12px 8px;
+  transition: padding .16s ease;
 }
+.topbar.compact-scroll { padding-top: 6px; padding-bottom: 6px; }
+.topbar.compact-scroll .topbar-row { display: none; }
 .topbar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; letter-spacing: -.3px; }
 .brand-badge {
@@ -985,7 +991,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .sleep-hf-btn:active { opacity: .78; }
 @media (orientation: landscape) and (max-height: 520px) {
   #oledSleep.handsfree .sleep-time { font-size: clamp(86px, 34vh, 210px); }
-  #oledSleep.handsfree .sleep-status { font-size: 17px; margin-top: 4px; }
+  #oledSleep.handsfree .sleep-status { font-size: 20px; margin-top: 4px; }
   #oledSleep.handsfree .sleep-next { margin-top: 6px; }
   #oledSleep.handsfree .sleep-time-adj { margin-top: 8px; }
   #oledSleep.handsfree .sleep-hf-controls { margin-top: 12px; }
@@ -1185,3 +1191,31 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   width: 32px; height: 30px; padding: 0;
   display: inline-flex; align-items: center; justify-content: center;
 }
+
+/* v2.18.0 Closed-day summary card & touch targets */
+.closed-day-summary {
+  margin-bottom: 10px; padding: 11px 12px;
+  border-color: rgba(16,185,129,.35);
+}
+.closed-day-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 8px;
+}
+.closed-day-title { font-size: 12px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+.closed-day-dur { font-size: 13px; font-weight: 800; color: var(--green); }
+.closed-day-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.closed-day-cell { background: var(--surface2); border-radius: 9px; padding: 7px 9px; }
+.closed-day-lbl { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.day-sum-val { font-size: 13px; font-weight: 800; color: var(--text); }
+.day-sum-time-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 13px; font-weight: 800; color: var(--blue); text-align: left;
+}
+.closed-day-line {
+  margin-top: 7px; font-size: 12px; color: var(--muted);
+  display: flex; align-items: flex-start; gap: 5px; line-height: 1.38;
+}
+.closed-day-line.pr { color: var(--ink-amber); font-weight: 600; }
+.closed-day-line.note { color: var(--ink-blue); }
+.check-btn { min-width: 36px; min-height: 36px; }
+.set-detail-btn { min-width: 30px; min-height: 28px; }

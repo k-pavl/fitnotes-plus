@@ -1,11 +1,25 @@
-/* FitNotes+ v2.17.0 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.18.0 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
 
+function isEffectiveDarkTheme() {
+  const t = document.documentElement.dataset.theme;
+  if (t === 'light') return false;
+  if (t === 'dark') return true;
+  if (state?.settings?.themeMode === 'light') return false;
+  if (state?.settings?.themeMode === 'auto') {
+    return !(window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+  }
+  return true;
+}
+
 async function applyWakeLock() {
   const dim = document.getElementById('oledDimmer');
-  if (dim) dim.style.opacity = state.settings.wakeLockEnabled ? String(state.settings.oledDimOpacity) : '0';
+  if (dim) {
+    const showDim = !!(state.settings.wakeLockEnabled && isEffectiveDarkTheme());
+    dim.style.opacity = showDim ? String(state.settings.oledDimOpacity) : '0';
+  }
 
   if (state.settings.wakeLockEnabled) {
     if ('wakeLock' in navigator) {
@@ -359,6 +373,26 @@ function onOledSleepActionBtn() {
   updateOledSleepDisplay();
 }
 
+function buildOledContextNote(blk, setObj, cfg) {
+  const parts = [];
+  if (cfg?.note) parts.push(`📌 ${cfg.note}`);
+  if (setObj?.com) parts.push(`💬 ${setObj.com}`);
+  return parts.join(' · ');
+}
+
+function notifyRestFinishedIfBackground() {
+  if (!state?.settings?.restNotifyEnabled) return;
+  if (document.visibilityState === 'visible' && !document.getElementById('oledSleep')?.classList.contains('active')) return;
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    new Notification('FitNotes+', {
+      body: `Descanso terminado · Sigue: ${timer.exerciseName || 'próxima serie'}`,
+      tag: 'fitnotes-rest-done',
+      renotify: true
+    });
+  } catch (e) {}
+}
+
 function updateOledSleepDisplay() {
   const el = document.getElementById('oledSleep');
   if (!el || !el.classList.contains('active')) return;
@@ -388,7 +422,8 @@ function updateOledSleepDisplay() {
       clk.textContent = formatSec(elapsed);
       st.textContent = `En serie · ${blk.ex}`;
       const stLbl = (setObj.st && setObj.st !== 'E') ? ` [${setObj.st}]` : '';
-      nxt.textContent = `Serie ${oledActiveSet.sIdx + 1}${stLbl}: ${formatSetBrief(setObj, cfg)}`;
+      const ctxNote = buildOledContextNote(blk, setObj, cfg);
+      nxt.innerHTML = `${esc(`Serie ${oledActiveSet.sIdx + 1}${stLbl}: ${formatSetBrief(setObj, cfg)}`)}${ctxNote ? `<div class="sleep-ctx-note">${esc(ctxNote)}</div>` : ''}`;
       renderOledEditRow(oledActiveSet.bIdx, oledActiveSet.sIdx);
       if (btn) {
         btn.style.display = 'inline-block';
@@ -481,7 +516,8 @@ function updateOledSleepDisplay() {
   if (nextInfo) {
     const stLbl = (nextInfo.set.st && nextInfo.set.st !== 'E') ? ` [${nextInfo.set.st}]` : '';
     const isAuto = isExerciseHandsFree(nextInfo.cfg);
-    nxt.textContent = `Siguiente: ${nextInfo.block.ex} · Serie ${nextInfo.sIdx + 1}${stLbl} (${formatSetBrief(nextInfo.set, nextInfo.cfg)})`;
+    const ctxNote = buildOledContextNote(nextInfo.block, nextInfo.set, nextInfo.cfg);
+    nxt.innerHTML = `${esc(`Siguiente: ${nextInfo.block.ex} · Serie ${nextInfo.sIdx + 1}${stLbl} (${formatSetBrief(nextInfo.set, nextInfo.cfg)}`)}${ctxNote ? `<div class="sleep-ctx-note">${esc(ctxNote)}</div>` : ''}`;
     if (!isAuto && (timer.mode === 'rest' || timer.mode === 'idle')) renderOledEditRow(nextInfo.bIdx, nextInfo.sIdx);
     else clearEditRow();
     if (btn) {
@@ -961,6 +997,7 @@ function tickTimer() {
         timer.readyAlerted = true;
         playBeep('ready');
         vibrate([180, 80, 180]);
+        notifyRestFinishedIfBackground();
       }
       if (elapsed >= timer.targetSec + grace) {
         if (!timer.overtimeAlerted) {
@@ -1392,69 +1429,6 @@ function finalizeSessionNow(iso) {
   invalidatePrevCache();
   persistState();
   renderAll();
-  openSessionSummaryModal(iso);
-}
-
-function openSessionSummaryModal(iso = currentDate) {
-  const dm = state.dayMeta?.[iso] || {};
-  const blocks = (state.workouts[iso] || []).filter(b => getBlockPhase(b) !== 'sport');
-  let tot = 0, done = 0;
-  const prs = [];
-  const skipped = [];
-  blocks.forEach(b => {
-    let bDone = 0;
-    b.sets.forEach(s => {
-      tot++;
-      if (s.done) {
-        done++; bDone++;
-        if (s.pr) prs.push(`${b.ex} (${s.pr})`);
-      }
-    });
-    if (bDone < b.sets.length) {
-      const rm = getSkipReasonMeta(b.skipReason);
-      skipped.push({ ex: b.ex, rm });
-    }
-  });
-  const startTxt = dm.sessionStartTs ? formatClockHHMM(dm.sessionStartTs) : '—';
-  const endTxt = dm.sessionEndTs ? formatClockHHMM(dm.sessionEndTs) : '—';
-  const durMin = (dm.sessionStartTs && dm.sessionEndTs) ? Math.max(1, Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000)) : null;
-  const hasDrive = !!state.settings.driveClientId;
-
-  openModal('✓ Resumen de la sesión', `
-    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;text-align:center">
-      <div style="background:var(--surface2);padding:9px 4px;border-radius:10px">
-        <div style="font-size:10px;color:var(--muted)">Horario</div>
-        <div style="font-weight:800;font-size:12.5px;color:var(--blue)">${startTxt} – ${endTxt}</div>
-      </div>
-      <div style="background:var(--surface2);padding:9px 4px;border-radius:10px">
-        <div style="font-size:10px;color:var(--muted)">Duración</div>
-        <div style="font-weight:800;font-size:13px">${durMin != null ? durMin + ' min' : '—'}</div>
-      </div>
-      <div style="background:var(--surface2);padding:9px 4px;border-radius:10px">
-        <div style="font-size:10px;color:var(--muted)">Series</div>
-        <div style="font-weight:800;font-size:13px;color:var(--green)">${done}/${tot}</div>
-      </div>
-    </div>
-    ${prs.length ? `
-      <div class="card" style="padding:9px;background:var(--amber-bg);border-color:rgba(245,158,11,.45);margin-bottom:8px">
-        <div style="font-weight:800;font-size:12px;color:var(--ink-amber);margin-bottom:3px;display:flex;align-items:center;gap:5px">${svgIcon('trophy', 14)} Récords personales hoy (${prs.length})</div>
-        <div style="font-size:12px;color:var(--text)">${[...new Set(prs)].map(p => esc(p)).join(' · ')}</div>
-      </div>
-    ` : ''}
-    ${skipped.length ? `
-      <div class="card" style="padding:9px;background:var(--surface2);margin-bottom:10px">
-        <div style="font-weight:700;font-size:11.5px;color:var(--muted);margin-bottom:5px">Quedaron pendientes:</div>
-        <div style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)">${skipped.map(s => `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>• ${esc(s.ex)}</span>${s.rm ? renderSkipTagHtml(s.rm, { compact: true, size: 11 }) : ''}</div>`).join('')}</div>
-      </div>
-    ` : ''}
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="chip-btn" style="padding:10px 12px" onclick="openDayNoteModal('${iso}')">${svgIcon('note', 14)} Nota</button>
-      <button class="chip-btn" style="padding:10px 12px" onclick="openEditSessionTimesModal('${iso}')">${svgIcon('edit', 14)} Horario</button>
-      ${hasDrive
-        ? `<button class="chip-btn blue" style="flex:1;justify-content:center;padding:10px" onclick="closeModal();connectAndSyncDrive('push');">${svgIcon('cloud', 15)} Subir a Drive</button>`
-        : `<button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Listo ✓</button>`}
-    </div>
-  `);
 }
 
 function renderSessionBar() {
@@ -1552,16 +1526,15 @@ function renderSessionBar() {
       </div>
     `;
   } else {
-    const finSummary = buildDayDurationSummary(iso) || formatMinAsHHMM(Math.max(1, Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000)));
+    const finMin = Math.max(1, Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000));
+    const finSummary = buildDayDurationSummary(iso) || `Gym ${formatDurationReadable(finMin)}`;
     slot.innerHTML = `
       <div class="session-bar done" style="flex-direction:column;align-items:stretch">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
           <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar horarios">
             <span class="sb-clock" style="color:var(--green)">✓ ${esc(finSummary)}</span>
-            <span class="sb-meta">${formatClockHHMM(dm.sessionStartTs)}–${formatClockHHMM(dm.sessionEndTs)}</span>
           </button>
           <div class="sb-actions">
-            <button class="sb-btn" onclick="openSessionSummaryModal('${iso}')">Resumen</button>
             <button class="sb-btn" onclick="reopenSession('${iso}')" title="Reabrir sesión">↻</button>
           </div>
         </div>
