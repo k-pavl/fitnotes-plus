@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fitnotes-plus-v2-16-6';
+const CACHE_NAME = 'fitnotes-plus-v2-17-0';
 const ASSETS = [
   './',
   './index.html',
@@ -29,16 +29,26 @@ self.addEventListener('activate', event => {
   self.clients.claim();
 });
 
-// Network-first so future GitHub Pages updates arrive automatically without touching IndexedDB
+// Stale-while-revalidate: instant offline/gym open from cache + background update
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   if (req.url.includes('googleapis.com') || req.url.includes('accounts.google.com')) return;
   event.respondWith(
-    fetch(req).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE_NAME).then(c => c.put(req, copy));
-      return res;
-    }).catch(() => caches.match(req))
+    caches.open(CACHE_NAME).then(cache =>
+      cache.match(req).then(cached => {
+        const netPromise = fetch(req).then(res => {
+          if (res && res.ok && res.type !== 'opaque') {
+            cache.put(req, res.clone()).catch(() => {});
+          }
+          return res;
+        }).catch(() => cached);
+        if (cached) {
+          event.waitUntil(netPromise.catch(() => {}));
+          return cached;
+        }
+        return netPromise;
+      })
+    )
   );
 });

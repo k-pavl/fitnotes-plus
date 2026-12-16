@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.6 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.17.0 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -113,7 +113,9 @@ function oledAdjustSet(bIdx, sIdx, field, delta) {
   } else if (field === 'r') {
     s.r = Math.max(0, (parseInt(s.r, 10) || 0) + delta);
   }
-  markDayUpdated(currentDate);
+  if (s.done) recalculateExercisePRs(blk.ex);
+  markDayUpdated(currentDate, bIdx);
+  invalidatePrevCache();
   persistState();
   updateOledSleepDisplay();
   renderWorkoutView();
@@ -124,7 +126,7 @@ function oledSetRir(bIdx, sIdx, val) {
   if (!s) return;
   s.rir = val;
   s.effScale = val ? (parseFloat(val) >= 6 ? 'RPE' : 'RIR') : '';
-  markDayUpdated(currentDate);
+  markDayUpdated(currentDate, bIdx);
   persistState();
   updateOledSleepDisplay();
   renderWorkoutView();
@@ -730,13 +732,12 @@ function finishTimedExerciseSet() {
     else startSessionClockIfNeeded(dt);
     if (!isMainLikePhase(ph)) shouldChainRest = false;
     if (isMainLikePhase(ph) && !isW) {
-      const prHit = evaluateSetPR(blk.ex, stObj, dt);
-      if (prHit) stObj.pr = prHit;
+      recalculateExercisePRs(blk.ex);
     }
     if (blk.sets.every(x => x.done)) blk._expanded = false;
     checkAutoCollapsePhase(dt, ph);
     if (!isLastInSupersetRound(dayBlocks, bIdx, sIdx)) shouldChainRest = false;
-    markDayUpdated(dt);
+    markDayUpdated(dt, bIdx);
     invalidatePrevCache();
     persistState();
   }
@@ -993,9 +994,25 @@ function ensureDayMeta(iso) {
   if (!state.dayMeta[iso]) state.dayMeta[iso] = {};
   return state.dayMeta[iso];
 }
-function markDayUpdated(iso = currentDate) {
-  ensureDayMeta(iso).updatedAt = Date.now();
-  if (state.workouts[iso] && state.workouts[iso].length) clearDeletion('workouts', iso);
+function markDayUpdated(iso = currentDate, bIdx = null) {
+  const now = Date.now();
+  ensureDayMeta(iso).updatedAt = now;
+  const arr = state.workouts[iso];
+  if (arr && arr.length) {
+    clearDeletion('workouts', iso);
+    if (bIdx === 'all') {
+      arr.forEach(b => {
+        if (!b.id) b.id = makeBlockId();
+        b.updatedAt = now;
+        clearBlockDeletion(iso, b);
+      });
+    } else if (bIdx != null && arr[bIdx]) {
+      const blk = arr[bIdx];
+      if (!blk.id) blk.id = makeBlockId();
+      blk.updatedAt = now;
+      clearBlockDeletion(iso, blk);
+    }
+  }
 }
 
 function startSessionExplicit(iso = currentDate) {
@@ -1144,7 +1161,7 @@ function clearSportTimes(bIdx) {
   if (!blk) return;
   delete blk.startTs;
   delete blk.endTs;
-  markDayUpdated(currentDate);
+  markDayUpdated(currentDate, bIdx);
   persistState();
   closeModal();
   renderWorkoutView();
@@ -1345,25 +1362,24 @@ function commitFinishSessionModal() {
   const d = _closeDraft;
   if (!d) return;
   const blocks = state.workouts[d.iso] || [];
+  const touchedEx = new Set();
   d.items.forEach(it => {
     const blk = blocks[it.bIdx];
     if (!blk) return;
     if (it.action === 'done') {
       blk.sets.forEach(s => {
-        if (!s.done) {
-          s.done = true;
-          if (isMainLikePhase(getBlockPhase(blk)) && (s.st || 'E') !== 'W') {
-            const prHit = evaluateSetPR(blk.ex, s, d.iso);
-            if (prHit) s.pr = prHit;
-          }
-        }
+        if (!s.done) s.done = true;
       });
+      touchedEx.add(blk.ex);
       blk._expanded = false;
       delete blk.skipReason;
+      markDayUpdated(d.iso, it.bIdx);
     } else if (it.action === 'reason' && it.reason) {
       blk.skipReason = it.reason;
+      markDayUpdated(d.iso, it.bIdx);
     }
   });
+  touchedEx.forEach(ex => recalculateExercisePRs(ex));
   _closeDraft = null;
   finalizeSessionNow(d.iso);
 }

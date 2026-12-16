@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.6 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.17.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -699,7 +699,7 @@ function addCatalogExToSuperset(exName, ssKey) {
   const sets = prev && prev.sets.length
     ? prev.sets.map(s => ({ ...s, done: false, pr: '' }))
     : Array.from({ length: targetCount }, () => makeDefaultSetForType(cfg));
-  arr.push({ ex: exName, phase: targetPhase, rest: resolveRestSec(cfg.rest, 90), ss: ssKey, sets });
+  arr.push({ id: makeBlockId(), updatedAt: Date.now(), ex: exName, phase: targetPhase, rest: resolveRestSec(cfg.rest, 90), ss: ssKey, sets });
   bringSupersetTogether(arr, ssKey);
   normalizeSupersets(arr);
   openPhaseForDate(currentDate, targetPhase);
@@ -746,12 +746,15 @@ function removeSupersetGroup(ssKey) {
   const hasDone = members.some(b => b.sets.some(s => s.done));
   const doRemove = () => {
     saveUndoSnapshot(`Superserie ${ssKey}`);
+    const removedEx = new Set();
+    members.forEach(b => { recordBlockDeletion(currentDate, b); removedEx.add(b.ex); });
     state.workouts[currentDate] = (state.workouts[currentDate] || []).filter(b => b.ss !== ssKey);
     normalizeSupersets(state.workouts[currentDate]);
     if (state.workouts[currentDate].length === 0) {
       delete state.workouts[currentDate];
       recordDeletion('workouts', currentDate);
     }
+    removedEx.forEach(ex => recalculateExercisePRs(ex));
     markDayUpdated(currentDate);
     invalidatePrevCache();
     persistState();
@@ -1302,7 +1305,7 @@ function liveUpdateBlockTotalTime(bIdx, rawVal) {
   }
   delete b.startTs;
   delete b.endTs;
-  markDayUpdated(currentDate);
+  markDayUpdated(currentDate, bIdx);
   persistState();
 }
 function commitBlockTotalTime(bIdx, rawVal, inputEl = null) {
@@ -1325,29 +1328,56 @@ function commitBlockTotalTime(bIdx, rawVal, inputEl = null) {
   }
   delete b.startTs;
   delete b.endTs;
-  markDayUpdated(currentDate);
+  markDayUpdated(currentDate, bIdx);
   persistState();
   renderSessionBar();
 }
+function syncBlockPrBadgesDom(bIdx) {
+  const blk = (state.workouts[currentDate] || [])[bIdx];
+  if (!blk) return;
+  blk.sets.forEach((st, idx) => {
+    const row = document.querySelector(`.set-row[data-bidx="${bIdx}"][data-sidx="${idx}"]`);
+    if (!row) return;
+    const tags = row.querySelector('.set-sub-tags');
+    if (!tags) return;
+    const oldBadge = tags.querySelector('.pr-badge');
+    if (st.done && st.pr) {
+      const html = `${svgIcon('trophy', 11)} PR ${esc(st.pr)}`;
+      if (oldBadge) oldBadge.innerHTML = html;
+      else {
+        const sp = document.createElement('span');
+        sp.className = 'pr-badge';
+        sp.innerHTML = html;
+        tags.prepend(sp);
+      }
+    } else if (oldBadge) {
+      oldBadge.remove();
+    }
+  });
+}
 function blurSetNumField(bIdx, sIdx, field, inputEl) {
   if (!inputEl || String(inputEl.value || '').trim() !== '') return;
-  const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
+  const blk = state.workouts[currentDate]?.[bIdx];
+  const s = blk?.sets?.[sIdx];
   if (!s) return;
   s[field] = 0;
   inputEl.value = '0';
-  markDayUpdated(currentDate);
+  if (s.done) { recalculateExercisePRs(blk.ex); syncBlockPrBadgesDom(bIdx); invalidatePrevCache(); }
+  markDayUpdated(currentDate, bIdx);
   persistState();
 }
 function blurUniRepsField(bIdx, sIdx, side, inputEl) {
   if (!inputEl || String(inputEl.value || '').trim() !== '') return;
-  const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
+  const blk = state.workouts[currentDate]?.[bIdx];
+  const s = blk?.sets?.[sIdx];
   if (!s) return;
   const other = side === 'rL' ? 'rR' : 'rL';
   if (s[other] == null && s.r != null) s[other] = s.r;
   s[side] = 0;
   s.r = (s.rL != null && s.rR != null) ? Math.round((s.rL + s.rR) / 2) : (s.rL ?? s.rR ?? 0);
   inputEl.value = '0';
-  markDayUpdated(currentDate);
+  if (s.done) { recalculateExercisePRs(blk.ex); syncBlockPrBadgesDom(bIdx); invalidatePrevCache(); }
+  markDayUpdated(currentDate, bIdx);
   persistState();
 }
 function blurCardioField(bIdx, sIdx, field, inputEl) {
@@ -1356,14 +1386,14 @@ function blurCardioField(bIdx, sIdx, field, inputEl) {
   if (!s) return;
   s[field] = 0;
   inputEl.value = '0';
-  markDayUpdated(currentDate);
+  markDayUpdated(currentDate, bIdx);
   persistState();
 }
 function updateCardioField(bIdx, sIdx, field, val) {
   const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
   if (!s) return;
   s[field] = parseDec(val);
-  markDayUpdated(currentDate);
+  markDayUpdated(currentDate, bIdx);
   persistState();
 }
 
@@ -1426,7 +1456,8 @@ function applyQuickStep(delta) {
   _lastStepTs = now;
   const ctx = activeStepperCtx;
   if (!ctx || ctx.date !== currentDate) return;
-  const s = state.workouts[currentDate]?.[ctx.bIdx]?.sets?.[ctx.sIdx];
+  const blk = state.workouts[currentDate]?.[ctx.bIdx];
+  const s = blk?.sets?.[ctx.sIdx];
   if (!s) return;
 
   if (ctx.kind === 'w') {
@@ -1434,7 +1465,8 @@ function applyQuickStep(delta) {
     const next = Math.max(0, Math.round((cur + delta) * 100) / 100);
     ctx.inputEl.value = fmtDec(next);
     s.w = next;
-    markDayUpdated(currentDate);
+    if (s.done) { recalculateExercisePRs(blk.ex); syncBlockPrBadgesDom(ctx.bIdx); invalidatePrevCache(); }
+    markDayUpdated(currentDate, ctx.bIdx);
     persistState();
     offerPropagateIfRemaining(ctx.bIdx, ctx.sIdx, 'w', next);
   } else {
@@ -1445,10 +1477,14 @@ function applyQuickStep(delta) {
       s[ctx.field] = next;
       const L = s.rL ?? next, R = s.rR ?? next;
       s.r = Math.round((L + R) / 2);
+      if (s.done) { recalculateExercisePRs(blk.ex); syncBlockPrBadgesDom(ctx.bIdx); invalidatePrevCache(); }
+      markDayUpdated(currentDate, ctx.bIdx);
       persistState();
       offerPropagateIfRemaining(ctx.bIdx, ctx.sIdx, ctx.field, next);
     } else {
       s.r = next;
+      if (s.done) { recalculateExercisePRs(blk.ex); syncBlockPrBadgesDom(ctx.bIdx); invalidatePrevCache(); }
+      markDayUpdated(currentDate, ctx.bIdx);
       persistState();
       offerPropagateIfRemaining(ctx.bIdx, ctx.sIdx, 'r', next);
     }
@@ -1472,14 +1508,18 @@ function restoreUndoSnapshot() {
   if (!lastUndoSnapshot) return;
   const snap = lastUndoSnapshot;
   lastUndoSnapshot = null;
+  const affectedEx = new Set();
+  (state.workouts[snap.date] || []).forEach(b => { if (b?.ex) affectedEx.add(b.ex); });
+  snap.blocks.forEach(b => { if (b?.ex) affectedEx.add(b.ex); });
   if (snap.blocks.length) {
     state.workouts[snap.date] = snap.blocks;
     clearDeletion('workouts', snap.date);
-    markDayUpdated(snap.date);
+    markDayUpdated(snap.date, 'all');
   } else {
     delete state.workouts[snap.date];
     recordDeletion('workouts', snap.date);
   }
+  affectedEx.forEach(ex => recalculateExercisePRs(ex));
   invalidatePrevCache();
   persistState();
   renderAll();
@@ -1533,7 +1573,7 @@ function propagateSetFields(dt, bIdx, sIdx, fieldsObj) {
       n++;
     }
   });
-  markDayUpdated(dt);
+  markDayUpdated(dt, bIdx);
   persistState();
   renderWorkoutView();
   showToast(`Aplicado a ${n} serie${n===1?'':'s'} restante${n===1?'':'s'} ✓`);
@@ -1549,11 +1589,12 @@ function liveUpdateSetField(bIdx, sIdx, field, rawVal) {
   } else if (field === 'grade') {
     s.grade = String(rawVal || '').trim();
   }
-  markDayUpdated(currentDate);
+  markDayUpdated(currentDate, bIdx);
   persistState();
 }
 function commitSetField(bIdx, sIdx, field, rawVal) {
-  const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
+  const blk = state.workouts[currentDate]?.[bIdx];
+  const s = blk?.sets?.[sIdx];
   if (!s) return;
   let val = rawVal;
   if (field === 'w') {
@@ -1566,7 +1607,12 @@ function commitSetField(bIdx, sIdx, field, rawVal) {
     val = String(rawVal || '').trim();
     s.grade = val;
   }
-  markDayUpdated(currentDate);
+  if (s.done && (field === 'w' || field === 'r')) {
+    recalculateExercisePRs(blk.ex);
+    syncBlockPrBadgesDom(bIdx);
+    invalidatePrevCache();
+  }
+  markDayUpdated(currentDate, bIdx);
   persistState();
   if (field === 'w' || field === 'r') offerPropagateIfRemaining(bIdx, sIdx, field, val);
 }
@@ -1578,7 +1624,7 @@ function updateSetField(bIdx, sIdx, field, val, selectEl = null) {
     s.effScale = (val !== '' && val != null) ? (parseFloat(val) >= 6 ? 'RPE' : 'RIR') : '';
     if (selectEl) selectEl.classList.toggle('has-val', !!val);
   }
-  markDayUpdated(currentDate);
+  markDayUpdated(currentDate, bIdx);
   persistState();
 }
 function liveUpdateUniReps(bIdx, sIdx, side, val) {
@@ -1589,11 +1635,14 @@ function liveUpdateUniReps(bIdx, sIdx, side, val) {
   const n = val === '' ? null : parseInt(val, 10);
   s[side] = n;
   s.r = (s.rL != null && s.rR != null) ? Math.round((s.rL + s.rR) / 2) : (s.rL ?? s.rR ?? null);
-  markDayUpdated(currentDate);
+  markDayUpdated(currentDate, bIdx);
   persistState();
 }
 function commitUniReps(bIdx, sIdx, side, val) {
   liveUpdateUniReps(bIdx, sIdx, side, val);
+  const blk = state.workouts[currentDate]?.[bIdx];
+  const s = blk?.sets?.[sIdx];
+  if (s?.done) { recalculateExercisePRs(blk.ex); syncBlockPrBadgesDom(bIdx); invalidatePrevCache(); }
   const n = val === '' ? null : parseInt(val, 10);
   offerPropagateIfRemaining(bIdx, sIdx, side, n);
 }
@@ -1606,11 +1655,12 @@ function liveUpdateUniTime(bIdx, sIdx, side, val) {
   const formatted = trimmed === '' ? '' : secToFitNotesTime(parseSmartTimeInput(trimmed));
   s[side] = formatted;
   s.t = s.tL || s.tR || '';
-  markDayUpdated(currentDate);
+  markDayUpdated(currentDate, bIdx);
   persistState();
 }
 function updateUniTime(bIdx, sIdx, side, val, inputEl = null) {
-  const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
+  const blk = state.workouts[currentDate]?.[bIdx];
+  const s = blk?.sets?.[sIdx];
   if (!s) return;
   const other = side === 'tL' ? 'tR' : 'tL';
   if (s[other] == null && s.t) s[other] = s.t;
@@ -1619,7 +1669,8 @@ function updateUniTime(bIdx, sIdx, side, val, inputEl = null) {
   s[side] = formatted;
   s.t = s.tL || s.tR || '';
   if (inputEl) inputEl.value = formatted === '' ? '' : formatTimeForInput(formatted);
-  markDayUpdated(currentDate);
+  if (s.done) { recalculateExercisePRs(blk.ex); syncBlockPrBadgesDom(bIdx); invalidatePrevCache(); }
+  markDayUpdated(currentDate, bIdx);
   persistState();
   offerPropagateIfRemaining(bIdx, sIdx, side, formatted);
 }
@@ -1635,11 +1686,12 @@ function liveUpdateSetTime(bIdx, sIdx, val) {
     s.t = secToFitNotesTime(sec);
     updateInlineTimeUnit(bIdx, sIdx, sec);
   }
-  markDayUpdated(currentDate);
+  markDayUpdated(currentDate, bIdx);
   persistState();
 }
 function updateSetTime(bIdx, sIdx, val, inputEl = null) {
-  const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
+  const blk = state.workouts[currentDate]?.[bIdx];
+  const s = blk?.sets?.[sIdx];
   if (!s) return;
   const trimmed = String(val || '').trim();
   const sec = trimmed === '' ? 0 : parseSmartTimeInput(trimmed);
@@ -1647,15 +1699,20 @@ function updateSetTime(bIdx, sIdx, val, inputEl = null) {
   s.t = formatted;
   if (inputEl) inputEl.value = formatted === '' ? '' : formatTimeForInput(formatted);
   updateInlineTimeUnit(bIdx, sIdx, sec);
-  markDayUpdated(currentDate);
+  if (s.done) { recalculateExercisePRs(blk.ex); syncBlockPrBadgesDom(bIdx); invalidatePrevCache(); }
+  markDayUpdated(currentDate, bIdx);
   persistState();
   offerPropagateIfRemaining(bIdx, sIdx, 't', formatted);
 }
 function cycleSetType(bIdx, sIdx) {
-  const s = state.workouts[currentDate][bIdx].sets[sIdx];
+  const blk = state.workouts[currentDate]?.[bIdx];
+  const s = blk?.sets?.[sIdx];
+  if (!s) return;
   const tapOrder = ['E', 'W', 'D', 'M', 'F'];
   const idx = tapOrder.indexOf(s.st || 'E');
   s.st = tapOrder[(idx + 1) % tapOrder.length];
+  if (s.done) { recalculateExercisePRs(blk.ex); invalidatePrevCache(); }
+  markDayUpdated(currentDate, bIdx);
   persistState();
   renderWorkoutView();
   showToast(`Tipo: ${SET_TYPE_INFO[s.st].label}`);
@@ -1672,15 +1729,9 @@ function toggleSetDone(bIdx, sIdx, opts = {}) {
   if (s.done) {
     if (ph === 'sport') { const _cfg = state.exercises[block.ex] || {}; if (!isActivityTotalTimeBlock(_cfg, block)) startSportTurnIfNeeded(block, currentDate); }
     else startSessionClockIfNeeded(currentDate);
-
-    if (isMainLikePhase(ph) && (s.st || 'E') !== 'W') {
-      prHit = evaluateSetPR(block.ex, s, currentDate);
-      if (prHit) s.pr = prHit;
-      else delete s.pr;
-    }
-  } else {
-    delete s.pr;
   }
+  recalculateExercisePRs(block.ex);
+  if (s.done && s.pr) prHit = s.pr;
 
   invalidatePrevCache();
   persistState();
@@ -1695,7 +1746,7 @@ function toggleSetDone(bIdx, sIdx, opts = {}) {
     openPhaseForDate(currentDate, ph);
   }
 
-  markDayUpdated(currentDate);
+  markDayUpdated(currentDate, bIdx);
   if (!s.done && ph !== 'sport') {
     const dm = state.dayMeta?.[currentDate];
     const anyMainDone = dayBlocks.some(b => getBlockPhase(b) !== 'sport' && b.sets.some(x => x.done));
@@ -1786,7 +1837,7 @@ function addWarmupSetsToBlock(bIdx) {
   block.sets.unshift(wSet);
   block._expanded = true;
   openPhaseForDate(currentDate, getBlockPhase(block));
-  markDayUpdated(currentDate);
+  markDayUpdated(currentDate, bIdx);
   persistState();
   renderWorkoutView();
   showToast('+1 serie de aproximación (W) agregada al inicio ✓');
@@ -2075,12 +2126,14 @@ function removeBlock(bIdx) {
   const hasDone = block.sets.some(s => s.done);
   const doRemove = () => {
     saveUndoSnapshot(exName);
+    recordBlockDeletion(currentDate, block);
     state.workouts[currentDate].splice(bIdx, 1);
     normalizeSupersets(state.workouts[currentDate]);
     if (state.workouts[currentDate].length === 0) {
       delete state.workouts[currentDate];
       recordDeletion('workouts', currentDate);
     }
+    recalculateExercisePRs(exName);
     markDayUpdated(currentDate);
     invalidatePrevCache();
     persistState();

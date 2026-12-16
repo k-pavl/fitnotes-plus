@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.6 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.17.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -13,6 +13,7 @@ const LS_APPEARANCE_KEY = 'fitnotes_plus_appearance_v1';
 const IDB_NAME = 'FitNotesPlusDB';
 const IDB_STORE = 'state';
 const IDB_KEY = 'main';
+const IDB_BACKUP_KEY = 'backup_prev';
 
 // Categorías por defecto (versión limpia: 11 grupos musculares + Movilidad + Estiramiento; todas editables)
 const CAT_PALETTE = [
@@ -294,7 +295,14 @@ async function idbGet(key) {
   });
 }
 
+function isValidStateObject(st) {
+  return !!(st && typeof st === 'object' && st.exercises && typeof st.exercises === 'object' && st.workouts && typeof st.workouts === 'object' && st.schemaVersion);
+}
+
 async function idbSet(key, val) {
+  if (key === IDB_KEY && !isValidStateObject(val)) {
+    throw new Error('Blocked invalid state write to IndexedDB');
+  }
   const db = await openIDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction(IDB_STORE, 'readwrite');
@@ -302,6 +310,18 @@ async function idbSet(key, val) {
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
+}
+
+async function saveSafetyBackup(snapshot = state) {
+  if (!isValidStateObject(snapshot)) return;
+  try {
+    const copy = JSON.parse(JSON.stringify(snapshot));
+    copy._backupDate = todayISO();
+    copy._backupAt = Date.now();
+    await idbSet(IDB_BACKUP_KEY, copy);
+  } catch (e) {
+    console.warn('Safety backup skipped:', e);
+  }
 }
 
 function defaultSettings() {
@@ -314,6 +334,7 @@ function defaultSettings() {
     effortMode: 'RIR', // 'RIR' | 'RPE'
     sessionLimitMin: 0, // 0 = sin tope horario
     volumeTargets: {},
+    settingsUpdatedAt: 0,
     themeMode: 'dark', // 'dark' | 'light' | 'auto'
     contrastLevel: 'normal', // 'soft' | 'normal' | 'high'
     wakeLockEnabled: true,
@@ -401,9 +422,9 @@ function unpackSeed() {
 }
 
 function ensureDeletedMap(st = state) {
-  if (!st) return { workouts: {}, routines: {}, exercises: {}, categories: {}, bodyMetrics: {} };
+  if (!st) return { workouts: {}, blocks: {}, routines: {}, exercises: {}, categories: {}, bodyMetrics: {} };
   if (!st.deleted || typeof st.deleted !== 'object') st.deleted = {};
-  ['workouts', 'routines', 'exercises', 'categories', 'bodyMetrics'].forEach(k => {
+  ['workouts', 'blocks', 'routines', 'exercises', 'categories', 'bodyMetrics'].forEach(k => {
     if (!st.deleted[k] || typeof st.deleted[k] !== 'object') st.deleted[k] = {};
   });
   return st.deleted;
@@ -415,6 +436,21 @@ function recordDeletion(kind, key) {
 function clearDeletion(kind, key) {
   if (!key || !state?.deleted?.[kind]) return;
   delete state.deleted[kind][key];
+}
+function makeBlockId() {
+  return 'blk_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+}
+function recordBlockDeletion(dt, blk) {
+  if (!dt || !blk || !blk.id) return;
+  recordDeletion('blocks', `${dt}|${blk.id}`);
+}
+function clearBlockDeletion(dt, blk) {
+  if (!dt || !blk || !blk.id) return;
+  clearDeletion('blocks', `${dt}|${blk.id}`);
+}
+function markSettingsUpdated() {
+  if (!state?.settings) return;
+  state.settings.settingsUpdatedAt = Date.now();
 }
 function resolveRestSec(val, fallback = 90) {
   if (val === 0 || val === '0') return 0;
@@ -511,7 +547,15 @@ function migrateState(loaded) {
   Object.keys(loaded.workouts).forEach(dt => {
     const blocks = loaded.workouts[dt];
     if (!Array.isArray(blocks)) return;
+    const dayMetaTs = loaded.dayMeta?.[dt]?.updatedAt || 0;
+    const exOcc = {};
     blocks.forEach(b => {
+      if (!b.id) {
+        const occ = exOcc[b.ex] || 0;
+        exOcc[b.ex] = occ + 1;
+        b.id = `leg_${dt}_${b.ex}_${occ}`;
+      }
+      if (!b.updatedAt && dayMetaTs) b.updatedAt = dayMetaTs;
       if (!Array.isArray(b.sets)) b.sets = [];
       b.sets = b.sets.map(s => ({
         w: s.w !== undefined ? s.w : null,
@@ -760,11 +804,11 @@ function getPreviousCompleted(exName, beforeDate) {
   return null;
 }
 
-function getEffectiveLoad(setObj, exCfg, dateIso = null) {
+function getEffectiveLoad(setObj, exCfg, dateIso = null, st = state) {
   const rawW = Number(setObj?.w) || 0;
   const bwMode = getExBwMode(exCfg);
-  if (bwMode === 'weighted') return getBodyweightForDate(dateIso || todayISO()) + rawW;
-  if (bwMode === 'assisted') return Math.max(0, getBodyweightForDate(dateIso || todayISO()) - rawW);
+  if (bwMode === 'weighted') return getBodyweightForDate(dateIso || todayISO(), st) + rawW;
+  if (bwMode === 'assisted') return Math.max(0, getBodyweightForDate(dateIso || todayISO(), st) - rawW);
   return rawW;
 }
 
@@ -910,8 +954,8 @@ function getExMetrics(cfg) {
   return typeToMetrics(cfg.type || 'wr');
 }
 function getExDistUnit(cfg) { return (cfg && cfg.dUnit === 'km') ? 'km' : 'm'; }
-function getBodyMetricsForDate(iso) {
-  const list = state?.bodyMetrics;
+function getBodyMetricsForDate(iso, st = state) {
+  const list = st?.bodyMetrics;
   if (!Array.isArray(list) || !list.length) return null;
   const targetMs = parseISO(iso || todayISO()).getTime();
   let best = list[0];
@@ -926,10 +970,10 @@ function getBodyMetricsForDate(iso) {
   }
   return best || null;
 }
-function getBodyweightForDate(iso) {
-  const bm = getBodyMetricsForDate(iso);
+function getBodyweightForDate(iso, st = state) {
+  const bm = getBodyMetricsForDate(iso, st);
   if (bm && Number(bm.weight) > 0) return Number(bm.weight);
-  return Number(state?.settings?.bodyweightKg) || 70;
+  return Number(st?.settings?.bodyweightKg) || 70;
 }
 function shouldShowRir(block, cfg) {
   if (!isMainLikePhase(getBlockPhase(block))) return false;
@@ -998,73 +1042,103 @@ function isReadyToProgress(block, cfg, prev) {
   }
   return lastScale === 'RIR' ? numR >= 3 : numR <= 7;
 }
-function evaluateSetPR(exName, s, targetDate) {
-  if (!s || !s.done || (s.st || 'E') === 'W') return '';
-  const cfg = state.exercises[exName];
-  if (!cfg) return '';
+const EPLEY_MAX_REPS = 15;
+
+function recalculateExercisePRs(exName, st = state) {
+  if (!exName || !st?.workouts) return;
+  const cfg = st.exercises?.[exName];
+  if (!cfg) return;
   const m = getExMetrics(cfg);
-  let priorSessions = 0;
-  let bestE1rm = 0, bestLoad = 0, bestReps = 0, bestSec = 0, bestRepsAtLoad = 0;
+  const dates = Object.keys(st.workouts).sort();
 
-  const curLoad = m.w ? getEffectiveLoad(s, cfg, targetDate) : 0;
-  const curReps = Number(s.r) || 0;
-  const curSec = m.t ? parseTimeToSec(cfg.uni ? (s.tL || s.t) : s.t) : 0;
+  let priorDays = 0;
+  let bestLoad = 0, bestE1rm = 0, bestReps = 0, bestSec = 0;
+  const priorLoadReps = [];
 
-  const accPriorSet = (ps, dt) => {
-    if (m.w) {
-      const pl = getEffectiveLoad(ps, cfg, dt);
-      const pr = Number(ps.r) || 0;
-      const e1 = pr > 0 ? pl * (1 + pr / 30) : pl;
-      if (e1 > bestE1rm) bestE1rm = e1;
-      if (pl > bestLoad) bestLoad = pl;
-      if (pl >= curLoad - 0.01 && pr > bestRepsAtLoad) bestRepsAtLoad = pr;
-    } else if (m.r) {
-      const pr = Number(ps.r) || 0;
-      if (pr > bestReps) bestReps = pr;
-    } else if (m.t) {
-      const psec = parseTimeToSec(cfg.uni ? (ps.tL || ps.t) : ps.t);
-      if (psec > bestSec) bestSec = psec;
-    }
-  };
+  dates.forEach(dt => {
+    const blocks = st.workouts[dt];
+    if (!Array.isArray(blocks)) return;
+    const hadPriorDay = priorDays >= 1;
+    let dayHasEffective = false;
 
-  Object.keys(state.workouts).forEach(dt => {
-    if (dt > targetDate) return;
-    let foundPriorDay = false;
-    (state.workouts[dt] || []).forEach(b => {
-      if (b.ex !== exName) return;
-      b.sets.forEach(ps => {
-        if (ps === s) return;
-        if (!ps.done || (ps.st || 'E') === 'W') return;
-        if (dt < targetDate) foundPriorDay = true;
-        accPriorSet(ps, dt);
+    blocks.forEach(b => {
+      if (b.ex !== exName || !Array.isArray(b.sets)) return;
+      const isMain = isMainLikePhase(getBlockPhase(b, st));
+      b.sets.forEach(s => {
+        if (!s.done || (s.st || 'E') === 'W') {
+          if (s.pr) delete s.pr;
+          return;
+        }
+        dayHasEffective = true;
+        let prTag = '';
+        if (isMain && hadPriorDay) {
+          if (m.w) {
+            const curLoad = getEffectiveLoad(s, cfg, dt, st);
+            const curReps = Number(s.r) || 0;
+            const curE1rm = (curReps > 0 && curReps <= EPLEY_MAX_REPS) ? curLoad * (1 + curReps / 30) : 0;
+            let bestRepsAtLoad = 0;
+            for (let i = 0; i < priorLoadReps.length; i++) {
+              if (priorLoadReps[i].l >= curLoad - 0.01 && priorLoadReps[i].r > bestRepsAtLoad) {
+                bestRepsAtLoad = priorLoadReps[i].r;
+              }
+            }
+            if (curLoad > bestLoad + 0.01 && bestLoad > 0) prTag = 'Carga';
+            else if (curE1rm > bestE1rm * 1.005 && bestE1rm > 0) prTag = '1RM';
+            else if (curReps > bestRepsAtLoad && bestRepsAtLoad > 0) prTag = 'Reps';
+          } else if (m.r) {
+            const curReps = Number(s.r) || 0;
+            if (curReps > bestReps && bestReps > 0) prTag = 'Reps';
+          } else if (m.t) {
+            const curSec = parseTimeToSec(cfg.uni ? (s.tL || s.t) : s.t);
+            if (curSec > bestSec && bestSec > 0) prTag = 'Tiempo';
+          }
+        }
+        if (prTag) s.pr = prTag;
+        else delete s.pr;
+
+        if (m.w) {
+          const pl = getEffectiveLoad(s, cfg, dt, st);
+          const pr = Number(s.r) || 0;
+          if (pl > bestLoad) bestLoad = pl;
+          if (pr > 0 && pr <= EPLEY_MAX_REPS) {
+            const e1 = pl * (1 + pr / 30);
+            if (e1 > bestE1rm) bestE1rm = e1;
+          }
+          if (pl > 0 || pr > 0) priorLoadReps.push({ l: pl, r: pr });
+        } else if (m.r) {
+          const pr = Number(s.r) || 0;
+          if (pr > bestReps) bestReps = pr;
+        } else if (m.t) {
+          const psec = parseTimeToSec(cfg.uni ? (s.tL || s.t) : s.t);
+          if (psec > bestSec) bestSec = psec;
+        }
       });
     });
-    if (foundPriorDay) priorSessions++;
-  });
 
-  if (priorSessions < 1) return '';
-  if (m.w) {
-    const curE1rm = curReps > 0 ? curLoad * (1 + curReps / 30) : curLoad;
-    if (curLoad > bestLoad + 0.01 && bestLoad > 0) return 'Carga';
-    if (curE1rm > bestE1rm * 1.005 && bestE1rm > 0) return '1RM';
-    if (curReps > bestRepsAtLoad && bestRepsAtLoad > 0) return 'Reps';
-  } else if (m.r) {
-    if (curReps > bestReps && bestReps > 0) return 'Reps';
-  } else if (m.t) {
-    if (curSec > bestSec && bestSec > 0) return 'Tiempo';
-  }
-  return '';
+    if (dayHasEffective) priorDays++;
+  });
+}
+
+function recalculateAllExercisePRs(st = state) {
+  if (!st?.workouts) return;
+  const exNames = new Set();
+  Object.values(st.workouts).forEach(bs => {
+    if (!Array.isArray(bs)) return;
+    bs.forEach(b => { if (b?.ex) exNames.add(b.ex); });
+  });
+  exNames.forEach(ex => recalculateExercisePRs(ex, st));
 }
 function getExBwMode(cfg) {
   if (!cfg) return 'none';
   if (cfg.bwMode) return cfg.bwMode;
   return cfg.bw ? 'weighted' : 'none';
 }
-function getBlockPhase(block) {
+function getBlockPhase(block, st = state) {
   if (block && block.phase && PHASE_META[block.phase]) return block.phase;
-  const cfg = state.exercises[block?.ex];
+  const cfg = st?.exercises?.[block?.ex];
   if (cfg && cfg.defaultPhase && PHASE_META[cfg.defaultPhase]) return cfg.defaultPhase;
-  const catObj = cfg ? getCatObj(cfg.cat) : null;
+  const cats = (st && Array.isArray(st.categories) && st.categories.length) ? st.categories : defaultCategories();
+  const catObj = cfg ? cats.find(c => c.name === cfg.cat) : null;
   if (catObj && catObj.defaultPhase && PHASE_META[catObj.defaultPhase]) return catObj.defaultPhase;
   if (cfg && (cfg.cat === 'Escalada' || cfg.cat === 'Natación')) return 'sport';
   if (cfg && cfg.cat === 'Movilidad') return 'warmup';
@@ -1078,12 +1152,12 @@ function getBlockRestSec(block) {
   return resolveRestSec(state.settings.defaultRestSec, 90);
 }
 function isClimbingEx(cfg, block) {
-  const n = (block?.ex || cfg?.name || '').toLowerCase();
-  return cfg?.cat === 'Escalada' || n.includes('escalad') || n.includes('boulder');
+  const c = cfg || (block?.ex ? state?.exercises?.[block.ex] : null);
+  return c?.cat === 'Escalada';
 }
 function isSwimmingEx(cfg, block) {
-  const n = (block?.ex || cfg?.name || '').toLowerCase();
-  return cfg?.cat === 'Natación' || n.includes('nataci') || n.includes('crol') || n.includes('pileta');
+  const c = cfg || (block?.ex ? state?.exercises?.[block.ex] : null);
+  return c?.cat === 'Natación';
 }
 function isActivityTotalTimeBlock(cfg, block) {
   return isSwimmingEx(cfg, block) || isClimbingEx(cfg, block);
@@ -1384,7 +1458,9 @@ async function confirmApplyDrivePull(doMerge = true) {
   const p = _pendingDrivePull;
   _pendingDrivePull = null;
   if (!p || !p.remote) { closeModal(); return; }
+  await saveSafetyBackup(state);
   state = doMerge ? mergeStates(state, p.remote) : migrateState(p.remote);
+  recalculateAllExercisePRs(state);
   if (p.fileId) state.settings.driveJsonId = p.fileId;
   hasDrivePendingChanges = false;
   await idbSet(IDB_KEY, state);
@@ -1435,18 +1511,43 @@ function renderAll() {
 
 /* -------------------- Boot Sequence -------------------- */
 async function boot() {
+  let recoveredFromBackup = false;
   try {
     const saved = await idbGet(IDB_KEY);
-    if (saved && saved.exercises && saved.schemaVersion) {
+    if (isValidStateObject(saved)) {
       state = migrateState(saved);
+      try {
+        const prevBk = await idbGet(IDB_BACKUP_KEY);
+        if (!prevBk || prevBk._backupDate !== todayISO()) {
+          saveSafetyBackup(state);
+        }
+      } catch (bkErr) {}
     } else {
-      state = unpackSeed();
-      await idbSet(IDB_KEY, state);
-      saveLocalMeta();
+      const bk = await idbGet(IDB_BACKUP_KEY).catch(() => null);
+      if (isValidStateObject(bk)) {
+        state = migrateState(bk);
+        recoveredFromBackup = true;
+        await idbSet(IDB_KEY, state);
+        saveLocalMeta();
+      } else {
+        state = unpackSeed();
+        await idbSet(IDB_KEY, state);
+        saveLocalMeta();
+      }
     }
   } catch (e) {
     console.error('Boot IDB fallback:', e);
-    state = unpackSeed();
+    try {
+      const bk = await idbGet(IDB_BACKUP_KEY);
+      if (isValidStateObject(bk)) {
+        state = migrateState(bk);
+        recoveredFromBackup = true;
+      } else {
+        state = unpackSeed();
+      }
+    } catch (e2) {
+      state = unpackSeed();
+    }
   }
 
   // Always open on TODAY's date, regardless of whether exercises are scheduled
@@ -1464,6 +1565,7 @@ async function boot() {
   updateSyncBadge();
   applyWakeLock();
   renderAll();
+  if (recoveredFromBackup) showToast('Datos recuperados desde respaldo interno ✓', null, 4500);
 
   // Register Service Worker if hosted over HTTPS / localhost
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

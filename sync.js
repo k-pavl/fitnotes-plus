@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.6 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.17.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -18,38 +18,38 @@ function renderSettingsView() {
               <div class="field-lbl">Escala de esfuerzo</div>
               <button class="help-q-btn" onclick="openEffortHelpModal()" title="Diferencia entre RIR y RPE">?</button>
             </div>
-            <select onchange="state.settings.effortMode=this.value;persistState();renderWorkoutView();">
+            <select onchange="state.settings.effortMode=this.value;markSettingsUpdated();persistState();renderWorkoutView();">
               <option value="RIR" ${s.effortMode==='RIR'?'selected':''}>RIR</option>
               <option value="RPE" ${s.effortMode==='RPE'?'selected':''}>RPE</option>
             </select>
           </div>
           <div class="field-row">
             <div class="field-lbl">Tope de sesión (min · 0 = sin tope)</div>
-            <input type="number" class="num-in" value="${s.sessionLimitMin || 0}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';persistState(false);tickSessionClock();" />
+            <input type="number" class="num-in" value="${s.sessionLimitMin || 0}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';markSettingsUpdated();persistState();tickSessionClock();" />
           </div>
           <div class="field-row">
             <div class="field-lbl">Descanso por defecto (seg)</div>
-            <input type="number" class="num-in" value="${s.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);persistState();" />
+            <input type="number" class="num-in" value="${s.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);markSettingsUpdated();persistState();" />
           </div>
           <div class="field-row">
             <div class="field-lbl">Aviso extra al pasarse (seg)</div>
-            <input type="number" class="num-in" value="${s.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);persistState();" />
+            <input type="number" class="num-in" value="${s.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);markSettingsUpdated();persistState();" />
           </div>
           <div class="field-row">
             <div class="field-lbl">Preparación temporizador (seg)</div>
-            <input type="number" class="num-in" value="${s.exPrepSec ?? 5}" onchange="state.settings.exPrepSec=Math.max(0,+this.value||0);persistState(false);" />
+            <input type="number" class="num-in" value="${s.exPrepSec ?? 5}" onchange="state.settings.exPrepSec=Math.max(0,+this.value||0);markSettingsUpdated();persistState();" />
           </div>
           <div class="field-row">
             <div class="field-lbl">Cambio de lado unilateral (seg)</div>
-            <input type="number" class="num-in" value="${s.uniSwitchSec ?? 5}" onchange="state.settings.uniSwitchSec=Math.max(0,+this.value||0);persistState(false);" />
+            <input type="number" class="num-in" value="${s.uniSwitchSec ?? 5}" onchange="state.settings.uniSwitchSec=Math.max(0,+this.value||0);markSettingsUpdated();persistState();" />
           </div>
           <div class="field-row">
             <div class="field-lbl">Dividir en secciones</div>
-            <button class="switch ${s.groupWarmupStretch?'on':''}" onclick="state.settings.groupWarmupStretch=!state.settings.groupWarmupStretch;persistState();renderSettingsView();renderWorkoutView();"></button>
+            <button class="switch ${s.groupWarmupStretch?'on':''}" onclick="state.settings.groupWarmupStretch=!state.settings.groupWarmupStretch;markSettingsUpdated();persistState();renderSettingsView();renderWorkoutView();"></button>
           </div>
           <div class="field-row">
             <div class="field-lbl">Encadenar descanso tras temporizador</div>
-            <button class="switch ${s.chainRestAfterExTimer?'on':''}" onclick="state.settings.chainRestAfterExTimer=!state.settings.chainRestAfterExTimer;persistState(false);renderSettingsView();"></button>
+            <button class="switch ${s.chainRestAfterExTimer?'on':''}" onclick="state.settings.chainRestAfterExTimer=!state.settings.chainRestAfterExTimer;markSettingsUpdated();persistState();renderSettingsView();"></button>
           </div>
         </div>
 
@@ -144,7 +144,7 @@ function renderSettingsView() {
         </div>
       </div>
       <div class="version-foot">
-        FitNotes+ v2.16.6 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+        FitNotes+ v2.17.0 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
       </div>
     `;
   }
@@ -166,6 +166,18 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.17.0',
+      items: [
+        'Sincronización granular con Google Drive: cada ejercicio tiene ID propio, marca de tiempo y tombstone de borrado; si editás pesas en el celular y natación o notas en la PC el mismo día, ambos bloques se combinan sin pisarse.',
+        'Preferencias de entrenamiento sincronizadas (metas semanales de músculos, descansos, peso base, RIR/RPE) manteniendo tema, contraste, atenuación y pantalla encendida locales por dispositivo; token OAuth solo en sessionStorage.',
+        'PRs consistentes y reactivos: se recalculan automáticamente al editar peso, reps, tiempo, tipo W/E o borrar series/sesiones (sin dejar trofeos falsos ni perder marcas) y se aplica tope de 15 repeticiones al 1RM estimado (Epley).',
+        'CSV limpio para Excel: ActivityTotalTime se exporta únicamente en la primera fila de cada bloque de Natación o Escalada para evitar multiplicar duraciones al sumar.',
+        'Detección de Natación y Escalada exclusivamente por categoría (se eliminan reglas por palabras en el nombre del ejercicio).',
+        'Diagnóstico sin datos inventados: ya no rellena sesiones sin tiempo con 60 o 120 minutos ficticios; suma solo minutos reales e indica aparte cuántas sesiones no tenían tiempo cargado.',
+        'Service Worker en modo stale-while-revalidate (apertura instantánea desde caché incluso sin señal en el gimnasio) y respaldo de seguridad interno automático en IndexedDB con recuperación automática.'
+      ]
+    },
     {
       v: 'v2.16.6',
       items: [
@@ -438,7 +450,7 @@ function buildCSVString() {
           bmWeightCol,
           bmMmeCol,
           bmFatCol,
-          actTotCol
+          sIdx === 0 ? actTotCol : ''
         ];
         lines.push(row.map(csvEsc).join(','));
       });
@@ -484,7 +496,9 @@ function restoreBackupJSON(input) {
         confirmLabel: 'Restaurar respaldo',
         danger: true,
         onConfirm: async () => {
+          await saveSafetyBackup(state);
           state = migrateState(parsed);
+          recalculateAllExercisePRs(state);
           await idbSet(IDB_KEY, state);
           saveLocalMeta();
           invalidatePrevCache();
@@ -513,9 +527,10 @@ const SS_TOKEN_KEY = 'fitnotes_plus_gdrive_tok_v1';
 let lastDriveLog = '';
 let activeDriveAbort = null;
 
-// Restore short-lived token (~1h) across PWA reloads so Google doesn't ask again within the hour
+// Restore short-lived token (~1h) from sessionStorage only (never persisted in localStorage)
 try {
-  const cachedTok = JSON.parse(localStorage.getItem(SS_TOKEN_KEY) || sessionStorage.getItem(SS_TOKEN_KEY) || 'null');
+  localStorage.removeItem(SS_TOKEN_KEY);
+  const cachedTok = JSON.parse(sessionStorage.getItem(SS_TOKEN_KEY) || 'null');
   if (cachedTok && cachedTok.tok && cachedTok.exp > Date.now() + 60000) {
     driveToken = cachedTok.tok;
     driveTokenExp = cachedTok.exp;
@@ -625,7 +640,7 @@ async function ensureDriveToken(interactive = true) {
           }
           driveToken = resp.access_token;
           driveTokenExp = Date.now() + (resp.expires_in || 3500) * 1000;
-          try { const _p = JSON.stringify({ tok: driveToken, exp: driveTokenExp }); localStorage.setItem(SS_TOKEN_KEY, _p); sessionStorage.setItem(SS_TOKEN_KEY, _p); } catch (e) {}
+          try { sessionStorage.setItem(SS_TOKEN_KEY, JSON.stringify({ tok: driveToken, exp: driveTokenExp })); } catch (e) {}
           finish(true, driveToken);
         },
         error_callback: err => {
@@ -675,6 +690,7 @@ function serializeStateCompact(st) {
   Object.keys(st.workouts || {}).forEach(dt => {
     compactWorkouts[dt] = st.workouts[dt].map(b => {
       const cb = {
+        id: b.id || makeBlockId(),
         ex: b.ex,
         sets: b.sets.map(s => {
           const cs = {};
@@ -707,6 +723,7 @@ function serializeStateCompact(st) {
       if (b.startTs) cb.startTs = b.startTs;
       if (b.endTs) cb.endTs = b.endTs;
       if (b.totalTime) cb.totalTime = b.totalTime;
+      if (b.updatedAt) cb.updatedAt = b.updatedAt;
       return cb;
     });
   });
@@ -1050,9 +1067,28 @@ function mergeStates(localSt, remoteRaw) {
   const rem = migrateState(JSON.parse(JSON.stringify(remoteRaw)));
   const merged = { ...loc, updatedAt: Math.max(loc.updatedAt || 0, rem.updatedAt || 0) };
 
-  // Merge deletion tombstones (keep newest timestamp per key, prune > 180 days)
+  // Selective settings merge: keep appearance/device & Drive keys local per device, sync training prefs
+  const mergedSettings = { ...loc.settings };
+  const lSetTs = Number(loc.settings?.settingsUpdatedAt) || 0;
+  const rSetTs = Number(rem.settings?.settingsUpdatedAt) || 0;
+  const syncedPrefKeys = [
+    'bodyweightKg', 'defaultRestSec', 'overtimeGraceSec', 'exPrepSec',
+    'uniSwitchSec', 'effortMode', 'sessionLimitMin', 'chainRestAfterExTimer', 'groupWarmupStretch'
+  ];
+  if (rSetTs > lSetTs) {
+    syncedPrefKeys.forEach(k => {
+      if (rem.settings[k] !== undefined) mergedSettings[k] = rem.settings[k];
+    });
+    mergedSettings.volumeTargets = { ...(rem.settings.volumeTargets || {}) };
+    mergedSettings.settingsUpdatedAt = rSetTs;
+  } else if (lSetTs === 0 && rSetTs === 0) {
+    mergedSettings.volumeTargets = { ...(rem.settings.volumeTargets || {}), ...(loc.settings.volumeTargets || {}) };
+  }
+  merged.settings = mergedSettings;
+
+  // Merge deletion tombstones (including block-level tombstones; prune > 180 days)
   const pruneCutoff = Date.now() - 180 * 86400000;
-  const mergedDel = { workouts: {}, routines: {}, exercises: {}, categories: {}, bodyMetrics: {} };
+  const mergedDel = { workouts: {}, blocks: {}, routines: {}, exercises: {}, categories: {}, bodyMetrics: {} };
   const locDel = ensureDeletedMap(loc);
   const remDel = ensureDeletedMap(rem);
   Object.keys(mergedDel).forEach(kind => {
@@ -1064,33 +1100,59 @@ function mergeStates(localSt, remoteRaw) {
   });
   merged.deleted = mergedDel;
 
-  // Merge workouts & dayMeta by date (respecting tombstones)
+  // Granular block-level workout merge per date (never drops one device's exercises when both edited the same day)
   const allDates = new Set([...Object.keys(loc.workouts || {}), ...Object.keys(rem.workouts || {})]);
   merged.workouts = {};
   merged.dayMeta = { ...(rem.dayMeta || {}), ...(loc.dayMeta || {}) };
   allDates.forEach(dt => {
-    const lb = loc.workouts?.[dt];
-    const rb = rem.workouts?.[dt];
+    const lbArr = Array.isArray(loc.workouts?.[dt]) ? loc.workouts[dt] : [];
+    const rbArr = Array.isArray(rem.workouts?.[dt]) ? rem.workouts[dt] : [];
     const lm = loc.dayMeta?.[dt] || {};
     const rm = rem.dayMeta?.[dt] || {};
-    const lTs = lm.updatedAt || 0;
-    const rTs = rm.updatedAt || 0;
-    const delTs = mergedDel.workouts[dt] || 0;
+    const lDayTs = lm.updatedAt || 0;
+    const rDayTs = rm.updatedAt || 0;
+    const dayDelTs = mergedDel.workouts[dt] || 0;
 
-    if (lb && !rb) {
-      if (delTs > lTs) { delete merged.dayMeta[dt]; return; }
-      merged.workouts[dt] = lb; merged.dayMeta[dt] = lm;
-    } else if (rb && !lb) {
-      if (delTs > rTs) { delete merged.dayMeta[dt]; return; }
-      merged.workouts[dt] = rb; merged.dayMeta[dt] = rm;
-    } else if (lb && rb) {
-      const bestTs = Math.max(lTs, rTs);
-      if (delTs > bestTs) { delete merged.dayMeta[dt]; return; }
-      const lDone = lb.reduce((a, b) => a + b.sets.filter(s => s.done).length, 0);
-      const rDone = rb.reduce((a, b) => a + b.sets.filter(s => s.done).length, 0);
-      const pickRemote = rTs > lTs || (rTs === lTs && rDone > lDone);
-      merged.workouts[dt] = pickRemote ? rb : lb;
-      merged.dayMeta[dt] = pickRemote ? { ...lm, ...rm } : { ...rm, ...lm };
+    const locMap = new Map();
+    const remMap = new Map();
+    const orderedIds = [];
+    lbArr.forEach(b => { if (b?.id) { locMap.set(b.id, b); orderedIds.push(b.id); } });
+    rbArr.forEach(b => { if (b?.id) { remMap.set(b.id, b); if (!locMap.has(b.id)) orderedIds.push(b.id); } });
+
+    const outBlocks = [];
+    orderedIds.forEach(id => {
+      const lb = locMap.get(id) || null;
+      const rb = remMap.get(id) || null;
+      const blkDelTs = Math.max(mergedDel.blocks[`${dt}|${id}`] || 0, dayDelTs);
+      const lTs = lb ? (lb.updatedAt || lDayTs || 0) : 0;
+      const rTs = rb ? (rb.updatedAt || rDayTs || 0) : 0;
+      if (blkDelTs > Math.max(lTs, rTs)) return;
+      if (lb && !rb) {
+        outBlocks.push(lb);
+      } else if (rb && !lb) {
+        outBlocks.push(rb);
+      } else if (lb && rb) {
+        const lDone = lb.sets.filter(s => s.done).length;
+        const rDone = rb.sets.filter(s => s.done).length;
+        const pickRemote = rTs > lTs || (rTs === lTs && rDone > lDone);
+        outBlocks.push(pickRemote ? rb : lb);
+      }
+    });
+
+    if (outBlocks.length) {
+      if (typeof normalizeSupersets === 'function') normalizeSupersets(outBlocks);
+      merged.workouts[dt] = outBlocks;
+      const newerMeta = rDayTs > lDayTs ? { ...lm, ...rm } : { ...rm, ...lm };
+      if (!newerMeta.note && (lm.note || rm.note)) newerMeta.note = rDayTs > lDayTs ? (rm.note || lm.note) : (lm.note || rm.note);
+      if (!newerMeta.sessionStartTs && (lm.sessionStartTs || rm.sessionStartTs)) {
+        const src = lm.sessionStartTs ? lm : rm;
+        newerMeta.sessionStartTs = src.sessionStartTs;
+        if (src.sessionEndTs) newerMeta.sessionEndTs = src.sessionEndTs;
+      }
+      newerMeta.updatedAt = Math.max(lDayTs, rDayTs);
+      merged.dayMeta[dt] = newerMeta;
+    } else {
+      delete merged.dayMeta[dt];
     }
   });
 

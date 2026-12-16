@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.6 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.17.0 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -38,16 +38,21 @@ function updateSetDetailProp(bIdx, sIdx, field, rawVal, reopen = false) {
 function deleteSet(bIdx, sIdx) {
   const b = state.workouts[currentDate]?.[bIdx];
   if (!b) return;
+  const exName = b.ex;
   saveUndoSnapshot(`Serie ${sIdx + 1}`);
   b.sets.splice(sIdx, 1);
   if (!b.sets.length) {
+    recordBlockDeletion(currentDate, b);
     state.workouts[currentDate].splice(bIdx, 1);
     normalizeSupersets(state.workouts[currentDate]);
+  } else {
+    markDayUpdated(currentDate, bIdx);
   }
   if (state.workouts[currentDate] && !state.workouts[currentDate].length) {
     delete state.workouts[currentDate];
     recordDeletion('workouts', currentDate);
   }
+  recalculateExercisePRs(exName);
   markDayUpdated(currentDate);
   invalidatePrevCache();
   persistState();
@@ -515,18 +520,21 @@ function filterSwapList(q) {
 }
 function applySmartSwap(bIdx, newExName) {
   const block = state.workouts[currentDate][bIdx];
+  const oldExName = block.ex;
   const oldCount = block.sets.length;
   const prev = getPreviousCompleted(newExName, currentDate);
   block.ex = newExName;
   if (prev && prev.sets.length) {
     block.sets = Array.from({ length: oldCount }, (_, i) => {
       const ref = prev.sets[Math.min(i, prev.sets.length - 1)];
-      return { ...ref, done: false };
+      return { ...ref, done: false, pr: '' };
     });
   } else {
-    block.sets = block.sets.map(s => ({ ...s, w: 0, done: false }));
+    block.sets = block.sets.map(s => ({ ...s, w: 0, done: false, pr: '' }));
   }
-  markDayUpdated(currentDate);
+  recalculateExercisePRs(oldExName);
+  recalculateExercisePRs(newExName);
+  markDayUpdated(currentDate, bIdx);
   persistState();
   closeModal();
   renderAll();
@@ -627,7 +635,7 @@ function addExerciseToDay(exName, explicitPhase = null) {
   const sets = prev
     ? prev.sets.map(s => ({ ...s, done: false }))
     : [makeDefaultSetForType(cfg)];
-  arr.push({ ex: exName, phase, rest: resolveRestSec(cfg.rest, 90), sets });
+  arr.push({ id: makeBlockId(), updatedAt: Date.now(), ex: exName, phase, rest: resolveRestSec(cfg.rest, 90), sets });
   openPhaseForDate(currentDate, phase);
   markDayUpdated(currentDate);
   persistState();
@@ -850,6 +858,8 @@ function pullPendingIntoExtras(srcDate, chosenIdxs) {
     const pendSets = b.sets.filter(s => !s.done);
     const setsToCopy = pendSets.length ? pendSets : b.sets;
     dest.push({
+      id: makeBlockId(),
+      updatedAt: Date.now(),
       ex: b.ex,
       phase: 'extras',
       rest: b.rest != null ? b.rest : null,
@@ -910,6 +920,8 @@ function loadRoutineToDate(rtId, forceLatest, chosenIdxs = null) {
 
     const validSS = (it.ss && ssCounts[it.ss] >= 2) ? ssRemap[it.ss] : null;
     arr.push({
+      id: makeBlockId(),
+      updatedAt: Date.now(),
       ex: it.ex,
       phase: it.phase || null,
       rest: resolveRestSec(it.rest, resolveRestSec(cfg.rest, 90)),
@@ -1304,6 +1316,8 @@ function pullDayIntoCurrent(srcDate, chosenIdxs = null) {
   src.forEach(b => {
     const validSS = (b.ss && ssCounts[b.ss] >= 2) ? ssRemap[b.ss] : null;
     dest.push({
+      id: makeBlockId(),
+      updatedAt: Date.now(),
       ex: b.ex,
       phase: b.phase || null,
       rest: b.rest != null ? b.rest : null,

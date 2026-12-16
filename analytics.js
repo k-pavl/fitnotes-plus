@@ -1,4 +1,4 @@
-/* FitNotes+ v2.16.6 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.17.0 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;
@@ -625,7 +625,7 @@ function computeDiagnosticsData(weeksBack = 8) {
   });
 
   const d7 = addDaysISO(today, -6);
-  let pullGripSets = 0, pushShoulderSets = 0, climbMin = 0, swimMin = 0, swimM = 0;
+  let pullGripSets = 0, pushShoulderSets = 0, climbMin = 0, swimMin = 0, swimM = 0, climbUntimed = 0, swimUntimed = 0;
   Object.keys(state.workouts).filter(d => d >= d7 && d <= today).forEach(dt => {
     (state.workouts[dt] || []).forEach(b => {
       const cfg = state.exercises[b.ex] || {};
@@ -634,15 +634,23 @@ function computeDiagnosticsData(weeksBack = 8) {
       if (!doneS.length) return;
       if (ph === 'sport' || isClimbingEx(cfg, b) || isSwimmingEx(cfg, b)) {
         const actMin = getBlockActivityMinutes(b, cfg);
-        if (actMin > 0) {
-          if (isClimbingEx(cfg, b)) climbMin += actMin;
-          else if (isSwimmingEx(cfg, b)) { swimMin += actMin; doneS.forEach(s => { swimM += (Number(s.d) || 0); }); }
-        } else {
-          doneS.forEach(s => {
-            const mins = Math.round(parseTimeToSec(s.t) / 60);
-            if (isClimbingEx(cfg, b)) climbMin += (mins || 120);
-            else if (isSwimmingEx(cfg, b)) { swimMin += (mins || 60); swimM += (Number(s.d) || 0); }
-          });
+        if (isClimbingEx(cfg, b)) {
+          if (actMin > 0) climbMin += actMin;
+          else {
+            let sumSetMin = 0;
+            doneS.forEach(s => { sumSetMin += Math.round(parseTimeToSec(s.t) / 60); });
+            if (sumSetMin > 0) climbMin += sumSetMin;
+            else climbUntimed++;
+          }
+        } else if (isSwimmingEx(cfg, b)) {
+          doneS.forEach(s => { swimM += (Number(s.d) || 0); });
+          if (actMin > 0) swimMin += actMin;
+          else {
+            let sumSetMin = 0;
+            doneS.forEach(s => { sumSetMin += Math.round(parseTimeToSec(s.t) / 60); });
+            if (sumSetMin > 0) swimMin += sumSetMin;
+            else swimUntimed++;
+          }
         }
       } else if (isMainLikePhase(ph)) {
         const workN = doneS.filter(s => (s.st || 'E') !== 'W').length;
@@ -690,7 +698,7 @@ function computeDiagnosticsData(weeksBack = 8) {
       routineDurations,
       slots: Object.values(slotStats).filter(x => x.sessions > 0)
     },
-    cross: { pullGripSets, pushShoulderSets, climbMin, swimMin, swimM },
+    cross: { pullGripSets, pushShoulderSets, climbMin, swimMin, swimM, climbUntimed, swimUntimed },
     contextCross: {
       pullAfterClimbPlan,
       pullAfterClimbPct: pullAfterClimbPlan ? Math.round((pullAfterClimbDone / pullAfterClimbPlan) * 100) : null,
@@ -733,7 +741,7 @@ function copyDiagnosticSummary() {
     sc.slots.length ? `• Por franja horaria: ${sc.slots.map(s => `${s.label}: ${s.sessions} ${s.sessions===1?'sesión':'sesiones'} (${s.planned?Math.round(s.done/s.planned*100):0}%)`).join(' | ')}` : '',
     lastBm ? `• Composición corporal (${formatDateDMY4(lastBm.date)}): Peso ${fmtDec(lastBm.weight, 1)} kg${lastBm.mme!=null?` · MME ${fmtDec(lastBm.mme, 1)} kg`:''}${lastBm.fatPct!=null?` · Grasa ${fmtDec(lastBm.fatPct, 1)}%`:''}` : '',
     `• Volumen fraccional semana actual: ${volMuscles.map(m => `${m} ${fmtDec(vol7[m], 1)}`).join(', ')}`,
-    `• Carga 7d: Tirón/Agarre ${diag.cross.pullGripSets} series + Escalada ${diag.cross.climbMin} min | Empuje/Hombros ${diag.cross.pushShoulderSets} series + Natación ${diag.cross.swimMin} min (${diag.cross.swimM} m)`,
+    `• Carga 7d: Tirón/Agarre ${diag.cross.pullGripSets} series + Escalada ${diag.cross.climbMin} min${diag.cross.climbUntimed?` (+${diag.cross.climbUntimed} sin tiempo)`:''} | Empuje/Hombros ${diag.cross.pushShoulderSets} series + Natación ${diag.cross.swimMin} min (${diag.cross.swimM} m)${diag.cross.swimUntimed?` (+${diag.cross.swimUntimed} sin tiempo)`:''}`,
     diag.skippedRanking.length ? `• Ejercicios más salteados (sin imprevistos): ${diag.skippedRanking.slice(0, 6).map(x => `${x.ex} (${x.skipped} pendientes · ${x.pct}% · máx ${x.topDow}${x.reasonTxt?' · '+x.reasonTxt:''})`).join('; ')}` : `• Ejercicios salteados: ninguno`,
     diag.imprevisto.blocks ? `• Interrupciones por imprevisto (aparte): ${diag.imprevisto.days} día(s), ${diag.imprevisto.blocks} ${diag.imprevisto.blocks===1?'ejercicio':'ejercicios'} (${diag.imprevisto.sets} series)` : '',
     diag.readyUp.length ? `• Listos para subir carga: ${diag.readyUp.map(x => `${x.ex} (${x.lastBrief} · ${x.effTxt})`).join('; ')}` : '',
@@ -863,6 +871,7 @@ function editMuscleVolumeTarget(muscleName) {
       if (!state.settings.volumeTargets) state.settings.volumeTargets = {};
       if (!val || val <= 0) delete state.settings.volumeTargets[muscleName];
       else state.settings.volumeTargets[muscleName] = Math.round(val * 10) / 10;
+      markSettingsUpdated();
       persistState();
       renderAnalyticsView();
       showToast(val && val > 0 ? `Meta de ${muscleName}: ${fmtDec(val)} series/sem ✓` : `Meta de ${muscleName} quitada`);
@@ -1416,7 +1425,7 @@ function renderAnalyticsBodyTab() {
             <div class="field-lbl">Peso corporal base (kg)</div>
             <div class="field-help">Se usa si una fecha no tiene pesaje registrado</div>
           </div>
-          <input type="text" inputmode="decimal" class="num-in" value="${esc(fmtDec(state.settings.bodyweightKg, 1))}" onchange="const v=parseDec(this.value);if(v&&v>20){state.settings.bodyweightKg=v;this.value=fmtDec(v,1);persistState();renderWorkoutView();showToast('Peso base guardado ✓');}" />
+          <input type="text" inputmode="decimal" class="num-in" value="${esc(fmtDec(state.settings.bodyweightKg, 1))}" onchange="const v=parseDec(this.value);if(v&&v>20){state.settings.bodyweightKg=v;markSettingsUpdated();this.value=fmtDec(v,1);persistState();renderWorkoutView();showToast('Peso base guardado ✓');}" />
         </div>
         ${latest ? `
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center">
@@ -1629,8 +1638,8 @@ function renderAnalyticsDiagnosticsTab() {
       <div class="card">
         <div class="card-title"><span class="card-title-l">${svgIcon('cross_context', 16)} Fatiga y Cruces de Contexto</span></div>
         <div style="font-size:12px;line-height:1.55">
-          <div>• <strong>7d Tirón/Agarre:</strong> ${diag.cross.pullGripSets} series + <strong>${diag.cross.climbMin} min</strong> escalada ${gripHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
-          <div style="margin-top:4px">• <strong>7d Empuje/Hombros:</strong> ${diag.cross.pushShoulderSets} series + <strong>${diag.cross.swimMin} min</strong> natación (${diag.cross.swimM} m) ${shoulderHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
+          <div>• <strong>7d Tirón/Agarre:</strong> ${diag.cross.pullGripSets} series + <strong>${diag.cross.climbMin} min</strong> escalada${diag.cross.climbUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.climbUntimed} sin tiempo)</span>` : ''} ${gripHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
+          <div style="margin-top:4px">• <strong>7d Empuje/Hombros:</strong> ${diag.cross.pushShoulderSets} series + <strong>${diag.cross.swimMin} min</strong> natación (${diag.cross.swimM} m)${diag.cross.swimUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.swimUntimed} sin tiempo)</span>` : ''} ${shoulderHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
           ${cc.pullAfterClimbPlan >= 3 ? `<div style="margin-top:6px;color:var(--muted)">• <strong>Tirón al día siguiente de escalar:</strong> ${cc.pullAfterClimbPct}% cumplido vs ${cc.pullNormalPct ?? '—'}% días normales.</div>` : ''}
           ${cc.swimDayPlanSets >= 4 ? `<div style="margin-top:4px;color:var(--muted)">• <strong>Series salteadas en días con natación:</strong> ${cc.swimDaySkipPct}% vs ${cc.gymOnlySkipPct ?? '—'}% días solo gym.</div>` : ''}
         </div>
