@@ -1,4 +1,4 @@
-/* FitNotes+ v2.18.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.19.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -339,6 +339,7 @@ function defaultSettings() {
     contrastLevel: 'normal', // 'soft' | 'normal' | 'high'
     wakeLockEnabled: true,
     oledDimOpacity: 0.22,
+    oledWeightStep: 2.5,
     soundEnabled: true,
     vibrateEnabled: true,
     restNotifyEnabled: false,
@@ -352,7 +353,9 @@ function defaultSettings() {
     driveJsonId: '',
     lastDriveSync: null,
     lastWeeklyBackupWeek: '',
-    lastWeeklyBackupTs: null
+    lastWeeklyBackupTs: null,
+    lastBackupDate: '',
+    lastBackupTs: null
   };
 }
 
@@ -635,6 +638,11 @@ function parseISO(s) {
 }
 function toISO(d) {
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function daysBetweenISO(fromIso, toIso) {
+  if (!fromIso || !toIso) return 999;
+  const a = parseISO(fromIso), b = parseISO(toIso);
+  return Math.round((b.getTime() - a.getTime()) / 86400000);
 }
 function addDaysISO(iso, delta) {
   const d = parseISO(iso);

@@ -1,4 +1,4 @@
-/* FitNotes+ v2.18.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.19.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -129,7 +129,7 @@ function renderSettingsView() {
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
             <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">${svgIcon('cloud', 14)} Subir ahora</button>
             <button class="chip-btn" onclick="connectAndSyncDrive('pull')">${svgIcon('download', 14)} Traer</button>
-            <button class="chip-btn" onclick="openDriveSnapshotsModal()">${svgIcon('backup', 14)} Snapshots</button>
+            <button class="chip-btn" onclick="openDriveSnapshotsModal()">${svgIcon('backup', 14)} Backups</button>
             <button class="chip-btn red" onclick="resetDriveSyncLock()">↻ Destrabar</button>
           </div>
           ${lastDriveLog ? `<div id="driveStatusBox" style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:11px;color:var(--muted)">${esc(lastDriveLog)}</div>` : '<div id="driveStatusBox" style="display:none"></div>'}
@@ -152,7 +152,7 @@ function renderSettingsView() {
         </div>
       </div>
       <div class="version-foot">
-        FitNotes+ v2.18.0 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+        FitNotes+ v2.19.0 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
       </div>
     `;
   }
@@ -174,6 +174,17 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.19.0',
+      items: [
+        'Backups automáticos en Google Drive cada 3 días conservando las últimas 6 copias; al abrir Backups destaca el último por defecto arriba con fecha y hora exactas y ofrece los anteriores en una lista desplegable.',
+        '↩ Deshacer ampliado (guardando también horarios y metadatos del día): ahora protege cargar rutina, copiar día, traer Pendientes a Extras, reemplazar ejercicio y editar o borrar horarios de sesión.',
+        'Diagnóstico calibrado a tu historial real: compara los últimos 7 días contra tu promedio semanal previo (últimas 6–7 semanas) en Tirón/Escalada y Empuje/Natación, mostrando el promedio al lado de cada dato.',
+        'Tipografía secundaria más legible (piso subido a 11,5–12 px en ayudas, calendario, tarjetas y diagnósticos sin alterar las filas de carga de 1 línea).',
+        'Menos modales encadenados: cambio de sección integrado en chips dentro del menú ⋮ y menú unificado de superserie con + Serie por integrante y cambio de sección inline.',
+        'Modo entrenamiento (OLED): control compacto de peso [− | ±2,5 | +] en la misma fila que permite rotar el salto entre 1,25, 2,5 y 5 kg tocando el valor central.'
+      ]
+    },
     {
       v: 'v2.18.0',
       items: [
@@ -523,7 +534,7 @@ async function checkAppUpdateNow() {
       await Promise.all(keys.map(k => caches.delete(k)));
     }
     const url = new URL(location.href);
-    url.searchParams.set('v', '2.18.0_' + Date.now());
+    url.searchParams.set('v', '2.19.0_' + Date.now());
     location.replace(url.toString());
   } catch (e) {
     location.reload();
@@ -955,37 +966,35 @@ async function driveUploadText(name, content, mime, token, cachedIdKey, folderId
   }
 }
 
-const DRIVE_WEEKLY_PREFIX = 'FitNotesPlus_Weekly_';
-const DRIVE_WEEKLY_KEEP = 4;
+const DRIVE_BACKUP_PREFIX = 'FitNotesPlus_Backup_';
+const DRIVE_WEEKLY_PREFIX = 'FitNotesPlus_Weekly_'; // legacy read compatibility
+const DRIVE_BACKUP_INTERVAL_DAYS = 3;
+const DRIVE_BACKUP_KEEP = 6;
 
-function getISOWeekKey(d = new Date()) {
-  const dt = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-  const dayNum = dt.getUTCDay() || 7;
-  dt.setUTCDate(dt.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(dt.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil((((dt - yearStart) / 86400000) + 1) / 7);
-  return `${dt.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
-}
-
-async function driveListWeeklySnapshots(token, folderId = '') {
-  let qRaw = `name contains '${DRIVE_WEEKLY_PREFIX}' and trashed=false`;
+async function driveListBackups(token, folderId = '') {
+  let qRaw = `(name contains '${DRIVE_BACKUP_PREFIX}' or name contains '${DRIVE_WEEKLY_PREFIX}') and trashed=false`;
   if (folderId) qRaw += ` and '${folderId}' in parents`;
   const q = encodeURIComponent(qRaw);
-  const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=name desc&fields=files(id,name,modifiedTime,size)`, {
+  const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime,size)`, {
     headers: { Authorization: 'Bearer ' + token }
   }, 15000);
-  if (r.status === 401) handleDriveAuthExpired('Snapshots');
+  if (r.status === 401) handleDriveAuthExpired('Backups');
   if (!r.ok) return [];
   const j = await r.json().catch(() => ({}));
-  return (j.files || []).filter(f => f.name && f.name.startsWith(DRIVE_WEEKLY_PREFIX));
+  return (j.files || [])
+    .filter(f => f.name && (f.name.startsWith(DRIVE_BACKUP_PREFIX) || f.name.startsWith(DRIVE_WEEKLY_PREFIX)))
+    .sort((a, b) => (new Date(b.modifiedTime || 0).getTime()) - (new Date(a.modifiedTime || 0).getTime()));
 }
 
-async function runDriveWeeklySnapshot(token, folderId, jsonStr, weekKey) {
-  const snapName = `${DRIVE_WEEKLY_PREFIX}${weekKey}.json`;
+async function runDrivePeriodicBackup(token, folderId, jsonStr) {
+  const now = new Date();
+  const iso = todayISO();
+  const hhmm = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+  const snapName = `${DRIVE_BACKUP_PREFIX}${iso}_${hhmm}.json`;
   await driveUploadText(snapName, jsonStr, 'application/json', token, '', folderId);
-  const snaps = await driveListWeeklySnapshots(token, folderId);
-  if (snaps.length > DRIVE_WEEKLY_KEEP) {
-    const stale = snaps.slice(DRIVE_WEEKLY_KEEP);
+  const snaps = await driveListBackups(token, folderId);
+  if (snaps.length > DRIVE_BACKUP_KEEP) {
+    const stale = snaps.slice(DRIVE_BACKUP_KEEP);
     await Promise.all(stale.map(f =>
       fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${f.id}`, {
         method: 'PATCH',
@@ -994,8 +1003,10 @@ async function runDriveWeeklySnapshot(token, folderId, jsonStr, weekKey) {
       }, 12000).catch(() => {})
     ));
   }
-  state.settings.lastWeeklyBackupWeek = weekKey;
-  state.settings.lastWeeklyBackupTs = Date.now();
+  state.settings.lastBackupDate = iso;
+  state.settings.lastBackupTs = now.getTime();
+  state.settings.lastWeeklyBackupTs = now.getTime();
+  return iso;
 }
 
 async function openDriveSnapshotsModal() {
@@ -1012,30 +1023,63 @@ async function openDriveSnapshotsModal() {
   try {
     const token = await ensureDriveToken(true);
     const folderId = await driveEnsureFolder(token);
-    const snaps = await driveListWeeklySnapshots(token, folderId);
-    openModal('Snapshots semanales (Drive)', `
+    const snaps = await driveListBackups(token, folderId);
+
+    const fmtSnapMeta = (f) => {
+      const kb = f.size ? `${Math.round(Number(f.size) / 1024)} KB` : '';
+      const dtTxt = f.modifiedTime ? formatDateTimeAR(new Date(f.modifiedTime).getTime()) : f.name.replace('.json', '');
+      const isLegacy = f.name.startsWith(DRIVE_WEEKLY_PREFIX);
+      return { kb, dtTxt, isLegacy };
+    };
+
+    let bodyHtml = `
       <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
-        Copias automáticas rotativas en <strong>Drive/${DRIVE_FOLDER_NAME}</strong> (se conservan las últimas ${DRIVE_WEEKLY_KEEP} semanas).
+        Copias automáticas cada <strong>${DRIVE_BACKUP_INTERVAL_DAYS} días</strong> en <strong>Drive/${DRIVE_FOLDER_NAME}</strong> (se conservan las últimas ${DRIVE_BACKUP_KEEP}).
       </div>
-      ${snaps.length ? snaps.map(f => {
-        const kb = f.size ? `${Math.round(Number(f.size) / 1024)} KB` : '';
-        const dtTxt = f.modifiedTime ? formatDateTimeAR(new Date(f.modifiedTime).getTime()) : '';
-        const wkLbl = f.name.replace(DRIVE_WEEKLY_PREFIX, '').replace('.json', '');
-        return `
-          <div class="list-item">
-            <div style="min-width:0;flex:1">
-              <div style="font-weight:700;font-size:13px">${esc(wkLbl)}</div>
-              <div style="font-size:11px;color:var(--muted)">${esc(dtTxt)}${kb ? ` · ${kb}` : ''}</div>
+    `;
+
+    if (snaps.length) {
+      const latest = snaps[0];
+      const lm = fmtSnapMeta(latest);
+      const older = snaps.slice(1);
+      bodyHtml += `
+        <div class="drive-latest-card">
+          <div class="drive-latest-badge">Último backup (por defecto)</div>
+          <div class="drive-latest-dt">${esc(lm.dtTxt)}</div>
+          <div class="drive-latest-meta">${lm.kb ? `${lm.kb}` : 'Copia completa'}${lm.isLegacy ? ' · semanal anterior' : ''}</div>
+          <button class="chip-btn green" style="width:100%;justify-content:center;padding:10px;margin-top:9px" onclick="restoreDriveSnapshot(${jsArg(latest.id)}, ${jsArg(lm.dtTxt)})">${svgIcon('backup', 15)} Restaurar último</button>
+        </div>
+      `;
+      if (older.length) {
+        bodyHtml += `
+          <details class="drive-prev-details">
+            <summary>Ver backups anteriores (${older.length})</summary>
+            <div class="drive-prev-list">
+              ${older.map(f => {
+                const fm = fmtSnapMeta(f);
+                return `
+                  <div class="list-item" style="margin-bottom:0">
+                    <div style="min-width:0;flex:1">
+                      <div style="font-weight:700;font-size:12.5px">${esc(fm.dtTxt)}</div>
+                      <div style="font-size:11.5px;color:var(--muted)">${fm.kb || 'Copia completa'}${fm.isLegacy ? ' · semanal' : ''}</div>
+                    </div>
+                    <button class="chip-btn blue" onclick="restoreDriveSnapshot(${jsArg(f.id)}, ${jsArg(fm.dtTxt)})">Restaurar</button>
+                  </div>
+                `;
+              }).join('')}
             </div>
-            <button class="chip-btn blue" onclick="restoreDriveSnapshot(${jsArg(f.id)}, ${jsArg(wkLbl)})">Restaurar</button>
-          </div>
+          </details>
         `;
-      }).join('') : '<div class="empty-state">Todavía no hay snapshots semanales en Drive. Se genera el primero al tocar <strong>Subir ahora</strong>.</div>'}
-    `, { icon: 'backup' });
+      }
+    } else {
+      bodyHtml += '<div class="empty-state">Todavía no hay backups automáticos en Drive. Se genera el primero al tocar <strong>Subir ahora</strong>.</div>';
+    }
+
+    openModal('Backups en Drive', bodyHtml, { icon: 'backup' });
     updateSyncBadge('ok', 'Drive OK');
   } catch (e) {
     updateSyncBadge('err', 'Sin sync');
-    showToast(e?.message || 'Error consultando snapshots');
+    showToast(e?.message || 'Error consultando backups');
   } finally {
     driveSyncBusy = false;
   }
@@ -1050,18 +1094,18 @@ async function restoreDriveSnapshot(fileId, label) {
     const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
       headers: { Authorization: 'Bearer ' + token }
     }, 25000);
-    if (r.status === 401) handleDriveAuthExpired('Snapshots');
-    if (!r.ok) throw new Error(`Error leyendo snapshot (${r.status})`);
+    if (r.status === 401) handleDriveAuthExpired('Backups');
+    if (!r.ok) throw new Error(`Error leyendo backup (${r.status})`);
     const remote = await r.json();
     const days = Object.keys(remote?.workouts || {}).length;
     let sets = 0;
     Object.values(remote?.workouts || {}).forEach(bs => bs.forEach(b => sets += (b.sets || []).length));
     _pendingDrivePull = { remote, fileId: null };
-    openModal(`Restaurar snapshot ${label}`, `
+    openModal('Restaurar backup de Drive', `
       <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:12px">
-        <div style="font-weight:800;font-size:12.5px;color:var(--ink-blue);margin-bottom:4px">Snapshot semanal ${esc(label)}</div>
+        <div style="font-weight:800;font-size:13px;color:var(--ink-blue);margin-bottom:4px">Backup · ${esc(label)}</div>
         <div style="font-size:12px;color:var(--muted)">
-          Fecha de copia: <strong>${esc(remote?.updatedAt ? formatDateTimeAR(remote.updatedAt) : 'Desconocida')}</strong><br/>
+          Última edición guardada: <strong>${esc(remote?.updatedAt ? formatDateTimeAR(remote.updatedAt) : label)}</strong><br/>
           ${days} días · ${sets.toLocaleString('es-AR')} series · ${(remote?.routines || []).length} rutinas
         </div>
       </div>
@@ -1073,7 +1117,7 @@ async function restoreDriveSnapshot(fileId, label) {
     updateSyncBadge('ok', 'Drive OK');
   } catch (e) {
     updateSyncBadge('err', 'Sin sync');
-    showToast(e?.message || 'Error abriendo snapshot');
+    showToast(e?.message || 'Error abriendo backup');
   } finally {
     driveSyncBusy = false;
   }
@@ -1097,13 +1141,15 @@ async function syncPushToDrive(interactive = false) {
       driveUploadText('FitNotesPlus_State.json', jsonStr, 'application/json', token, 'driveJsonId', folderId)
     ]);
     let weeklyNote = '';
-    const curWeek = getISOWeekKey();
-    if (state.settings.lastWeeklyBackupWeek !== curWeek) {
+    const today = todayISO();
+    const lastBkDate = state.settings.lastBackupDate
+      || (state.settings.lastWeeklyBackupTs ? toISO(new Date(state.settings.lastWeeklyBackupTs)) : '');
+    if (!lastBkDate || daysBetweenISO(lastBkDate, today) >= DRIVE_BACKUP_INTERVAL_DAYS) {
       try {
-        await runDriveWeeklySnapshot(token, folderId, jsonStr, curWeek);
-        weeklyNote = ` + snapshot ${curWeek}`;
+        await runDrivePeriodicBackup(token, folderId, jsonStr);
+        weeklyNote = ` + backup ${formatDateDM(today)}`;
       } catch (snapErr) {
-        console.warn('Weekly snapshot skipped:', snapErr);
+        console.warn('Periodic backup skipped:', snapErr);
       }
     }
     state.settings.lastDriveSync = Date.now();

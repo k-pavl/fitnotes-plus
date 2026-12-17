@@ -1,4 +1,4 @@
-/* FitNotes+ v2.18.0 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.19.0 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -145,6 +145,18 @@ function oledSetRir(bIdx, sIdx, val) {
   updateOledSleepDisplay();
   renderWorkoutView();
 }
+const OLED_WEIGHT_STEPS = [1.25, 2.5, 5];
+function getOledWeightStep() {
+  const v = Number(state?.settings?.oledWeightStep);
+  return OLED_WEIGHT_STEPS.includes(v) ? v : 2.5;
+}
+function cycleOledWeightStep() {
+  const cur = getOledWeightStep();
+  const next = OLED_WEIGHT_STEPS[(OLED_WEIGHT_STEPS.indexOf(cur) + 1) % OLED_WEIGHT_STEPS.length];
+  state.settings.oledWeightStep = next;
+  persistState(false);
+  updateOledSleepDisplay();
+}
 function renderOledEditRow(bIdx, sIdx) {
   const row = document.getElementById('sleepEditRow');
   if (!row) return;
@@ -156,7 +168,8 @@ function renderOledEditRow(bIdx, sIdx) {
   const showRir = shouldShowRir(blk, cfg);
   if (!m.w && !m.r && !showRir) { row.classList.remove('open'); row.innerHTML = ''; delete row.dataset.editKey; return; }
   const effMode = state.settings.effortMode || 'RIR';
-  const targetKey = `${currentDate}|${bIdx}|${sIdx}|${effMode}|${m.w?1:0}|${m.r?1:0}|${showRir?1:0}`;
+  const wStep = getOledWeightStep();
+  const targetKey = `${currentDate}|${bIdx}|${sIdx}|${effMode}|${wStep}|${m.w?1:0}|${m.r?1:0}|${showRir?1:0}`;
   if (row.dataset.editKey === targetKey && row.classList.contains('open')) {
     const sel = row.querySelector('select.sleep-ed-sel');
     if (sel && document.activeElement !== sel) {
@@ -168,8 +181,7 @@ function renderOledEditRow(bIdx, sIdx) {
   const rirOpts = effMode === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '10', '9', '8', '7', '6'];
   let h = '';
   if (m.w) {
-    h += `<button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'w',-2.5)">−2,5kg</button>`;
-    h += `<button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'w',2.5)">+2,5kg</button>`;
+    h += `<div class="sleep-w-grp"><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'w',-${wStep})" aria-label="Restar peso">−</button><button class="sleep-ed-btn step-mid" onclick="cycleOledWeightStep()" title="Tocá para cambiar salto (1,25 / 2,5 / 5 kg)">±${esc(fmtDec(wStep))}</button><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'w',${wStep})" aria-label="Sumar peso">+</button></div>`;
   }
   if (m.r) {
     h += `<button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'r',-1)">−1r</button>`;
@@ -1240,13 +1252,28 @@ function openEditSessionTimesModal(iso = currentDate) {
       <input type="number" class="num-in" value="${lim}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';persistState(false);renderSessionBar();" />
     </div>
     <div style="display:flex;gap:8px;margin-top:12px">
-      ${dm.sessionStartTs ? `<button class="chip-btn red" onclick="const d=state.dayMeta['${iso}'];if(d){delete d.sessionStartTs;delete d.sessionEndTs;}persistState();closeModal();renderSessionBar();showToast('Horario borrado');">Reiniciar</button>` : ''}
+      ${dm.sessionStartTs ? `<button class="chip-btn red" onclick="clearSessionTimes('${iso}')">Reiniciar</button>` : ''}
       <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="saveSessionTimes('${iso}')">Guardar ✓</button>
     </div>
   `, { icon: 'clock' });
 }
 
+function clearSessionTimes(iso) {
+  saveUndoSnapshot('Horario de sesión', iso);
+  const d = state.dayMeta?.[iso];
+  if (d) {
+    delete d.sessionStartTs;
+    delete d.sessionEndTs;
+    d.updatedAt = Date.now();
+  }
+  persistState();
+  closeModal();
+  renderAll();
+  showToast('Horario borrado', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
+}
+
 function saveSessionTimes(iso) {
+  saveUndoSnapshot('Horario de sesión', iso);
   const dm = ensureDayMeta(iso);
   const sv = document.getElementById('sessStartIn')?.value || '';
   const ev = document.getElementById('sessEndIn')?.value || '';
@@ -1255,10 +1282,11 @@ function saveSessionTimes(iso) {
   if (sTs && eTs && eTs < sTs) eTs += 86400000;
   if (sTs) dm.sessionStartTs = sTs; else delete dm.sessionStartTs;
   if (eTs) dm.sessionEndTs = eTs; else delete dm.sessionEndTs;
+  dm.updatedAt = Date.now();
   persistState();
   closeModal();
-  renderSessionBar();
-  showToast('Horario de sesión guardado ✓');
+  renderAll();
+  showToast('Horario guardado ✓', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
 }
 
 /* ---- Guided Session Closing (checks ONLY main session: warmup, main, cooldown; excludes sport) ---- */

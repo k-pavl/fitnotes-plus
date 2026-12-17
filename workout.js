@@ -1,4 +1,4 @@
-/* FitNotes+ v2.18.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.19.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -323,28 +323,29 @@ function renderPhaseSection(pKey, indices, blocks) {
   return out;
 }
 
-function openPhasePickerModal(bIdx) {
-  const block = (state.workouts[currentDate] || [])[bIdx];
-  if (!block) return;
-  const cur = getBlockPhase(block);
-  openModal(`Sección · ${block.ex}`, `
-    <div style="display:flex;flex-direction:column;gap:8px">
-      ${PHASE_LIST.map(p => {
-        const pm = PHASE_META[p];
-        return `<button class="list-item" style="width:100%;border-left:4px solid ${pm.color};${cur===p?'border-color:'+pm.color+';background:var(--surface3)':''}" onclick="setBlockPhase(${bIdx},'${p}')">
-          <span style="font-weight:700;display:inline-flex;align-items:center;gap:7px">${phaseIcon(p, 15)}<span>${pm.label}</span></span>
-          <span style="font-size:12px;color:${cur===p?'var(--green)':'var(--muted)'}">${cur===p?'✓ Actual':'Mover acá ›'}</span>
-        </button>`;
-      }).join('')}
+function renderInlinePhaseChips(curPhase, mode, targetVal) {
+  return `
+    <div class="phase-chips-box">
+      <div class="phase-chips-lbl">Sección</div>
+      <div class="phase-chips-inline">
+        ${PHASE_LIST.map(p => {
+          const pm = PHASE_META[p];
+          const active = curPhase === p;
+          const attr = mode === 'ss'
+            ? `onclick="setSupersetPhase(${jsArg(targetVal)},'${p}')"`
+            : `onclick="setBlockPhase(${Number(targetVal)},'${p}')"`;
+          return `<button class="phase-chip-btn ${active ? 'active' : ''}" style="--ph-col:${pm.color}" ${attr}>${phaseIcon(p, 13)}<span>${pm.label}</span></button>`;
+        }).join('')}
+      </div>
     </div>
-  `);
+  `;
 }
 function setBlockPhase(bIdx, phase) {
   const block = (state.workouts[currentDate] || [])[bIdx];
   if (!block) return;
   block.phase = phase;
   openPhaseForDate(currentDate, phase);
-  markDayUpdated(currentDate);
+  markDayUpdated(currentDate, bIdx);
   persistState();
   closeModal();
   renderWorkoutView();
@@ -532,10 +533,7 @@ function openCardActionsModal(bIdx) {
         <span>${svgIcon('link', 15)} Armar superserie</span>
         <span style="color:var(--muted)">›</span>
       </button>
-      <button class="menu-sheet-btn" onclick="openPhasePickerModal(${bIdx})">
-        <span>${phaseIcon(ph, 15)} Cambiar de sección (${pm.label})</span>
-        <span style="color:var(--muted)">›</span>
-      </button>
+      ${renderInlinePhaseChips(ph, 'block', bIdx)}
     `}
     ${isMainLikePhase(ph) ? `
       <button class="menu-sheet-btn" onclick="closeModal();addWarmupSetsToBlock(${bIdx});">
@@ -651,48 +649,30 @@ function addRoundToSuperset(ssKey) {
   showToast(`+1 ronda agregada a Superserie ${ssKey} ✓`);
 }
 
-function openSupersetAddSetMenu(ssKey) {
-  const blocks = state.workouts[currentDate] || [];
-  const idxs = blocks.map((b, i) => b.ss === ssKey ? i : -1).filter(i => i >= 0);
-  openModal(`Superserie ${ssKey} · Agregar serie`, `
-    ${idxs.map(bIdx => `
-      <div class="list-item">
-        <div style="font-weight:700;font-size:13px;min-width:0;flex:1">${esc(blocks[bIdx].ex)}</div>
-        <div style="display:flex;gap:5px">
-          <button class="chip-btn blue" style="padding:5px 8px;font-size:11px" onclick="closeModal();addSetToBlock(${bIdx});">+ Serie</button>
-        </div>
-      </div>
-    `).join('')}
-  `, { icon: 'link', iconColor: getSupersetColor(ssKey) });
-}
-
 function openSupersetGroupMenu(ssKey) {
   const blocks = state.workouts[currentDate] || [];
   const idxs = blocks.map((b, i) => b.ss === ssKey ? i : -1).filter(i => i >= 0);
   if (!idxs.length) return;
   const col = getSupersetColor(ssKey);
   const ph = getBlockPhase(blocks[idxs[0]]);
-  const pm = PHASE_META[ph];
   openModal(`Superserie ${ssKey}`, `
     <div style="margin-bottom:10px">
-      <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:5px">Orden interno (${idxs.length} ejercicios)</div>
+      <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:5px">Integrantes y orden (${idxs.length})</div>
       ${idxs.map((bIdx, pos) => `
         <div class="list-item ss-ord-item" data-sspos="${pos}" style="border-left:3px solid ${col};padding:8px 10px;gap:8px">
           <div style="min-width:0;flex:1">
             <div style="font-weight:700;font-size:13px">${esc(ssKey)}${pos + 1} · ${esc(blocks[bIdx].ex)}</div>
-            <div style="font-size:11px;color:var(--muted)">${blocks[bIdx].sets.length} series</div>
+            <div style="font-size:11.5px;color:var(--muted)">${blocks[bIdx].sets.length} series</div>
           </div>
+          <button class="chip-btn blue" style="padding:5px 8px;font-size:11.5px;flex-shrink:0" onclick="closeModal();addSetToBlock(${bIdx});">+ Serie</button>
           <button class="drag-handle" onpointerdown="startSupersetMemberDrag(event, ${jsArg(ssKey)}, ${pos})" title="Arrastrar para reordenar">≡</button>
         </div>
       `).join('')}
     </div>
+    ${renderInlinePhaseChips(ph, 'ss', ssKey)}
     <button class="menu-sheet-btn" style="border-color:rgba(16,185,129,.45);color:var(--ink-green)" onclick="openSupersetAddMemberModal(${jsArg(ssKey)})">
       <span>+ Sumar ejercicio (del catálogo o del día)</span>
       <span>›</span>
-    </button>
-    <button class="menu-sheet-btn" onclick="openSupersetPhasePickerModal(${jsArg(ssKey)})">
-      <span>${phaseIcon(ph, 15)} Mover superserie de sección (${pm.label})</span>
-      <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="dissolveSuperset(${jsArg(ssKey)})">
       <span>${svgIcon('unlink', 15)} Desarmar superserie (dejar sueltos)</span>
@@ -768,24 +748,6 @@ function addCatalogExToSuperset(exName, ssKey) {
   closeModal();
   renderAll();
   showToast(`"${exName}" sumado a Superserie ${ssKey} ✓`);
-}
-
-function openSupersetPhasePickerModal(ssKey) {
-  const blocks = state.workouts[currentDate] || [];
-  const first = blocks.find(b => b.ss === ssKey);
-  if (!first) return;
-  const cur = getBlockPhase(first);
-  openModal(`Mover Superserie ${ssKey}`, `
-    <div style="display:flex;flex-direction:column;gap:8px">
-      ${PHASE_LIST.map(p => {
-        const pm = PHASE_META[p];
-        return `<button class="list-item" style="width:100%;border-left:4px solid ${pm.color};${cur===p?'border-color:'+pm.color+';background:var(--surface3)':''}" onclick="setSupersetPhase(${jsArg(ssKey)},'${p}')">
-          <span style="font-weight:700;display:inline-flex;align-items:center;gap:7px">${phaseIcon(p, 15)}<span>${pm.label}</span></span>
-          <span style="font-size:12px;color:${cur===p?'var(--green)':'var(--muted)'}">${cur===p?'✓ Actual':'Mover acá ›'}</span>
-        </button>`;
-      }).join('')}
-    </div>
-  `, { key: `ssPhase_${ssKey}` });
 }
 
 function setSupersetPhase(ssKey, phase) {
@@ -1165,7 +1127,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
       <div class="ex-foot">
         <div style="display:flex;gap:5px;align-items:center" class="lock-guard">
           <button class="add-set-btn" onclick="addRoundToSuperset(${jsArg(ssKey)})">+ Ronda</button>
-          <button class="sm-link" onclick="openSupersetAddSetMenu(${jsArg(ssKey)})">+ Serie</button>
+          <button class="sm-link" onclick="openSupersetGroupMenu(${jsArg(ssKey)})">+ Serie</button>
         </div>
         <div class="ex-foot-right">
           ${restSec > 0 ? `<button class="sm-link lock-guard" onclick="startRestTimer(${restSec},${jsArg(dayBlocks[lastIdx].ex)},${lastIdx},false)">${svgIcon('stopwatch', 13)} Descanso</button>` : ''}
@@ -1557,10 +1519,11 @@ function ensureDay(dt) {
   clearDeletion('workouts', dt);
   return state.workouts[dt];
 }
-function saveUndoSnapshot(label) {
+function saveUndoSnapshot(label, iso = currentDate) {
   lastUndoSnapshot = {
-    date: currentDate,
-    blocks: JSON.parse(JSON.stringify(state.workouts[currentDate] || [])),
+    date: iso,
+    blocks: JSON.parse(JSON.stringify(state.workouts[iso] || [])),
+    dayMeta: state.dayMeta?.[iso] ? JSON.parse(JSON.stringify(state.dayMeta[iso])) : null,
     label
   };
 }
@@ -1574,11 +1537,18 @@ function restoreUndoSnapshot() {
   if (snap.blocks.length) {
     state.workouts[snap.date] = snap.blocks;
     clearDeletion('workouts', snap.date);
-    markDayUpdated(snap.date, 'all');
   } else {
     delete state.workouts[snap.date];
     recordDeletion('workouts', snap.date);
   }
+  if (!state.dayMeta) state.dayMeta = {};
+  if (snap.dayMeta) {
+    state.dayMeta[snap.date] = snap.dayMeta;
+  } else {
+    delete state.dayMeta[snap.date];
+  }
+  if (snap.blocks.length) markDayUpdated(snap.date, 'all');
+  else if (state.dayMeta[snap.date]) state.dayMeta[snap.date].updatedAt = Date.now();
   affectedEx.forEach(ex => recalculateExercisePRs(ex));
   invalidatePrevCache();
   persistState();

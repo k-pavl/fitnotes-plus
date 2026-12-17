@@ -1,4 +1,4 @@
-/* FitNotes+ v2.17.0 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.19.0 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -521,6 +521,7 @@ function filterSwapList(q) {
 function applySmartSwap(bIdx, newExName) {
   const block = state.workouts[currentDate][bIdx];
   const oldExName = block.ex;
+  saveUndoSnapshot(`Reemplazo ${oldExName}`);
   const oldCount = block.sets.length;
   const prev = getPreviousCompleted(newExName, currentDate);
   block.ex = newExName;
@@ -538,7 +539,7 @@ function applySmartSwap(bIdx, newExName) {
   persistState();
   closeModal();
   renderAll();
-  showToast(`Reemplazado por ${newExName}`);
+  showToast(`Reemplazado por ${newExName}`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
 }
 
 /* -------------------- Add Exercise, Routines & Copy Day -------------------- */
@@ -851,6 +852,7 @@ function pullPendingIntoExtras(srcDate, chosenIdxs) {
   const rawSrc = state.workouts[srcDate] || [];
   const selected = rawSrc.filter((_, idx) => chosenIdxs.has(idx));
   if (!selected.length) return;
+  saveUndoSnapshot('Pendientes a Extras');
   const dest = ensureDay(currentDate);
   const { ssCounts, ssRemap } = buildSupersetRemap(selected, dest);
   selected.forEach(b => {
@@ -872,7 +874,7 @@ function pullPendingIntoExtras(srcDate, chosenIdxs) {
   persistState();
   closeModal();
   renderAll();
-  showToast(`${selected.length} ${selected.length===1?'ejercicio cargado':'ejercicios cargados'} en Extras desde ${formatDateDMY4(srcDate)} ✓`);
+  showToast(`${selected.length} ${selected.length===1?'ejercicio cargado':'ejercicios cargados'} en Extras ✓`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
 }
 
 function loadRoutineToDate(rtId, forceLatest, chosenIdxs = null) {
@@ -882,6 +884,7 @@ function loadRoutineToDate(rtId, forceLatest, chosenIdxs = null) {
   const arr = ensureDay(currentDate);
   const filteredItems = chosenIdxs ? r.items.filter((_, idx) => chosenIdxs.has(idx)) : r.items;
   if (!filteredItems.length) return;
+  saveUndoSnapshot(`Rutina ${r.name}`);
 
   const { ssCounts, ssRemap } = buildSupersetRemap(filteredItems, arr);
   let matchedSameRt = 0, matchedGeneral = 0;
@@ -939,7 +942,7 @@ function loadRoutineToDate(rtId, forceLatest, chosenIdxs = null) {
   const detailTxt = useLatest
     ? (matchedSameRt ? `${matchedSameRt} con tu última vez en esta rutina` : `${matchedGeneral} con últimos pesos`)
     : 'valores base';
-  showToast(`"${r.name}" (${filteredItems.length} ${filteredItems.length===1?'ejercicio':'ejercicios'} · ${detailTxt}) ✓`);
+  showToast(`"${r.name}" (${filteredItems.length} ${filteredItems.length===1?'ejercicio':'ejercicios'} · ${detailTxt}) ✓`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
 }
 
 function buildRoutineItemsFromDay(blocks) {
@@ -1311,6 +1314,7 @@ function pullDayIntoCurrent(srcDate, chosenIdxs = null) {
   const rawSrc = state.workouts[srcDate] || [];
   const src = chosenIdxs ? rawSrc.filter((_, idx) => chosenIdxs.has(idx)) : rawSrc;
   if (!src.length) { showToast(`No hay ejercicios seleccionados del ${formatDateDMY4(srcDate)}`); return; }
+  saveUndoSnapshot(`Copiar ${formatDateDMY4(srcDate)}`);
   const dest = ensureDay(currentDate);
   const { ssCounts, ssRemap } = buildSupersetRemap(src, dest);
   src.forEach(b => {
@@ -1335,7 +1339,7 @@ function pullDayIntoCurrent(srcDate, chosenIdxs = null) {
   persistState();
   closeModal();
   renderAll();
-  showToast(`Traído desde ${formatDateDMY4(srcDate)} (${src.length} ${src.length===1?'ejercicio pendiente':'ejercicios pendientes'}) ✓`);
+  showToast(`Traído desde ${formatDateDMY4(srcDate)} (${src.length} ${src.length===1?'ejercicio':'ejercicios'}) ✓`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
 }
 
 /* -------------------- Exercise History Modal -------------------- */

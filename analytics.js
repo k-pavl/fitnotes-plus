@@ -1,4 +1,4 @@
-/* FitNotes+ v2.17.0 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.19.0 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;
@@ -624,41 +624,87 @@ function computeDiagnosticsData(weeksBack = 8) {
     }
   });
 
-  const d7 = addDaysISO(today, -6);
-  let pullGripSets = 0, pushShoulderSets = 0, climbMin = 0, swimMin = 0, swimM = 0, climbUntimed = 0, swimUntimed = 0;
-  Object.keys(state.workouts).filter(d => d >= d7 && d <= today).forEach(dt => {
-    (state.workouts[dt] || []).forEach(b => {
-      const cfg = state.exercises[b.ex] || {};
-      const ph = getBlockPhase(b);
-      const doneS = b.sets.filter(s => s.done);
-      if (!doneS.length) return;
-      if (ph === 'sport' || isClimbingEx(cfg, b) || isSwimmingEx(cfg, b)) {
-        const actMin = getBlockActivityMinutes(b, cfg);
-        if (isClimbingEx(cfg, b)) {
-          if (actMin > 0) climbMin += actMin;
-          else {
-            let sumSetMin = 0;
-            doneS.forEach(s => { sumSetMin += Math.round(parseTimeToSec(s.t) / 60); });
-            if (sumSetMin > 0) climbMin += sumSetMin;
-            else climbUntimed++;
+  const sumCrossWindow = (startIso, endIso) => {
+    let pSets = 0, psSets = 0, cMin = 0, sMin = 0, sM = 0, cUnt = 0, sUnt = 0;
+    Object.keys(state.workouts).filter(d => d >= startIso && d <= endIso).forEach(dt => {
+      (state.workouts[dt] || []).forEach(b => {
+        const cfg = state.exercises[b.ex] || {};
+        const ph = getBlockPhase(b);
+        const doneS = b.sets.filter(s => s.done);
+        if (!doneS.length) return;
+        if (ph === 'sport' || isClimbingEx(cfg, b) || isSwimmingEx(cfg, b)) {
+          const actMin = getBlockActivityMinutes(b, cfg);
+          if (isClimbingEx(cfg, b)) {
+            if (actMin > 0) cMin += actMin;
+            else {
+              let sumSetMin = 0;
+              doneS.forEach(s => { sumSetMin += Math.round(parseTimeToSec(s.t) / 60); });
+              if (sumSetMin > 0) cMin += sumSetMin;
+              else cUnt++;
+            }
+          } else if (isSwimmingEx(cfg, b)) {
+            doneS.forEach(s => { sM += (Number(s.d) || 0); });
+            if (actMin > 0) sMin += actMin;
+            else {
+              let sumSetMin = 0;
+              doneS.forEach(s => { sumSetMin += Math.round(parseTimeToSec(s.t) / 60); });
+              if (sumSetMin > 0) sMin += sumSetMin;
+              else sUnt++;
+            }
           }
-        } else if (isSwimmingEx(cfg, b)) {
-          doneS.forEach(s => { swimM += (Number(s.d) || 0); });
-          if (actMin > 0) swimMin += actMin;
-          else {
-            let sumSetMin = 0;
-            doneS.forEach(s => { sumSetMin += Math.round(parseTimeToSec(s.t) / 60); });
-            if (sumSetMin > 0) swimMin += sumSetMin;
-            else swimUntimed++;
-          }
+        } else if (isMainLikePhase(ph)) {
+          const workN = doneS.filter(s => (s.st || 'E') !== 'W').length;
+          if (['Espalda','Bíceps','Antebrazos'].includes(cfg.cat)) pSets += workN;
+          if (['Pecho','Hombros','Tríceps'].includes(cfg.cat)) psSets += workN;
         }
-      } else if (isMainLikePhase(ph)) {
-        const workN = doneS.filter(s => (s.st || 'E') !== 'W').length;
-        if (['Espalda','Bíceps','Antebrazos'].includes(cfg.cat)) pullGripSets += workN;
-        if (['Pecho','Hombros','Tríceps'].includes(cfg.cat)) pushShoulderSets += workN;
-      }
+      });
     });
-  });
+    return { pullGripSets: pSets, pushShoulderSets: psSets, climbMin: cMin, swimMin: sMin, swimM: sM, climbUntimed: cUnt, swimUntimed: sUnt };
+  };
+
+  const d7 = addDaysISO(today, -6);
+  const cur7 = sumCrossWindow(d7, today);
+  const { pullGripSets, pushShoulderSets, climbMin, swimMin, swimM, climbUntimed, swimUntimed } = cur7;
+
+  const earliestWorkoutDate = Object.keys(state.workouts).sort()[0] || today;
+  let baseWeeks = 0;
+  let sumBasePull = 0, sumBasePush = 0, sumBaseClimb = 0, sumBaseSwim = 0;
+  for (let w = 1; w <= 7; w++) {
+    const wEnd = addDaysISO(d7, -(w - 1) * 7 - 1);
+    const wStart = addDaysISO(wEnd, -6);
+    if (wEnd < earliestWorkoutDate) break;
+    const bw = sumCrossWindow(wStart, wEnd);
+    baseWeeks++;
+    sumBasePull += bw.pullGripSets;
+    sumBasePush += bw.pushShoulderSets;
+    sumBaseClimb += bw.climbMin;
+    sumBaseSwim += bw.swimMin;
+  }
+  const calibrated = baseWeeks >= 3;
+  const avgPullGripSets = baseWeeks ? Math.round((sumBasePull / baseWeeks) * 10) / 10 : 0;
+  const avgPushShoulderSets = baseWeeks ? Math.round((sumBasePush / baseWeeks) * 10) / 10 : 0;
+  const avgClimbMin = baseWeeks ? Math.round(sumBaseClimb / baseWeeks) : 0;
+  const avgSwimMin = baseWeeks ? Math.round(sumBaseSwim / baseWeeks) : 0;
+
+  let gripHigh = false;
+  let shoulderHigh = false;
+  if (calibrated) {
+    const pullCombCur = pullGripSets + climbMin / 15;
+    const pullCombAvg = avgPullGripSets + avgClimbMin / 15;
+    gripHigh = (pullCombAvg > 0 && pullCombCur >= pullCombAvg * 1.30 && (pullGripSets >= 10 || climbMin >= 60))
+      || (avgClimbMin > 0 && climbMin >= avgClimbMin * 1.40 && climbMin >= 90)
+      || (avgClimbMin === 0 && climbMin >= 180);
+
+    const pushCombCur = pushShoulderSets + swimMin / 15;
+    const pushCombAvg = avgPushShoulderSets + avgSwimMin / 15;
+    shoulderHigh = (pushCombAvg > 0 && pushCombCur >= pushCombAvg * 1.30 && (pushShoulderSets >= 10 || swimMin >= 45))
+      || (avgSwimMin > 0 && swimMin >= avgSwimMin * 1.40 && swimMin >= 60)
+      || (avgSwimMin === 0 && swimMin >= 120);
+  } else {
+    gripHigh = (pullGripSets >= 14 && climbMin >= 120) || climbMin >= 240;
+    shoulderHigh = (pushShoulderSets >= 14 && swimMin >= 60) || swimMin >= 150;
+  }
+  const baseline = { weeks: baseWeeks, calibrated, avgPullGripSets, avgPushShoulderSets, avgClimbMin, avgSwimMin };
 
   const skippedRanking = Object.entries(exAdh)
     .filter(([, v]) => v.skipped > 0)
@@ -698,7 +744,7 @@ function computeDiagnosticsData(weeksBack = 8) {
       routineDurations,
       slots: Object.values(slotStats).filter(x => x.sessions > 0)
     },
-    cross: { pullGripSets, pushShoulderSets, climbMin, swimMin, swimM, climbUntimed, swimUntimed },
+    cross: { pullGripSets, pushShoulderSets, climbMin, swimMin, swimM, climbUntimed, swimUntimed, gripHigh, shoulderHigh, baseline },
     contextCross: {
       pullAfterClimbPlan,
       pullAfterClimbPct: pullAfterClimbPlan ? Math.round((pullAfterClimbDone / pullAfterClimbPlan) * 100) : null,
@@ -741,7 +787,7 @@ function copyDiagnosticSummary() {
     sc.slots.length ? `• Por franja horaria: ${sc.slots.map(s => `${s.label}: ${s.sessions} ${s.sessions===1?'sesión':'sesiones'} (${s.planned?Math.round(s.done/s.planned*100):0}%)`).join(' | ')}` : '',
     lastBm ? `• Composición corporal (${formatDateDMY4(lastBm.date)}): Peso ${fmtDec(lastBm.weight, 1)} kg${lastBm.mme!=null?` · MME ${fmtDec(lastBm.mme, 1)} kg`:''}${lastBm.fatPct!=null?` · Grasa ${fmtDec(lastBm.fatPct, 1)}%`:''}` : '',
     `• Volumen fraccional semana actual: ${volMuscles.map(m => `${m} ${fmtDec(vol7[m], 1)}`).join(', ')}`,
-    `• Carga 7d: Tirón/Agarre ${diag.cross.pullGripSets} series + Escalada ${diag.cross.climbMin} min${diag.cross.climbUntimed?` (+${diag.cross.climbUntimed} sin tiempo)`:''} | Empuje/Hombros ${diag.cross.pushShoulderSets} series + Natación ${diag.cross.swimMin} min (${diag.cross.swimM} m)${diag.cross.swimUntimed?` (+${diag.cross.swimUntimed} sin tiempo)`:''}`,
+    `• Carga 7d: Tirón/Agarre ${diag.cross.pullGripSets} series${diag.cross.baseline.calibrated?` (prom. ${fmtDec(diag.cross.baseline.avgPullGripSets,1)})`:''} + Escalada ${diag.cross.climbMin} min${diag.cross.baseline.calibrated?` (prom. ${diag.cross.baseline.avgClimbMin})`:''}${diag.cross.climbUntimed?` (+${diag.cross.climbUntimed} sin tiempo)`:''} | Empuje/Hombros ${diag.cross.pushShoulderSets} series${diag.cross.baseline.calibrated?` (prom. ${fmtDec(diag.cross.baseline.avgPushShoulderSets,1)})`:''} + Natación ${diag.cross.swimMin} min${diag.cross.baseline.calibrated?` (prom. ${diag.cross.baseline.avgSwimMin})`:''} (${diag.cross.swimM} m)${diag.cross.swimUntimed?` (+${diag.cross.swimUntimed} sin tiempo)`:''}`,
     diag.skippedRanking.length ? `• Ejercicios más salteados (sin imprevistos): ${diag.skippedRanking.slice(0, 6).map(x => `${x.ex} (${x.skipped} pendientes · ${x.pct}% · máx ${x.topDow}${x.reasonTxt?' · '+x.reasonTxt:''})`).join('; ')}` : `• Ejercicios salteados: ninguno`,
     diag.imprevisto.blocks ? `• Interrupciones por imprevisto (aparte): ${diag.imprevisto.days} día(s), ${diag.imprevisto.blocks} ${diag.imprevisto.blocks===1?'ejercicio':'ejercicios'} (${diag.imprevisto.sets} series)` : '',
     diag.readyUp.length ? `• Listos para subir carga: ${diag.readyUp.map(x => `${x.ex} (${x.lastBrief} · ${x.effTxt})`).join('; ')}` : '',
@@ -750,14 +796,13 @@ function copyDiagnosticSummary() {
   ].filter(Boolean);
 
   const report = lines.join('\n');
+  const openCopyFallback = () => openModal('Resumen para diagnóstico', `<textarea rows="12" style="width:100%;font-size:12px">${esc(report)}</textarea>`, { icon: 'diag' });
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(report).then(() => {
       showToast('Resumen copiado ✓');
-    }).catch(() => {
-      openModal('Resumen para diagnóstico', `<textarea rows="12" style="width:100%;font-size:12px">${esc(report)}</textarea>`, { icon: 'diag' });
-    });
+    }).catch(openCopyFallback);
   } else {
-    openModal('Resumen para diagnóstico', `<textarea rows="12" style="width:100%;font-size:12px">${esc(report)}</textarea>`, { icon: 'diag' });
+    openCopyFallback();
   }
 }
 
@@ -1500,16 +1545,20 @@ function renderAnalyticsBodyTab() {
 
 function renderAnalyticsDiagnosticsTab() {
   const diag = computeDiagnosticsData(8);
-  const gripHigh = (diag.cross.pullGripSets >= 14 && diag.cross.climbMin >= 120) || diag.cross.climbMin >= 240;
-  const shoulderHigh = (diag.cross.pushShoulderSets >= 14 && diag.cross.swimMin >= 60) || diag.cross.swimMin >= 150;
+  const { gripHigh, shoulderHigh, baseline } = diag.cross;
   const cc = diag.contextCross;
+  const basePullLbl = baseline.calibrated ? ` (prom. ${fmtDec(baseline.avgPullGripSets, 1)})` : '';
+  const baseClimbLbl = baseline.calibrated ? ` (prom. ${baseline.avgClimbMin})` : '';
+  const basePushLbl = baseline.calibrated ? ` (prom. ${fmtDec(baseline.avgPushShoulderSets, 1)})` : '';
+  const baseSwimLbl = baseline.calibrated ? ` (prom. ${baseline.avgSwimMin})` : '';
+  const refNote = baseline.calibrated ? ` (supera tu promedio de ${baseline.weeks} sem)` : '';
 
   const alerts = [];
   if (gripHigh) {
     alerts.push({
       sev: 'sev-high',
       title: 'Carga alta en Tirón / Agarre (últimos 7 días)',
-      sub: `${diag.cross.pullGripSets} series de tirón + ${diag.cross.climbMin} min de escalada. Conviene revisar el volumen semanal de Espalda o bajar 1–2 series de agarre.`,
+      sub: `${diag.cross.pullGripSets} series${basePullLbl} + ${diag.cross.climbMin} min${baseClimbLbl} de escalada${refNote}. Conviene revisar el volumen semanal de Espalda o bajar 1–2 series de agarre.`,
       actions: `<button class="chip-btn" onclick="jumpToVolumeMuscle('Espalda')">${svgIcon('volume_bar', 12)} Ver Músculos · Espalda</button>`
     });
   }
@@ -1517,7 +1566,7 @@ function renderAnalyticsDiagnosticsTab() {
     alerts.push({
       sev: 'sev-high',
       title: 'Carga alta en Empuje / Hombros (últimos 7 días)',
-      sub: `${diag.cross.pushShoulderSets} series de empuje + ${diag.cross.swimMin} min de natación (${diag.cross.swimM} m). Revisá fatiga articular y volumen semanal.`,
+      sub: `${diag.cross.pushShoulderSets} series${basePushLbl} + ${diag.cross.swimMin} min${baseSwimLbl} de natación (${diag.cross.swimM} m)${refNote}. Revisá fatiga articular y volumen semanal.`,
       actions: `<button class="chip-btn" onclick="jumpToVolumeMuscle('Hombros')">${svgIcon('volume_bar', 12)} Ver Músculos · Hombros</button>`
     });
   }
@@ -1638,8 +1687,9 @@ function renderAnalyticsDiagnosticsTab() {
       <div class="card">
         <div class="card-title"><span class="card-title-l">${svgIcon('cross_context', 16)} Fatiga y Cruces de Contexto</span></div>
         <div style="font-size:12px;line-height:1.55">
-          <div>• <strong>7d Tirón/Agarre:</strong> ${diag.cross.pullGripSets} series + <strong>${diag.cross.climbMin} min</strong> escalada${diag.cross.climbUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.climbUntimed} sin tiempo)</span>` : ''} ${gripHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
-          <div style="margin-top:4px">• <strong>7d Empuje/Hombros:</strong> ${diag.cross.pushShoulderSets} series + <strong>${diag.cross.swimMin} min</strong> natación (${diag.cross.swimM} m)${diag.cross.swimUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.swimUntimed} sin tiempo)</span>` : ''} ${shoulderHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
+          <div>• <strong>7d Tirón/Agarre:</strong> ${diag.cross.pullGripSets} series<span style="color:var(--muted)">${basePullLbl}</span> + <strong>${diag.cross.climbMin} min</strong><span style="color:var(--muted)">${baseClimbLbl}</span> escalada${diag.cross.climbUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.climbUntimed} sin tiempo)</span>` : ''} ${gripHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
+          <div style="margin-top:4px">• <strong>7d Empuje/Hombros:</strong> ${diag.cross.pushShoulderSets} series<span style="color:var(--muted)">${basePushLbl}</span> + <strong>${diag.cross.swimMin} min</strong><span style="color:var(--muted)">${baseSwimLbl}</span> natación (${diag.cross.swimM} m)${diag.cross.swimUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.swimUntimed} sin tiempo)</span>` : ''} ${shoulderHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
+          ${baseline.calibrated ? `<div style="margin-top:4px;font-size:11.5px;color:var(--muted)">Alertas calibradas contra tu promedio semanal real (últimas ${baseline.weeks} semanas).</div>` : ''}
           ${cc.pullAfterClimbPlan >= 3 ? `<div style="margin-top:6px;color:var(--muted)">• <strong>Tirón al día siguiente de escalar:</strong> ${cc.pullAfterClimbPct}% cumplido vs ${cc.pullNormalPct ?? '—'}% días normales.</div>` : ''}
           ${cc.swimDayPlanSets >= 4 ? `<div style="margin-top:4px;color:var(--muted)">• <strong>Series salteadas en días con natación:</strong> ${cc.swimDaySkipPct}% vs ${cc.gymOnlySkipPct ?? '—'}% días solo gym.</div>` : ''}
         </div>
