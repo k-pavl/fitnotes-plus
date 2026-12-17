@@ -1,4 +1,4 @@
-/* FitNotes+ v2.19.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.20.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -152,7 +152,7 @@ function renderSettingsView() {
         </div>
       </div>
       <div class="version-foot">
-        FitNotes+ v2.19.0 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+        FitNotes+ v2.20.0 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
       </div>
     `;
   }
@@ -174,6 +174,19 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.20.0',
+      items: [
+        'Paleta de modo oscuro rediseñada en 5 familias serenas + gris sobre fondo carbón (#0c0f14, reservando negro puro para Modo entrenamiento OLED) e íconos adaptativos; contraste Suave recalibrado para atenuar acentos sin bajar el brillo general.',
+        'Barra superior y Resumen del día reorganizados: el horario (HH:MM–HH:MM) ahora vive arriba junto a Gym seguido de Natación/Escalada, y la tarjeta de resumen abajo queda compacta (series, actividad, PRs y nota sin duplicar el banner superior).',
+        'Cabecera al scrollear sin rebote ni parpadeo: al bajar oculta título y fecha, y oculta también el tiempo general de sesión únicamente cuando hay un temporizador activo.',
+        'Auto-foco al colapsar: al completar la última serie de un ejercicio o una superserie, la vista se desplaza suavemente al encabezado del siguiente bloque o superserie pendiente.',
+        'Edición rápida de ajuste (📌) y modales adaptados al teclado virtual (visualViewport) para que nunca tape el botón Guardar, con soporte para confirmar apretando Enter.',
+        'Series de aproximación (W) sin selector ni marca de RIR/RPE (en tarjetas, historial y OLED) y corrección de escala RIR→RPE al copiar día, sumar series nuevas o vaciar un valor anterior.',
+        'Historial y progreso sacado de ⋮ y movido al pie tocable de cada tarjeta (en Entrada en calor y Elongación sin Última/Máx, mostrando solo Historial ›).',
+        'Diagnóstico y ergonomía: tope Epley de 15 reps en Estancados, criterio unificado con Meta (repRange) en Listos para subir carga, asimetrías I/D también para ejercicios unilaterales por tiempo, áreas táctiles ampliadas (~40–42 px) y pila de ↩ Deshacer de hasta 5 pasos (incluyendo horarios de deporte).'
+      ]
+    },
     {
       v: 'v2.19.0',
       items: [
@@ -534,7 +547,7 @@ async function checkAppUpdateNow() {
       await Promise.all(keys.map(k => caches.delete(k)));
     }
     const url = new URL(location.href);
-    url.searchParams.set('v', '2.19.0_' + Date.now());
+    url.searchParams.set('v', '2.20.0_' + Date.now());
     location.replace(url.toString());
   } catch (e) {
     location.reload();

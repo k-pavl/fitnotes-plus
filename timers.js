@@ -1,4 +1,4 @@
-/* FitNotes+ v2.19.0 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.20.0 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -165,11 +165,12 @@ function renderOledEditRow(bIdx, sIdx) {
   if (!blk || !s) { row.classList.remove('open'); row.innerHTML = ''; delete row.dataset.editKey; return; }
   const cfg = state.exercises[blk.ex] || { type: 'wr' };
   const m = getExMetrics(cfg);
-  const showRir = shouldShowRir(blk, cfg);
+  const setSt = s.st || 'E';
+  const showRir = shouldShowRir(blk, cfg) && setSt !== 'W';
   if (!m.w && !m.r && !showRir) { row.classList.remove('open'); row.innerHTML = ''; delete row.dataset.editKey; return; }
   const effMode = state.settings.effortMode || 'RIR';
   const wStep = getOledWeightStep();
-  const targetKey = `${currentDate}|${bIdx}|${sIdx}|${effMode}|${wStep}|${m.w?1:0}|${m.r?1:0}|${showRir?1:0}`;
+  const targetKey = `${currentDate}|${bIdx}|${sIdx}|${setSt}|${effMode}|${wStep}|${m.w?1:0}|${m.r?1:0}|${showRir?1:0}`;
   if (row.dataset.editKey === targetKey && row.classList.contains('open')) {
     const sel = row.querySelector('select.sleep-ed-sel');
     if (sel && document.activeElement !== sel) {
@@ -862,6 +863,7 @@ function stopTimer() {
   if (timer.intervalId) { clearInterval(timer.intervalId); timer.intervalId = null; }
   const slot = document.getElementById('restTimerSlot');
   if (slot) { slot.style.display = 'none'; slot.innerHTML = ''; }
+  syncTopbarTimerClass();
   updateOledSleepDisplay();
 }
 
@@ -907,6 +909,7 @@ function renderRestBarHtml() {
 
 function tickTimer() {
   const slot = document.getElementById('restTimerSlot');
+  syncTopbarTimerClass();
   if (timer.mode === 'idle') {
     if (slot) { slot.style.display = 'none'; slot.innerHTML = ''; }
     return;
@@ -1000,7 +1003,7 @@ function tickTimer() {
       const over = Math.abs(rem);
       barCard.classList.add('overtime');
       clk.textContent = '+' + formatSec(over);
-      title.innerHTML = elapsed >= timer.targetSec + grace ? `${svgIcon('warn', 13, '#f87171')} ¡Pasado de descanso!` : '✓ Fin del descanso';
+      title.innerHTML = elapsed >= timer.targetSec + grace ? `${svgIcon('warn', 13, 'var(--ink-red-mark)')} ¡Pasado de descanso!` : '✓ Fin del descanso';
       sub.textContent = `${timer.exerciseName || 'Serie'} · Objetivo ${formatSec(timer.targetSec)}`;
       goBtn.className = 'rb-btn go-urgent';
       goBtn.textContent = '▶ Arranqué serie';
@@ -1208,18 +1211,20 @@ function openEditSportTimesModal(bIdx) {
 function clearSportTimes(bIdx) {
   const blk = (state.workouts[currentDate] || [])[bIdx];
   if (!blk) return;
+  saveUndoSnapshot(`Horario ${blk.ex}`, currentDate);
   delete blk.startTs;
   delete blk.endTs;
   markDayUpdated(currentDate, bIdx);
   persistState();
   closeModal();
   renderWorkoutView();
-  showToast('Horario borrado');
+  showToast('Horario borrado', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function saveSportTimes(bIdx) {
   const blk = (state.workouts[currentDate] || [])[bIdx];
   if (!blk) return;
+  saveUndoSnapshot(`Horario ${blk.ex}`, currentDate);
   const sv = document.getElementById('spStartIn')?.value || '';
   const ev = document.getElementById('spEndIn')?.value || '';
   const sTs = parseHHMMOnDate(currentDate, sv);
@@ -1227,10 +1232,11 @@ function saveSportTimes(bIdx) {
   if (sTs && eTs && eTs < sTs) eTs += 86400000; // crossed midnight
   if (sTs) blk.startTs = sTs; else delete blk.startTs;
   if (eTs) blk.endTs = eTs; else delete blk.endTs;
+  markDayUpdated(currentDate, bIdx);
   persistState();
   closeModal();
   renderWorkoutView();
-  showToast('Horario actualizado ✓');
+  showToast('Horario actualizado ✓', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function openEditSessionTimesModal(iso = currentDate) {
@@ -1269,7 +1275,7 @@ function clearSessionTimes(iso) {
   persistState();
   closeModal();
   renderAll();
-  showToast('Horario borrado', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
+  showToast('Horario borrado', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function saveSessionTimes(iso) {
@@ -1286,7 +1292,7 @@ function saveSessionTimes(iso) {
   persistState();
   closeModal();
   renderAll();
-  showToast('Horario guardado ✓', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
+  showToast('Horario guardado ✓', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 /* ---- Guided Session Closing (checks ONLY main session: warmup, main, cooldown; excludes sport) ---- */
@@ -1542,7 +1548,7 @@ function renderSessionBar() {
       <div class="session-bar ${cls}" id="activeSessionBar" style="flex-direction:column;align-items:stretch">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
           <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar hora de inicio o tope">
-            <span class="sb-clock" style="display:inline-flex;align-items:center;gap:4px">${svgIcon('stopwatch', 13, '#10b981')}<span id="liveSessionClock">${elTxt}</span></span>
+            <span class="sb-clock" style="display:inline-flex;align-items:center;gap:4px">${svgIcon('stopwatch', 13, 'var(--green)')}<span id="liveSessionClock">${elTxt}</span></span>
             <span class="sb-meta">Inicio ${formatClockHHMM(dm.sessionStartTs)}${limitMin ? ` · Tope ${limitMin}m` : ''}</span>
           </button>
           <div class="sb-actions">
@@ -1555,7 +1561,7 @@ function renderSessionBar() {
     `;
   } else {
     const finMin = Math.max(1, Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000));
-    const finSummary = buildDayDurationSummary(iso) || `Gym ${formatDurationReadable(finMin)}`;
+    const finSummary = buildDayDurationSummary(iso) || `Gym ${formatDurationReadable(finMin)} (${formatClockHHMM(dm.sessionStartTs)}–${formatClockHHMM(dm.sessionEndTs)})`;
     slot.innerHTML = `
       <div class="session-bar done" style="flex-direction:column;align-items:stretch">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">

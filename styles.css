@@ -1,105 +1,123 @@
 :root {
-  --bg: #000000;
-  --surface: #0e1015;
-  --surface2: #161a22;
-  --surface3: #1e2430;
-  --border: #232a38;
-  --text: #cfd7e3;
-  --muted: #8490a3;
-  --dim: #525d6e;
-  --blue: #3b82f6;
-  --blue-bg: rgba(59,130,246,.16);
-  --green: #10b981;
-  --green-bg: rgba(16,185,129,.14);
-  --amber: #f59e0b;
-  --amber-bg: rgba(245,158,11,.15);
-  --red: #ef4444;
-  --red-bg: rgba(239,68,68,.18);
-  --purple: #a855f7;
-  --cyan: #3b82f6;
-  --ink-blue: #93c5fd;
-  --ink-green: #6ee7b7;
-  --ink-green-hi: #a7f3d0;
-  --ink-amber: #fcd34d;
-  --ink-amber-hi: #fde68a;
-  --ink-red: #fca5a5;
-  --ink-red-mark: #f87171;
-  --ink-purple: #d8b4fe;
-  --ink-sub: #cbd5e1;
-  --on-green: #022c22;
-  --bolt-sleep: #fcd34d;
-  --skip-c-tiempo: #fcd34d;
-  --skip-c-fatiga: #fcd34d;
-  --skip-c-molestia: #fca5a5;
-  --skip-c-imprevisto: #fcd34d;
-  --skip-c-no_quiero: #cbd5e1;
-  --glass-top: rgba(0,0,0,.92);
-  --glass-nav: rgba(8,10,14,.96);
-  --modal-sheet-bg: #0d1017;
-  --toast-bg: #18202c;
-  --toast-shadow: 0 8px 24px rgba(0,0,0,.65);
-  --qs-bg: rgba(17,22,31,.97);
-  --qs-shadow: 0 8px 26px rgba(0,0,0,.75);
-  --ghost-bg: #131823;
-  --ghost-shadow: 0 12px 32px rgba(0,0,0,.78);
-  --card-col-bg: #081510;
-  --line-hair: rgba(255,255,255,.06);
-  --line-subtle: rgba(255,255,255,.04);
+  --bg: #0c0f14;
+  --surface: #141922;
+  --surface2: #1c222e;
+  --surface3: #242c3b;
+  --border: #2a3344;
+  --text: #d6dde7;
+  --muted: #8b97aa;
+  --dim: #5c687c;
+  --blue: #5899d4;
+  --blue-bg: rgba(88,153,212,.15);
+  --green: #38a882;
+  --green-bg: rgba(56,168,130,.14);
+  --amber: #d49b3b;
+  --amber-bg: rgba(212,155,59,.14);
+  --red: #d96565;
+  --red-bg: rgba(217,101,101,.16);
+  --purple: #9b74d6;
+  --cyan: #52a4b8;
+  --ink-blue: #90c2ea;
+  --ink-green: #74c9a9;
+  --ink-green-hi: #9adbc2;
+  --ink-amber: #e2bd6f;
+  --ink-amber-hi: #edd192;
+  --ink-red: #e59999;
+  --ink-red-mark: #e07b7b;
+  --ink-purple: #c5ace8;
+  --ink-sub: #c1cbd9;
+  --on-green: #072219;
+  --bolt-sleep: #e2bd6f;
+  --skip-c-tiempo: #e2bd6f;
+  --skip-c-fatiga: #e2bd6f;
+  --skip-c-molestia: #e59999;
+  --skip-c-imprevisto: #e2bd6f;
+  --skip-c-no_quiero: #c1cbd9;
+  --glass-top: rgba(12,15,20,.93);
+  --glass-nav: rgba(14,18,24,.96);
+  --modal-sheet-bg: #131822;
+  --toast-bg: #1d2533;
+  --toast-shadow: 0 8px 24px rgba(0,0,0,.55);
+  --qs-bg: rgba(20,26,36,.97);
+  --qs-shadow: 0 8px 26px rgba(0,0,0,.62);
+  --ghost-bg: #18202c;
+  --ghost-shadow: 0 12px 32px rgba(0,0,0,.68);
+  --card-col-bg: #10201a;
+  --line-hair: rgba(255,255,255,.07);
+  --line-subtle: rgba(255,255,255,.045);
   --surface-tint: rgba(255,255,255,.03);
   --surface-tint-hi: rgba(255,255,255,.07);
-  --vol-mark: rgba(241,245,249,.65);
-  --sb-run-bg: #071913;
-  --sb-warn-bg: #1f1606;
-  --sb-over-bg: #220a0d;
-  --sb-done-bg: #091322;
-  --sb-lock-bg: #10131a;
-  --rb-rest-bg: #081529;
-  --rb-rest-clock: #60a5fa;
-  --rb-prep-bg: #231804;
-  --rb-prep-clock: #fbbf24;
-  --rb-over-bg: #28080c;
-  --rb-over-clock: #f87171;
-  --rb-ex-bg: #071d14;
-  --rb-ex-clock: #34d399;
-  --rb-switch-bg: #1c0f2b;
-  --rb-switch-clock: #c084fc;
+  --vol-mark: rgba(226,232,240,.62);
+  --sb-run-bg: #10231c;
+  --sb-warn-bg: #241c0d;
+  --sb-over-bg: #261216;
+  --sb-done-bg: #111d2d;
+  --sb-lock-bg: #161b24;
+  --rb-rest-bg: #101e31;
+  --rb-rest-clock: #7eb3e2;
+  --rb-prep-bg: #271e0d;
+  --rb-prep-clock: #dfb562;
+  --rb-over-bg: #2b1216;
+  --rb-over-clock: #e07b7b;
+  --rb-ex-bg: #10261e;
+  --rb-ex-clock: #5ec29f;
+  --rb-switch-bg: #201630;
+  --rb-switch-clock: #b89ae2;
   --rb-prog-bg: rgba(255,255,255,.1);
   --rb-btn-bg: rgba(255,255,255,.08);
-  --chart-axis: #334155;
-  --chart-grid: #1f2937;
-  --chart-lbl: #64748b;
-  --chart-hi-stroke: #ffffff;
-  --swatch-ring: #ffffff;
-  --swatch-glow: rgba(255,255,255,.25);
+  --chart-axis: #364357;
+  --chart-grid: #222b3a;
+  --chart-lbl: #78869b;
+  --chart-hi-stroke: #e2e8f0;
+  --swatch-ring: #e2e8f0;
+  --swatch-glow: rgba(226,232,240,.22);
   --radius: 14px;
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
 :root[data-theme="dark"][data-contrast="soft"] {
-  --border: #1d2330;
-  --text: #b2bdcc;
-  --muted: #727e91;
-  --dim: #485263;
-  --ink-blue: #7cb0ec;
-  --ink-green: #58cea0;
-  --ink-green-hi: #87dbb9;
-  --ink-amber: #dfc053;
-  --ink-amber-hi: #e9cf74;
-  --ink-red: #df8e8e;
-  --ink-sub: #a9b5c6;
-  --vol-mark: rgba(203,213,225,.5);
+  --border: #252e3e;
+  --text: #c7d0dc;
+  --muted: #8490a3;
+  --dim: #596578;
+  --blue: #5588b8;
+  --green: #3c9476;
+  --amber: #be9147;
+  --red: #c26565;
+  --purple: #8d6ec0;
+  --cyan: #4e93a6;
+  --ink-blue: #84b0d6;
+  --ink-green: #6db89b;
+  --ink-green-hi: #8ecab3;
+  --ink-amber: #d2b270;
+  --ink-amber-hi: #dec48a;
+  --ink-red: #d49090;
+  --ink-purple: #b59fd6;
+  --ink-sub: #b4bfce;
+  --rb-rest-clock: #75a3cc;
+  --rb-ex-clock: #5bb090;
+  --rb-prep-clock: #cea75d;
+  --rb-over-clock: #cf7777;
+  --rb-switch-clock: #a88ed0;
+  --vol-mark: rgba(203,213,225,.52);
 }
 :root[data-theme="dark"][data-contrast="high"] {
-  --border: #2c3547;
-  --text: #f1f5f9;
-  --muted: #9aa6b8;
-  --dim: #647185;
-  --ink-blue: #bfdbfe;
-  --ink-green: #86efac;
-  --ink-green-hi: #bbf7d0;
-  --ink-amber: #fde68a;
-  --ink-amber-hi: #fef08a;
-  --ink-red: #fecaca;
-  --ink-sub: #e2e8f0;
+  --border: #343f54;
+  --text: #eef3f8;
+  --muted: #a0acbf;
+  --dim: #6c798e;
+  --blue: #6aaae6;
+  --green: #45be96;
+  --amber: #e6ac45;
+  --red: #eb7373;
+  --purple: #ad84eb;
+  --ink-blue: #b4d8f8;
+  --ink-green: #8ee0be;
+  --ink-green-hi: #b8edd7;
+  --ink-amber: #f3d485;
+  --ink-amber-hi: #fae4a6;
+  --ink-red: #f5b8b8;
+  --ink-purple: #d8c4f6;
+  --ink-sub: #dde5f0;
   --vol-mark: rgba(248,250,252,.82);
 }
 :root[data-theme="light"] {
@@ -272,6 +290,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 }
 .topbar.compact-scroll { padding-top: 6px; padding-bottom: 6px; }
 .topbar.compact-scroll .topbar-row { display: none; }
+.topbar.compact-scroll .date-bar { display: none; }
+.topbar.compact-scroll .session-bar { margin-top: 0; }
+.topbar.compact-scroll.has-timer #sessionBarSlot { display: none; }
+.topbar.compact-scroll.has-timer #restTimerSlot { margin-top: 0; }
 .topbar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; letter-spacing: -.3px; }
 .brand-badge {
@@ -1241,7 +1263,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   border: 1px solid #1f2937; background: #0d121a;
 }
 .sleep-w-grp .sleep-ed-btn {
-  border: none; border-radius: 0; min-width: 30px; padding: 6px 8px;
+  border: none; border-radius: 0; min-width: 38px; padding: 8px 10px;
 }
 .sleep-w-grp .sleep-ed-btn.step-mid {
   border-left: 1px solid #1f2937; border-right: 1px solid #1f2937;
@@ -1269,3 +1291,66 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .drive-prev-details > summary::after { content: '▾'; font-size: 12px; }
 .drive-prev-details[open] > summary::after { content: '▴'; }
 .drive-prev-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+
+
+/* v2.20.0 Compact closed-day summary, clickable history footer (Option A) & expanded touch targets */
+.closed-day-summary {
+  margin-bottom: 10px; padding: 10px 12px;
+  border-color: rgba(56,168,130,.36);
+}
+.closed-day-summary .closed-day-head { margin-bottom: 5px; }
+.closed-day-main-row {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  font-size: 13px; color: var(--text); font-weight: 700; line-height: 1.38;
+}
+.closed-day-main-row .closed-day-act { color: var(--muted); font-weight: 600; }
+.closed-day-note-btn {
+  width: 100%; text-align: left; padding: 0;
+  color: var(--ink-blue); display: flex; align-items: flex-start; gap: 5px;
+  font-size: 12px; line-height: 1.38; margin-top: 7px;
+}
+.closed-day-note-btn span { flex: 1; min-width: 0; }
+
+.ex-hist-btn {
+  width: 100%; text-align: left;
+  flex-direction: row; align-items: center; justify-content: space-between; gap: 8px;
+}
+.ex-hist-btn:active { background: var(--surface-tint-hi); }
+.ex-hist-btn-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.ex-hist-min {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 12px; font-weight: 600; color: var(--muted);
+}
+.ex-hist-chev { color: var(--dim); font-size: 15px; font-weight: 700; flex-shrink: 0; line-height: 1; }
+.ss-hist-btn {
+  width: 100%; text-align: left; padding: 4px 2px; border-radius: 7px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.ss-hist-btn:active { background: var(--surface-tint-hi); }
+.ss-hist-btn-body { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.ss-hist-btn-min { padding: 3px 2px; }
+.ss-hist-min-lbl { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-left: auto; }
+
+/* Expanded invisible touch hit areas (~40-42px) without inflating card row heights */
+.ex-tools { gap: 5px; }
+.ex-tbtn, .drag-handle, .ss-member-menu-btn, .stype-btn, .set-detail-btn, .sb-btn.lock-icon-btn {
+  position: relative;
+}
+.ex-tbtn::after, .drag-handle::after {
+  content: ''; position: absolute; top: -6px; bottom: -6px; left: -2px; right: -2px;
+}
+.ss-member-menu-btn::after {
+  content: ''; position: absolute; top: -6px; bottom: -6px; left: -3px; right: -3px;
+}
+.stype-btn::after {
+  content: ''; position: absolute; top: -4px; bottom: -4px; left: -5px; right: -4px;
+}
+.set-detail-btn::after {
+  content: ''; position: absolute; top: -8px; bottom: -8px; left: -8px; right: -6px;
+}
+.sb-btn.lock-icon-btn::after {
+  content: ''; position: absolute; top: -6px; bottom: -6px; left: -5px; right: -5px;
+}
+.session-bar .sb-clock {
+  flex-wrap: wrap; row-gap: 2px; line-height: 1.28;
+}

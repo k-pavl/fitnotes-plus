@@ -1,4 +1,4 @@
-/* FitNotes+ v2.19.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.20.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -77,56 +77,56 @@ const SET_TYPE_INFO = {
 };
 /* -------------------- Duotone Semantic SVG Icon Registry (v2.15) -------------------- */
 const ICON_DEFS = {
-  dumbbell:        { c: '#10b981', p: '<rect x="2.5" y="9" width="3" height="6" rx="1" fill="currentColor" fill-opacity="0.2"/><rect x="5.5" y="7" width="3" height="10" rx="1" fill="currentColor" fill-opacity="0.2"/><line x1="8.5" y1="12" x2="15.5" y2="12"/><rect x="15.5" y="7" width="3" height="10" rx="1" fill="currentColor" fill-opacity="0.2"/><rect x="18.5" y="9" width="3" height="6" rx="1" fill="currentColor" fill-opacity="0.2"/>' },
-  routines:        { c: '#3b82f6', p: '<rect x="5" y="4" width="14" height="17" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><line x1="8.5" y1="10" x2="15.5" y2="10"/><line x1="8.5" y1="14" x2="15.5" y2="14"/><line x1="8.5" y1="17.5" x2="12.5" y2="17.5"/>' },
-  settings:        { c: '#94a3b8', p: '<circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity="0.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>' },
-  warmup:          { c: '#f59e0b', p: '<path d="M12 2.8c.5 3.2-2.6 4.8-2.6 7.4 0 1.5 1.1 2.6 2.6 2.6 1.8 0 2.9-1.7 2.4-3.7 2.3 1.5 3.6 3.9 3.6 6.3A6 6 0 0 1 6 15.4c0-3.8 2.8-6.4 4.4-8.8.6-1 1.2-2.2 1.6-3.8Z" fill="currentColor" fill-opacity="0.2"/>' },
-  extras:          { c: '#3b82f6', p: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>' },
-  cardio:          { c: '#f59e0b', p: '<path d="M3 12h4l2.5-6.5 4.5 13 2.5-6.5H21"/>' },
-  cooldown:        { c: '#a855f7', p: '<circle cx="12" cy="5.5" r="2" fill="currentColor" fill-opacity="0.2"/><path d="M12 9.5v4.5"/><path d="M7.5 12c1.8-1.5 7.2-1.5 9 0"/><path d="M6.5 18.5c1.5-2.5 3.5-3.5 5.5-3.5s4 1 5.5 3.5"/><path d="M5.5 19h13"/>' },
-  sport:           { c: '#3b82f6', p: '<path d="M3 19L9.5 6.5L14 14l2.5-4L21 19H3Z" fill="currentColor" fill-opacity="0.2"/><path d="M7.4 10.6 9.5 12l2.1-1.4"/>' },
-  auto_spark:      { c: '#3b82f6', p: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" fill="currentColor" fill-opacity="0.2"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/>' },
-  skip_time:       { c: '#f59e0b', p: '<path d="M8.5 4.2A8.5 8.5 0 0 1 19.8 15.5"/><path d="M15.5 19.8A8.5 8.5 0 0 1 4.2 8.5"/><path d="M12 7.5V12h3.5"/><line x1="3" y1="3" x2="21" y2="21"/>' },
-  skip_fatigue:    { c: '#f59e0b', p: '<rect x="2" y="7" width="16.5" height="10" rx="2.2" fill="currentColor" fill-opacity="0.2"/><line x1="21.5" y1="10.2" x2="21.5" y2="13.8"/><line x1="6" y1="10.2" x2="6" y2="13.8"/>' },
-  skip_pain:       { c: '#ef4444', p: '<path d="M7.5 17.5 L5.5 12.2 L7.8 11.4 L5.2 6"/><path d="M13 18.5 L11 13.2 L13.3 12.4 L10.7 7"/><path d="M18.5 17.5 L16.5 12.2 L18.8 11.4 L16.2 6"/>' },
-  skip_unexpected: { c: '#f59e0b', p: '<path d="M10.3 3.9 2.2 17.8A2 2 0 0 0 3.9 20.8h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="9.5" x2="12" y2="13.8"/><circle cx="12" cy="17.1" r="1.05" fill="currentColor" stroke="none"/>' },
-  skip_nope:       { c: '#94a3b8', p: '<path d="M17 2.5h2.5A1.5 1.5 0 0 1 21 4v8a1.5 1.5 0 0 1-1.5 1.5H17"/><path d="M17 13.5l-3.2 6.6a1.8 1.8 0 0 1-3.3-.8V14.5H5.4a2 2 0 0 1-1.95-2.45l1.3-6A2 2 0 0 1 6.7 4.5H17v9Z" fill="currentColor" fill-opacity="0.2"/>' },
-  bolt:            { c: '#f59e0b', p: '<polygon points="13 2.5 4.5 13.5 11.5 13.5 10.5 21.5 19.5 10.5 12.5 10.5 13 2.5" fill="currentColor" fill-opacity="0.2"/>' },
-  link:            { c: '#3b82f6', p: '<path d="M10 13a4.5 4.5 0 0 0 6.4.4l2.4-2.4a4.5 4.5 0 0 0-6.4-6.4L11 6"/><path d="M14 11a4.5 4.5 0 0 0-6.4-.4L5.2 13a4.5 4.5 0 0 0 6.4 6.4L13 18"/>' },
-  unlink:          { c: '#94a3b8', p: '<path d="M14.5 9.5l3.5-3.5a3.5 3.5 0 0 0-5-5L10.5 3.5"/><path d="M9.5 14.5L6 18a3.5 3.5 0 0 0 5 5l2.5-2.5"/><line x1="7" y1="7" x2="4.5" y2="4.5"/><line x1="17" y1="17" x2="19.5" y2="19.5"/><line x1="16" y1="6" x2="18.5" y2="4"/><line x1="8" y1="18" x2="5.5" y2="20"/>' },
-  stopwatch:       { c: '#f59e0b', p: '<circle cx="12" cy="13.5" r="7.5" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="13.5" x2="15" y2="10.5"/><line x1="9.5" y1="3" x2="14.5" y2="3"/><line x1="12" y1="3" x2="12" y2="6"/>' },
-  hourglass:       { c: '#f59e0b', p: '<line x1="6" y1="3" x2="18" y2="3"/><line x1="6" y1="21" x2="18" y2="21"/><path d="M7.5 3v3.5a4.5 4.5 0 0 0 4.5 4.5 4.5 4.5 0 0 0 4.5-4.5V3" fill="currentColor" fill-opacity="0.2"/><path d="M7.5 21v-3.5a4.5 4.5 0 0 1 4.5-4.5 4.5 4.5 0 0 1 4.5 4.5V21" fill="currentColor" fill-opacity="0.2"/>' },
-  note:            { c: '#3b82f6', p: '<path d="M14.5 3.5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-5.5-5.5Z" fill="currentColor" fill-opacity="0.2"/><polyline points="14 3.5 14 9 19.5 9"/><line x1="8" y1="13" x2="15" y2="13"/><line x1="8" y1="16.5" x2="13" y2="16.5"/>' },
-  pin:             { c: '#f59e0b', p: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6a1 1 0 0 1 1-1h.5V3h-9v2H8a1 1 0 0 1 1 1v4.76Z" fill="currentColor" fill-opacity="0.2"/>' },
-  comment:         { c: '#3b82f6', p: '<path d="M20 11.5a7.5 7.5 0 0 1-10.7 6.8L4 20l1.7-4.8A7.5 7.5 0 1 1 20 11.5Z" fill="currentColor" fill-opacity="0.2"/><line x1="8.5" y1="10.5" x2="15.5" y2="10.5"/><line x1="8.5" y1="13.8" x2="13" y2="13.8"/>' },
-  trophy:          { c: '#f59e0b', p: '<path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" fill="currentColor" fill-opacity="0.2"/><path d="M7 6H4.5a1.5 1.5 0 0 0-1.5 1.5V8a3 3 0 0 0 3 3h1"/><path d="M17 6h2.5A1.5 1.5 0 0 1 21 7.5V8a3 3 0 0 1-3 3h-1"/><line x1="12" y1="14" x2="12" y2="18.5"/><path d="M8 20.5h8"/><path d="M9.5 18.5h5"/>' },
-  lock:            { c: '#94a3b8', p: '<rect x="5" y="11" width="14" height="9.5" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>' },
-  unlock:          { c: '#3b82f6', p: '<rect x="5" y="11" width="14" height="9.5" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M8 11V7.5a4 4 0 0 1 7.7-1.5"/>' },
-  star:            { c: '#f59e0b', p: '<polygon points="12 3 14.9 8.8 21.3 9.7 16.6 14.2 17.7 20.6 12 17.6 6.3 20.6 7.4 14.2 2.7 9.7 9.1 8.8 12 3" fill="currentColor" fill-opacity="0.2"/>' },
-  copy:            { c: '#94a3b8', p: '<rect x="9" y="9" width="11" height="11" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>' },
-  pending_pull:    { c: '#3b82f6', p: '<polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>' },
-  tag:             { c: '#f59e0b', p: '<path d="M12.6 3H5a2 2 0 0 0-2 2v7.6a2 2 0 0 0 .6 1.4l7.4 7.4a2 2 0 0 0 2.8 0l6.6-6.6a2 2 0 0 0 0-2.8L14 3.6a2 2 0 0 0-1.4-.6Z" fill="currentColor" fill-opacity="0.2"/><circle cx="7.8" cy="7.8" r="1.1" fill="currentColor" stroke="none"/>' },
-  edit:            { c: '#94a3b8', p: '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4.5 1.5L5 15 16.5 3.5Z" fill="currentColor" fill-opacity="0.2"/>' },
-  trash:           { c: '#ef4444', p: '<polyline points="4 6.5 20 6.5"/><path d="M18.5 6.5l-1 13a2 2 0 0 1-2 1.8h-7a2 2 0 0 1-2-1.8l-1-13" fill="currentColor" fill-opacity="0.2"/><path d="M9.5 6.5V4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2.5"/>' },
-  trend:           { c: '#10b981', p: '<polyline points="3 17 9 11 13 15 21 7"/><polyline points="16 7 21 7 21 12"/>' },
-  diag:            { c: '#a855f7', p: '<path d="M14 3.5H6.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h4.5" fill="currentColor" fill-opacity="0.2"/><polyline points="14 3.5 14 8 18.5 8"/><path d="M14 3.5 18.5 8v2"/><line x1="8" y1="11.5" x2="11.5" y2="11.5"/><line x1="8" y1="15" x2="10" y2="15"/><circle cx="15.5" cy="15.5" r="3.2" fill="currentColor" fill-opacity="0.2"/><line x1="18" y1="18" x2="20.5" y2="20.5"/>' },
-  skip_rank:       { c: '#f59e0b', p: '<polygon points="5 5 14 12 5 19 5 5" fill="currentColor" fill-opacity="0.2"/><line x1="18.5" y1="5.5" x2="18.5" y2="18.5"/>' },
-  clock:           { c: '#3b82f6', p: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity="0.2"/><polyline points="12 7.5 12 12 15.5 14"/>' },
-  cross_context:   { c: '#3b82f6', p: '<polygon points="12 3 3 8 12 13 21 8 12 3" fill="currentColor" fill-opacity="0.2"/><polyline points="3 13 12 18 21 13"/><polyline points="3 17.5 12 22.5 21 17.5"/>' },
-  asymmetry:       { c: '#a855f7', p: '<polyline points="7 8 3 12 7 16"/><line x1="3" y1="12" x2="21" y2="12"/><polyline points="17 8 21 12 17 16"/>' },
-  scale:           { c: '#3b82f6', p: '<rect x="3.5" y="4" width="17" height="16" rx="3" fill="currentColor" fill-opacity="0.2"/><path d="M7.5 11.5a5 5 0 0 1 9 0"/><line x1="12" y1="11.5" x2="14.2" y2="8.5"/>' },
-  volume_bar:      { c: '#10b981', p: '<path d="M5 17.5V11"/><path d="M9.5 17.5V6.5"/><path d="M14.5 17.5V9.5"/><path d="M19 17.5V13"/><line x1="3" y1="19.5" x2="21" y2="19.5"/>' },
-  search:          { c: '#3b82f6', p: '<circle cx="10.8" cy="10.8" r="6.8" fill="currentColor" fill-opacity="0.2"/><line x1="16" y1="16" x2="20.5" y2="20.5"/>' },
-  cloud:           { c: '#3b82f6', p: '<path d="M6.8 18.5h10.7a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.7 8.8 4.2 4.2 0 0 0 6.8 18.5Z" fill="currentColor" fill-opacity="0.2"/>' },
-  backup:          { c: '#10b981', p: '<path d="M5 4h11l3 3v12a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 19V5.5A1.5 1.5 0 0 1 5 4Z" fill="currentColor" fill-opacity="0.2"/><rect x="8" y="4" width="7" height="4.5" rx="0.5"/><rect x="7.5" y="13" width="9" height="7.5" rx="0.8"/>' },
-  merge:           { c: '#10b981', p: '<circle cx="6.5" cy="6" r="2.2" fill="currentColor" fill-opacity="0.2"/><circle cx="17.5" cy="6" r="2.2" fill="currentColor" fill-opacity="0.2"/><circle cx="12" cy="18.5" r="2.2" fill="currentColor" fill-opacity="0.2"/><path d="M6.5 8.2v2.3a4 4 0 0 0 4 4h1.5v1.8"/><path d="M17.5 8.2v2.3a4 4 0 0 1-4 4H12"/>' },
-  display:         { c: '#f59e0b', p: '<circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="3" x2="12" y2="5.2"/><line x1="12" y1="18.8" x2="12" y2="21"/><line x1="3" y1="12" x2="5.2" y2="12"/><line x1="18.8" y1="12" x2="21" y2="12"/><line x1="5.6" y1="5.6" x2="7.2" y2="7.2"/><line x1="16.8" y1="16.8" x2="18.4" y2="18.4"/><line x1="18.4" y1="5.6" x2="16.8" y2="7.2"/><line x1="7.2" y1="16.8" x2="5.6" y2="18.4"/>' },
-  device:          { c: '#94a3b8', p: '<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.2" fill="currentColor" fill-opacity="0.2"/><line x1="10.5" y1="17.8" x2="13.5" y2="17.8"/>' },
-  changelog:       { c: '#94a3b8', p: '<rect x="4" y="3.5" width="16" height="17" rx="2" fill="currentColor" fill-opacity="0.2"/><line x1="8" y1="8.5" x2="16" y2="8.5"/><line x1="8" y1="12.5" x2="16" y2="12.5"/><line x1="8" y1="16.5" x2="13" y2="16.5"/>' },
-  folder:          { c: '#3b82f6', p: '<path d="M3 7a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" fill="currentColor" fill-opacity="0.2"/>' },
-  upload:          { c: '#10b981', p: '<path d="M12 16V4"/><polyline points="7 9 12 4 17 9"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
-  download:        { c: '#3b82f6', p: '<path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
-  warn:            { c: '#f59e0b', p: '<path d="M10.3 3.9 2.2 17.8A2 2 0 0 0 3.9 20.8h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="9.5" x2="12" y2="13.8"/><circle cx="12" cy="17.1" r="1.05" fill="currentColor" stroke="none"/>' }
+  dumbbell:        { c: 'var(--green)', p: '<rect x="2.5" y="9" width="3" height="6" rx="1" fill="currentColor" fill-opacity="0.2"/><rect x="5.5" y="7" width="3" height="10" rx="1" fill="currentColor" fill-opacity="0.2"/><line x1="8.5" y1="12" x2="15.5" y2="12"/><rect x="15.5" y="7" width="3" height="10" rx="1" fill="currentColor" fill-opacity="0.2"/><rect x="18.5" y="9" width="3" height="6" rx="1" fill="currentColor" fill-opacity="0.2"/>' },
+  routines:        { c: 'var(--blue)', p: '<rect x="5" y="4" width="14" height="17" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><line x1="8.5" y1="10" x2="15.5" y2="10"/><line x1="8.5" y1="14" x2="15.5" y2="14"/><line x1="8.5" y1="17.5" x2="12.5" y2="17.5"/>' },
+  settings:        { c: 'var(--muted)', p: '<circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity="0.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>' },
+  warmup:          { c: 'var(--amber)', p: '<path d="M12 2.8c.5 3.2-2.6 4.8-2.6 7.4 0 1.5 1.1 2.6 2.6 2.6 1.8 0 2.9-1.7 2.4-3.7 2.3 1.5 3.6 3.9 3.6 6.3A6 6 0 0 1 6 15.4c0-3.8 2.8-6.4 4.4-8.8.6-1 1.2-2.2 1.6-3.8Z" fill="currentColor" fill-opacity="0.2"/>' },
+  extras:          { c: 'var(--blue)', p: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>' },
+  cardio:          { c: 'var(--amber)', p: '<path d="M3 12h4l2.5-6.5 4.5 13 2.5-6.5H21"/>' },
+  cooldown:        { c: 'var(--purple)', p: '<circle cx="12" cy="5.5" r="2" fill="currentColor" fill-opacity="0.2"/><path d="M12 9.5v4.5"/><path d="M7.5 12c1.8-1.5 7.2-1.5 9 0"/><path d="M6.5 18.5c1.5-2.5 3.5-3.5 5.5-3.5s4 1 5.5 3.5"/><path d="M5.5 19h13"/>' },
+  sport:           { c: 'var(--blue)', p: '<path d="M3 19L9.5 6.5L14 14l2.5-4L21 19H3Z" fill="currentColor" fill-opacity="0.2"/><path d="M7.4 10.6 9.5 12l2.1-1.4"/>' },
+  auto_spark:      { c: 'var(--blue)', p: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" fill="currentColor" fill-opacity="0.2"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/>' },
+  skip_time:       { c: 'var(--amber)', p: '<path d="M8.5 4.2A8.5 8.5 0 0 1 19.8 15.5"/><path d="M15.5 19.8A8.5 8.5 0 0 1 4.2 8.5"/><path d="M12 7.5V12h3.5"/><line x1="3" y1="3" x2="21" y2="21"/>' },
+  skip_fatigue:    { c: 'var(--amber)', p: '<rect x="2" y="7" width="16.5" height="10" rx="2.2" fill="currentColor" fill-opacity="0.2"/><line x1="21.5" y1="10.2" x2="21.5" y2="13.8"/><line x1="6" y1="10.2" x2="6" y2="13.8"/>' },
+  skip_pain:       { c: 'var(--red)', p: '<path d="M7.5 17.5 L5.5 12.2 L7.8 11.4 L5.2 6"/><path d="M13 18.5 L11 13.2 L13.3 12.4 L10.7 7"/><path d="M18.5 17.5 L16.5 12.2 L18.8 11.4 L16.2 6"/>' },
+  skip_unexpected: { c: 'var(--amber)', p: '<path d="M10.3 3.9 2.2 17.8A2 2 0 0 0 3.9 20.8h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="9.5" x2="12" y2="13.8"/><circle cx="12" cy="17.1" r="1.05" fill="currentColor" stroke="none"/>' },
+  skip_nope:       { c: 'var(--muted)', p: '<path d="M17 2.5h2.5A1.5 1.5 0 0 1 21 4v8a1.5 1.5 0 0 1-1.5 1.5H17"/><path d="M17 13.5l-3.2 6.6a1.8 1.8 0 0 1-3.3-.8V14.5H5.4a2 2 0 0 1-1.95-2.45l1.3-6A2 2 0 0 1 6.7 4.5H17v9Z" fill="currentColor" fill-opacity="0.2"/>' },
+  bolt:            { c: 'var(--amber)', p: '<polygon points="13 2.5 4.5 13.5 11.5 13.5 10.5 21.5 19.5 10.5 12.5 10.5 13 2.5" fill="currentColor" fill-opacity="0.2"/>' },
+  link:            { c: 'var(--blue)', p: '<path d="M10 13a4.5 4.5 0 0 0 6.4.4l2.4-2.4a4.5 4.5 0 0 0-6.4-6.4L11 6"/><path d="M14 11a4.5 4.5 0 0 0-6.4-.4L5.2 13a4.5 4.5 0 0 0 6.4 6.4L13 18"/>' },
+  unlink:          { c: 'var(--muted)', p: '<path d="M14.5 9.5l3.5-3.5a3.5 3.5 0 0 0-5-5L10.5 3.5"/><path d="M9.5 14.5L6 18a3.5 3.5 0 0 0 5 5l2.5-2.5"/><line x1="7" y1="7" x2="4.5" y2="4.5"/><line x1="17" y1="17" x2="19.5" y2="19.5"/><line x1="16" y1="6" x2="18.5" y2="4"/><line x1="8" y1="18" x2="5.5" y2="20"/>' },
+  stopwatch:       { c: 'var(--amber)', p: '<circle cx="12" cy="13.5" r="7.5" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="13.5" x2="15" y2="10.5"/><line x1="9.5" y1="3" x2="14.5" y2="3"/><line x1="12" y1="3" x2="12" y2="6"/>' },
+  hourglass:       { c: 'var(--amber)', p: '<line x1="6" y1="3" x2="18" y2="3"/><line x1="6" y1="21" x2="18" y2="21"/><path d="M7.5 3v3.5a4.5 4.5 0 0 0 4.5 4.5 4.5 4.5 0 0 0 4.5-4.5V3" fill="currentColor" fill-opacity="0.2"/><path d="M7.5 21v-3.5a4.5 4.5 0 0 1 4.5-4.5 4.5 4.5 0 0 1 4.5 4.5V21" fill="currentColor" fill-opacity="0.2"/>' },
+  note:            { c: 'var(--blue)', p: '<path d="M14.5 3.5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-5.5-5.5Z" fill="currentColor" fill-opacity="0.2"/><polyline points="14 3.5 14 9 19.5 9"/><line x1="8" y1="13" x2="15" y2="13"/><line x1="8" y1="16.5" x2="13" y2="16.5"/>' },
+  pin:             { c: 'var(--amber)', p: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6a1 1 0 0 1 1-1h.5V3h-9v2H8a1 1 0 0 1 1 1v4.76Z" fill="currentColor" fill-opacity="0.2"/>' },
+  comment:         { c: 'var(--blue)', p: '<path d="M20 11.5a7.5 7.5 0 0 1-10.7 6.8L4 20l1.7-4.8A7.5 7.5 0 1 1 20 11.5Z" fill="currentColor" fill-opacity="0.2"/><line x1="8.5" y1="10.5" x2="15.5" y2="10.5"/><line x1="8.5" y1="13.8" x2="13" y2="13.8"/>' },
+  trophy:          { c: 'var(--amber)', p: '<path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" fill="currentColor" fill-opacity="0.2"/><path d="M7 6H4.5a1.5 1.5 0 0 0-1.5 1.5V8a3 3 0 0 0 3 3h1"/><path d="M17 6h2.5A1.5 1.5 0 0 1 21 7.5V8a3 3 0 0 1-3 3h-1"/><line x1="12" y1="14" x2="12" y2="18.5"/><path d="M8 20.5h8"/><path d="M9.5 18.5h5"/>' },
+  lock:            { c: 'var(--muted)', p: '<rect x="5" y="11" width="14" height="9.5" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>' },
+  unlock:          { c: 'var(--blue)', p: '<rect x="5" y="11" width="14" height="9.5" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M8 11V7.5a4 4 0 0 1 7.7-1.5"/>' },
+  star:            { c: 'var(--amber)', p: '<polygon points="12 3 14.9 8.8 21.3 9.7 16.6 14.2 17.7 20.6 12 17.6 6.3 20.6 7.4 14.2 2.7 9.7 9.1 8.8 12 3" fill="currentColor" fill-opacity="0.2"/>' },
+  copy:            { c: 'var(--muted)', p: '<rect x="9" y="9" width="11" height="11" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>' },
+  pending_pull:    { c: 'var(--blue)', p: '<polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>' },
+  tag:             { c: 'var(--amber)', p: '<path d="M12.6 3H5a2 2 0 0 0-2 2v7.6a2 2 0 0 0 .6 1.4l7.4 7.4a2 2 0 0 0 2.8 0l6.6-6.6a2 2 0 0 0 0-2.8L14 3.6a2 2 0 0 0-1.4-.6Z" fill="currentColor" fill-opacity="0.2"/><circle cx="7.8" cy="7.8" r="1.1" fill="currentColor" stroke="none"/>' },
+  edit:            { c: 'var(--muted)', p: '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4.5 1.5L5 15 16.5 3.5Z" fill="currentColor" fill-opacity="0.2"/>' },
+  trash:           { c: 'var(--red)', p: '<polyline points="4 6.5 20 6.5"/><path d="M18.5 6.5l-1 13a2 2 0 0 1-2 1.8h-7a2 2 0 0 1-2-1.8l-1-13" fill="currentColor" fill-opacity="0.2"/><path d="M9.5 6.5V4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2.5"/>' },
+  trend:           { c: 'var(--green)', p: '<polyline points="3 17 9 11 13 15 21 7"/><polyline points="16 7 21 7 21 12"/>' },
+  diag:            { c: 'var(--purple)', p: '<path d="M14 3.5H6.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h4.5" fill="currentColor" fill-opacity="0.2"/><polyline points="14 3.5 14 8 18.5 8"/><path d="M14 3.5 18.5 8v2"/><line x1="8" y1="11.5" x2="11.5" y2="11.5"/><line x1="8" y1="15" x2="10" y2="15"/><circle cx="15.5" cy="15.5" r="3.2" fill="currentColor" fill-opacity="0.2"/><line x1="18" y1="18" x2="20.5" y2="20.5"/>' },
+  skip_rank:       { c: 'var(--amber)', p: '<polygon points="5 5 14 12 5 19 5 5" fill="currentColor" fill-opacity="0.2"/><line x1="18.5" y1="5.5" x2="18.5" y2="18.5"/>' },
+  clock:           { c: 'var(--blue)', p: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity="0.2"/><polyline points="12 7.5 12 12 15.5 14"/>' },
+  cross_context:   { c: 'var(--blue)', p: '<polygon points="12 3 3 8 12 13 21 8 12 3" fill="currentColor" fill-opacity="0.2"/><polyline points="3 13 12 18 21 13"/><polyline points="3 17.5 12 22.5 21 17.5"/>' },
+  asymmetry:       { c: 'var(--purple)', p: '<polyline points="7 8 3 12 7 16"/><line x1="3" y1="12" x2="21" y2="12"/><polyline points="17 8 21 12 17 16"/>' },
+  scale:           { c: 'var(--blue)', p: '<rect x="3.5" y="4" width="17" height="16" rx="3" fill="currentColor" fill-opacity="0.2"/><path d="M7.5 11.5a5 5 0 0 1 9 0"/><line x1="12" y1="11.5" x2="14.2" y2="8.5"/>' },
+  volume_bar:      { c: 'var(--green)', p: '<path d="M5 17.5V11"/><path d="M9.5 17.5V6.5"/><path d="M14.5 17.5V9.5"/><path d="M19 17.5V13"/><line x1="3" y1="19.5" x2="21" y2="19.5"/>' },
+  search:          { c: 'var(--blue)', p: '<circle cx="10.8" cy="10.8" r="6.8" fill="currentColor" fill-opacity="0.2"/><line x1="16" y1="16" x2="20.5" y2="20.5"/>' },
+  cloud:           { c: 'var(--blue)', p: '<path d="M6.8 18.5h10.7a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.7 8.8 4.2 4.2 0 0 0 6.8 18.5Z" fill="currentColor" fill-opacity="0.2"/>' },
+  backup:          { c: 'var(--green)', p: '<path d="M5 4h11l3 3v12a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 19V5.5A1.5 1.5 0 0 1 5 4Z" fill="currentColor" fill-opacity="0.2"/><rect x="8" y="4" width="7" height="4.5" rx="0.5"/><rect x="7.5" y="13" width="9" height="7.5" rx="0.8"/>' },
+  merge:           { c: 'var(--green)', p: '<circle cx="6.5" cy="6" r="2.2" fill="currentColor" fill-opacity="0.2"/><circle cx="17.5" cy="6" r="2.2" fill="currentColor" fill-opacity="0.2"/><circle cx="12" cy="18.5" r="2.2" fill="currentColor" fill-opacity="0.2"/><path d="M6.5 8.2v2.3a4 4 0 0 0 4 4h1.5v1.8"/><path d="M17.5 8.2v2.3a4 4 0 0 1-4 4H12"/>' },
+  display:         { c: 'var(--amber)', p: '<circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="3" x2="12" y2="5.2"/><line x1="12" y1="18.8" x2="12" y2="21"/><line x1="3" y1="12" x2="5.2" y2="12"/><line x1="18.8" y1="12" x2="21" y2="12"/><line x1="5.6" y1="5.6" x2="7.2" y2="7.2"/><line x1="16.8" y1="16.8" x2="18.4" y2="18.4"/><line x1="18.4" y1="5.6" x2="16.8" y2="7.2"/><line x1="7.2" y1="16.8" x2="5.6" y2="18.4"/>' },
+  device:          { c: 'var(--muted)', p: '<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.2" fill="currentColor" fill-opacity="0.2"/><line x1="10.5" y1="17.8" x2="13.5" y2="17.8"/>' },
+  changelog:       { c: 'var(--muted)', p: '<rect x="4" y="3.5" width="16" height="17" rx="2" fill="currentColor" fill-opacity="0.2"/><line x1="8" y1="8.5" x2="16" y2="8.5"/><line x1="8" y1="12.5" x2="16" y2="12.5"/><line x1="8" y1="16.5" x2="13" y2="16.5"/>' },
+  folder:          { c: 'var(--blue)', p: '<path d="M3 7a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" fill="currentColor" fill-opacity="0.2"/>' },
+  upload:          { c: 'var(--green)', p: '<path d="M12 16V4"/><polyline points="7 9 12 4 17 9"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
+  download:        { c: 'var(--blue)', p: '<path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
+  warn:            { c: 'var(--amber)', p: '<path d="M10.3 3.9 2.2 17.8A2 2 0 0 0 3.9 20.8h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="9.5" x2="12" y2="13.8"/><circle cx="12" cy="17.1" r="1.05" fill="currentColor" stroke="none"/>' }
 };
 
 function svgIcon(name, size = 15, color = null, extraCls = '') {
@@ -138,10 +138,10 @@ function svgIcon(name, size = 15, color = null, extraCls = '') {
 }
 
 const SKIP_REASONS = [
-  { key: 'tiempo',     label: 'Falta de tiempo',   icon: 'skip_time',       color: 'var(--skip-c-tiempo)',     iconCol: '#f59e0b', bg: 'rgba(245,158,11,.15)', bd: 'rgba(245,158,11,.42)' },
-  { key: 'fatiga',     label: 'Fatiga',            icon: 'skip_fatigue',    color: 'var(--skip-c-fatiga)',     iconCol: '#f59e0b', bg: 'rgba(245,158,11,.15)', bd: 'rgba(245,158,11,.42)' },
-  { key: 'molestia',   label: 'Molestia',          icon: 'skip_pain',       color: 'var(--skip-c-molestia)',   iconCol: '#ef4444', bg: 'rgba(239,68,68,.15)',  bd: 'rgba(239,68,68,.42)'  },
-  { key: 'imprevisto', label: 'Imprevisto',        icon: 'skip_unexpected', color: 'var(--skip-c-imprevisto)', iconCol: '#f59e0b', bg: 'rgba(245,158,11,.15)', bd: 'rgba(245,158,11,.42)' },
+  { key: 'tiempo',     label: 'Falta de tiempo',   icon: 'skip_time',       color: 'var(--skip-c-tiempo)',     iconCol: 'var(--amber)', bg: 'var(--amber-bg)', bd: 'rgba(245,158,11,.42)' },
+  { key: 'fatiga',     label: 'Fatiga',            icon: 'skip_fatigue',    color: 'var(--skip-c-fatiga)',     iconCol: 'var(--amber)', bg: 'var(--amber-bg)', bd: 'rgba(245,158,11,.42)' },
+  { key: 'molestia',   label: 'Molestia',          icon: 'skip_pain',       color: 'var(--skip-c-molestia)',   iconCol: 'var(--red)', bg: 'var(--red-bg)',  bd: 'rgba(239,68,68,.42)'  },
+  { key: 'imprevisto', label: 'Imprevisto',        icon: 'skip_unexpected', color: 'var(--skip-c-imprevisto)', iconCol: 'var(--amber)', bg: 'var(--amber-bg)', bd: 'rgba(245,158,11,.42)' },
   { key: 'no_quiero',  label: 'No quiero hacerlo', icon: 'skip_nope',       color: 'var(--skip-c-no_quiero)',  iconCol: '#64748b', bg: 'rgba(148,163,184,.14)',bd: 'rgba(148,163,184,.38)'}
 ];
 
@@ -160,7 +160,8 @@ function renderSkipTagHtml(meta, opts = {}) {
   return `<span class="${cls}" style="${style}">${inner}</span>`;
 }
 let unlockedPastDates = {};
-let lastUndoSnapshot = null;
+let undoStack = [];
+const MAX_UNDO_STACK = 5;
 let activeStepperCtx = null;
 const SS_LETTERS = ['A','B','C','D','E','F','G','H'];
 const SS_COLORS = {
@@ -197,12 +198,12 @@ let librarySearch = '';
 let libraryCat = 'Todas';
 const PHASE_LIST = ['warmup', 'main', 'extras', 'cardio', 'cooldown', 'sport'];
 const PHASE_META = {
-  warmup:   { label: 'Entrada en calor',  short: 'Calor',  iconKey: 'warmup',   color: '#f59e0b', csv: 'Warmup' },
-  main:     { label: 'Entrenamiento',     short: 'Sesión', iconKey: 'dumbbell', color: '#10b981', csv: 'Workout' },
-  extras:   { label: 'Extras',            short: 'Extras', iconKey: 'extras',   color: '#3b82f6', csv: 'Extras' },
-  cardio:   { label: 'Cardio',            short: 'Cardio', iconKey: 'cardio',   color: '#f59e0b', csv: 'Cardio' },
-  cooldown: { label: 'Elongación',        short: 'Elongación', iconKey: 'cooldown', color: '#a855f7', csv: 'Cooldown' },
-  sport:    { label: 'Otras actividades', short: 'Otras',  iconKey: 'sport',    color: '#3b82f6', csv: 'Sport' }
+  warmup:   { label: 'Entrada en calor',  short: 'Calor',  iconKey: 'warmup',   color: 'var(--amber)', csv: 'Warmup' },
+  main:     { label: 'Entrenamiento',     short: 'Sesión', iconKey: 'dumbbell', color: 'var(--green)', csv: 'Workout' },
+  extras:   { label: 'Extras',            short: 'Extras', iconKey: 'extras',   color: 'var(--blue)', csv: 'Extras' },
+  cardio:   { label: 'Cardio',            short: 'Cardio', iconKey: 'cardio',   color: 'var(--amber)', csv: 'Cardio' },
+  cooldown: { label: 'Elongación',        short: 'Elongación', iconKey: 'cooldown', color: 'var(--purple)', csv: 'Cooldown' },
+  sport:    { label: 'Otras actividades', short: 'Otras',  iconKey: 'sport',    color: 'var(--blue)', csv: 'Sport' }
 };
 function phaseIcon(ph, size = 14) {
   const pm = PHASE_META[ph] || PHASE_META.main;
@@ -230,6 +231,7 @@ let _pendingDrivePull = null;
 let pendingPropagate = null;
 // Completed blocks auto-collapse by default unless block._expanded is toggled true
 let pendingScrollBlockIdx = null;
+let pendingScrollMode = 'row';
 const _debounceTimers = {};
 function debounceFn(key, fn, wait = 280) {
   clearTimeout(_debounceTimers[key]);
@@ -1023,11 +1025,12 @@ function getSetEffortScale(s) {
   if (!isNaN(n) && n >= 6) return 'RPE';
   return 'RIR';
 }
-function isReadyToProgress(block, cfg, prev) {
-  if (!prev || !prev.sets || !prev.sets.length) return false;
-  if (!shouldShowRir(block, cfg)) return false;
-  const work = prev.sets.filter(s => (s.st || 'E') !== 'W');
-  if (!work.length) return false;
+function evaluateReadyToProgress(sets, cfg, blockOrPhase = 'main') {
+  if (!sets || !sets.length) return { ready: false, effTxt: '', lastRir: '', lastScale: '' };
+  const fakeBlk = typeof blockOrPhase === 'string' ? { phase: blockOrPhase, ex: cfg?.name } : blockOrPhase;
+  if (!shouldShowRir(fakeBlk, cfg)) return { ready: false, effTxt: '', lastRir: '', lastScale: '' };
+  const work = sets.filter(s => (s.st || 'E') !== 'W');
+  if (!work.length) return { ready: false, effTxt: '', lastRir: '', lastScale: '' };
   let lastRirStr = '', lastScale = '';
   work.forEach(s => {
     if (s.rir !== '' && s.rir != null) {
@@ -1035,9 +1038,10 @@ function isReadyToProgress(block, cfg, prev) {
       lastScale = getSetEffortScale(s) || (state?.settings?.effortMode || 'RIR');
     }
   });
-  if (!lastRirStr) return false;
+  if (!lastRirStr) return { ready: false, effTxt: '', lastRir: '', lastScale: '' };
   const numR = parseFloat(lastRirStr);
-  if (isNaN(numR)) return false;
+  if (isNaN(numR)) return { ready: false, effTxt: '', lastRir: '', lastScale: '' };
+  const effTxt = `${lastScale}: ${lastRirStr}`;
 
   const rr = (cfg?.repRange || '').trim();
   if (rr) {
@@ -1046,10 +1050,15 @@ function isReadyToProgress(block, cfg, prev) {
       const topTarget = parseInt(nums[nums.length - 1], 10);
       const lastReps = Number(work[work.length - 1].r) || 0;
       const comfy = lastScale === 'RIR' ? numR >= 2 : numR <= 8;
-      if (lastReps >= topTarget && comfy) return true;
+      return { ready: lastReps >= topTarget && comfy, effTxt, lastRir: lastRirStr, lastScale };
     }
   }
-  return lastScale === 'RIR' ? numR >= 3 : numR <= 7;
+  const easy = lastScale === 'RIR' ? numR >= 3 : numR <= 7;
+  return { ready: easy, effTxt, lastRir: lastRirStr, lastScale };
+}
+function isReadyToProgress(block, cfg, prev) {
+  if (!prev || !prev.sets || !prev.sets.length) return false;
+  return evaluateReadyToProgress(prev.sets, cfg, block).ready;
 }
 const EPLEY_MAX_REPS = 15;
 
@@ -1234,10 +1243,16 @@ function formatDurationReadable(mins) {
   if (h > 0) return `${h}h`;
   return `${m}m`;
 }
-function buildDayDurationSummary(iso) {
+function buildDayDurationSummary(iso, opts = {}) {
   const { gymMin, swimMin, climbMin } = getDayActivityTotals(iso);
+  const dm = state?.dayMeta?.[iso] || {};
   const parts = [];
-  if (gymMin > 0) parts.push(`Gym ${formatDurationReadable(gymMin)}`);
+  if (gymMin > 0) {
+    const rangeStr = (opts.includeRange !== false && dm.sessionStartTs && dm.sessionEndTs)
+      ? ` (${formatClockHHMM(dm.sessionStartTs)}–${formatClockHHMM(dm.sessionEndTs)})`
+      : '';
+    parts.push(`Gym ${formatDurationReadable(gymMin)}${rangeStr}`);
+  }
   if (swimMin > 0) parts.push(`Natación ${formatDurationReadable(swimMin)}`);
   if (climbMin > 0) parts.push(`Escalada ${formatDurationReadable(climbMin)}`);
   return parts.join(' · ');
@@ -1290,7 +1305,7 @@ function formatSetBrief(s, exCfg, opts = {}) {
   if (s.grade) parts.push(s.grade);
   if (s.routes != null && s.routes !== '') parts.push(`${s.routes} bloques`);
   if (s.style) parts.push(s.style);
-  if (!opts.hideEffort && s.rir !== '' && s.rir != null) {
+  if (!opts.hideEffort && (s.st || 'E') !== 'W' && s.rir !== '' && s.rir != null) {
     const sc = getSetEffortScale(s) || (state?.settings?.effortMode || 'RIR');
     parts.push(`${sc}: ${s.rir}`);
   }
@@ -1306,7 +1321,7 @@ function applyAppearance() {
   document.documentElement.dataset.theme = resolved;
   document.documentElement.dataset.contrast = contrast;
   const metaTc = document.getElementById('metaThemeColor') || document.querySelector('meta[name="theme-color"]');
-  if (metaTc) metaTc.setAttribute('content', resolved === 'light' ? '#f1f5f9' : '#000000');
+  if (metaTc) metaTc.setAttribute('content', resolved === 'light' ? '#f1f5f9' : '#0c0f14');
   try {
     localStorage.setItem(LS_APPEARANCE_KEY, JSON.stringify({ themeMode: mode, contrastLevel: contrast }));
   } catch (e) {}
@@ -1342,6 +1357,9 @@ function switchTab(tab) {
   document.getElementById('view-' + tab).classList.add('active');
   document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.getElementById('workoutDateControls').style.display = tab === 'workout' ? 'block' : 'none';
+  const _tb = document.querySelector('.topbar');
+  if (_tb && tab !== 'workout') _tb.classList.remove('compact-scroll');
+  syncTopbarTimerClass();
   if (tab === 'calendar') calPreviewDate = currentDate;
   renderAll();
   scrollToTopInstant();
@@ -1381,6 +1399,7 @@ function openModal(title, html, opts = {}) {
   document.getElementById('modalBody').innerHTML = html;
   bg.classList.add('open');
   _updateModalBackBtn();
+  positionModalForViewport();
 }
 
 function modalGoBack() {
@@ -1399,9 +1418,31 @@ function modalGoBack() {
   }
 }
 
+function positionModalForViewport() {
+  const bg = document.getElementById('modalBg');
+  const sheet = bg?.querySelector('.modal-sheet');
+  if (!bg || !sheet) return;
+  if (!bg.classList.contains('open')) {
+    bg.style.top = '';
+    bg.style.height = '';
+    bg.style.bottom = '';
+    sheet.style.maxHeight = '';
+    return;
+  }
+  const vv = window.visualViewport;
+  if (vv) {
+    bg.style.top = Math.max(0, Math.round(vv.offsetTop)) + 'px';
+    bg.style.height = Math.max(180, Math.round(vv.height)) + 'px';
+    bg.style.bottom = 'auto';
+    sheet.style.maxHeight = Math.max(160, Math.round(vv.height - 14)) + 'px';
+  }
+}
+
 function closeModal(e) {
   if (e && e.target !== document.getElementById('modalBg')) return;
-  document.getElementById('modalBg').classList.remove('open');
+  const bg = document.getElementById('modalBg');
+  bg.classList.remove('open');
+  positionModalForViewport();
   _modalStack = [];
   _currentModalEntry = null;
   _oledConfirmCb = null;
@@ -1605,8 +1646,9 @@ async function boot() {
   }
 
   if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', positionQuickStepper);
-    window.visualViewport.addEventListener('scroll', positionQuickStepper);
+    const _onVV = () => { positionQuickStepper(); positionModalForViewport(); };
+    window.visualViewport.addEventListener('resize', _onVV);
+    window.visualViewport.addEventListener('scroll', _onVV);
   }
   // Lifecycle listeners: re-acquire wake lock, recalculate timer accurately, auto-export on hide/close only when changed
   if (!sessionClockInterval) sessionClockInterval = setInterval(tickSessionClock, 1000);
@@ -1636,19 +1678,58 @@ async function boot() {
   });
 
   let _lastWinY = window.scrollY || 0;
+  let _scrollDirAcc = 0;
+  let _topbarToggleLockUntil = 0;
   window.addEventListener('scroll', () => {
     const topbar = document.querySelector('.topbar');
     if (!topbar) return;
-    const y = window.scrollY || 0;
+    syncTopbarTimerClass();
+    const y = Math.max(0, window.scrollY || 0);
+    const now = Date.now();
     const isWorkout = currentTab === 'workout' && !document.getElementById('oledSleep')?.classList.contains('active');
-    if (!isWorkout || y <= 24) {
+    if (!isWorkout) {
       topbar.classList.remove('compact-scroll');
-    } else if (y > _lastWinY + 14 && y > 90) {
-      topbar.classList.add('compact-scroll');
-    } else if (y < _lastWinY - 10) {
-      topbar.classList.remove('compact-scroll');
+      _scrollDirAcc = 0;
+      _lastWinY = y;
+      return;
     }
+    if (now < _topbarToggleLockUntil) {
+      _lastWinY = y;
+      return;
+    }
+    const isCompact = topbar.classList.contains('compact-scroll');
+    if (y <= 24) {
+      if (isCompact) {
+        topbar.classList.remove('compact-scroll');
+        _topbarToggleLockUntil = now + 340;
+      }
+      _scrollDirAcc = 0;
+      _lastWinY = y;
+      return;
+    }
+    const dy = y - _lastWinY;
     _lastWinY = y;
+    if (Math.abs(dy) < 1) return;
+    if ((dy > 0 && _scrollDirAcc < 0) || (dy < 0 && _scrollDirAcc > 0)) _scrollDirAcc = dy;
+    else _scrollDirAcc += dy;
+
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    if (!isCompact && _scrollDirAcc > 48 && y > 110 && maxScroll >= 180) {
+      topbar.classList.add('compact-scroll');
+      _topbarToggleLockUntil = now + 360;
+      _scrollDirAcc = 0;
+    } else if (isCompact && _scrollDirAcc < -36) {
+      topbar.classList.remove('compact-scroll');
+      _topbarToggleLockUntil = now + 360;
+      _scrollDirAcc = 0;
+    }
   }, { passive: true });
+}
+
+function syncTopbarTimerClass() {
+  const topbar = document.querySelector('.topbar');
+  if (!topbar) return;
+  const active = typeof timer !== 'undefined' && timer.mode !== 'idle';
+  topbar.classList.toggle('has-timer', active);
 }
 

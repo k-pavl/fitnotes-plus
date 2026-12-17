@@ -1,4 +1,4 @@
-/* FitNotes+ v2.19.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.20.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -91,15 +91,10 @@ function renderClosedDaySummaryCard(iso, blocks, doneSets, totalSets) {
   if (!isClosed || !blocks.length) return '';
 
   const locked = isCurrentDateLocked();
-  const durTxt = buildDayDurationSummary(iso) || (dm.sessionStartTs && dm.sessionEndTs
-    ? `Gym ${formatDurationReadable(Math.max(1, Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000)))}`
-    : 'Sin duración registrada');
-  const rangeTxt = (dm.sessionStartTs && dm.sessionEndTs)
-    ? `${formatClockHHMM(dm.sessionStartTs)}–${formatClockHHMM(dm.sessionEndTs)}`
-    : (dm.sessionStartTs ? `Inicio ${formatClockHHMM(dm.sessionStartTs)}` : 'Sin horario');
+  const pct = totalSets ? Math.round((doneSets / totalSets) * 100) : 0;
 
   const prs = [];
-  const actNotes = [];
+  const actMetrics = [];
   blocks.forEach(b => {
     const cfg = state.exercises?.[b.ex] || {};
     b.sets.forEach(s => {
@@ -107,48 +102,42 @@ function renderClosedDaySummaryCard(iso, blocks, doneSets, totalSets) {
     });
     if (isActivityTotalTimeBlock(cfg, b)) {
       const mTot = b.sets.reduce((acc, s) => acc + (s.done ? (Number(s.d) || 0) : 0), 0);
-      const tStr = getBlockActivityTotalTimeStr(b, cfg);
-      if (tStr || mTot > 0) {
-        actNotes.push(`${b.ex}${tStr ? ` ${tStr}` : ''}${mTot > 0 ? ` · ${fmtDec(mTot)} ${getExDistUnit(cfg)}` : ''}`);
-      }
+      const rTot = b.sets.reduce((acc, s) => acc + (s.done ? (Number(s.routes) || 0) : 0), 0);
+      if (mTot > 0) actMetrics.push(`${b.ex} ${fmtDec(mTot)} ${getExDistUnit(cfg)}`);
+      else if (rTot > 0) actMetrics.push(`${b.ex} ${rTot} bloques`);
     }
   });
   const uniquePrs = [...new Set(prs)];
   const noteTxt = String(dm.note || '').trim();
-
-  const timeHtml = locked
-    ? `<span class="day-sum-val">${esc(rangeTxt)}</span>`
-    : `<button class="day-sum-time-btn" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar horario">${esc(rangeTxt)} ${svgIcon('edit', 12)}</button>`;
+  const noteHtml = noteTxt
+    ? (locked
+      ? `<div class="closed-day-line note">${svgIcon('note', 13)} <span>${esc(noteTxt)}</span></div>`
+      : `<button class="closed-day-note-btn" onclick="openDayNoteModal('${iso}')" title="Tocá para editar nota">${svgIcon('note', 13)} <span>${esc(noteTxt)}</span><span style="flex:0;color:var(--muted);display:inline-flex">${svgIcon('edit', 12)}</span></button>`)
+    : '';
 
   return `
     <div class="card closed-day-summary">
       <div class="closed-day-head">
         <span class="closed-day-title">Resumen del día</span>
-        <span class="closed-day-dur">${esc(durTxt)}</span>
       </div>
-      <div class="closed-day-grid">
-        <div class="closed-day-cell">
-          <div class="closed-day-lbl">Horario</div>
-          ${timeHtml}
-        </div>
-        <div class="closed-day-cell">
-          <div class="closed-day-lbl">Series</div>
-          <div class="day-sum-val">${doneSets}/${totalSets}</div>
-        </div>
+      <div class="closed-day-main-row">
+        <span style="color:var(--green)">✓</span>
+        <span>${doneSets}/${totalSets} series${totalSets ? ` (${pct}%)` : ''}</span>
+        ${actMetrics.length ? `<span class="closed-day-act">· ${esc(actMetrics.join(' · '))}</span>` : ''}
       </div>
-      ${actNotes.length ? `<div class="closed-day-line"><strong>Actividades:</strong> ${esc(actNotes.join(' · '))}</div>` : ''}
       ${uniquePrs.length ? `<div class="closed-day-line pr">${svgIcon('trophy', 13)} <strong>PRs:</strong> ${esc(uniquePrs.join(' · '))}</div>` : ''}
-      ${noteTxt ? `<div class="closed-day-line note">${svgIcon('note', 13)} <span>${esc(noteTxt)}</span></div>` : ''}
+      ${noteHtml}
     </div>
   `;
 }
 
+  const closedSummaryHtml = renderClosedDaySummaryCard(currentDate, blocks, doneSets, totalSets);
   const dayNote = state.dayMeta?.[currentDate]?.note || '';
-  if (dayNote) {
+  if (dayNote && !closedSummaryHtml) {
     html += `<button class="day-note-banner" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)}<span>${esc(dayNote)}</span><span style="flex:0;color:var(--muted);display:inline-flex">${svgIcon('edit', 13)}</span></button>`;
   }
 
-  html += renderClosedDaySummaryCard(currentDate, blocks, doneSets, totalSets);
+  html += closedSummaryHtml;
 
   if (!blocks.length) {
     const rts = state.routines || [];
@@ -226,21 +215,24 @@ function renderClosedDaySummaryCard(iso, blocks, doneSets, totalSets) {
   `;
 
   container.innerHTML = html;
+  syncTopbarTimerClass();
   if (timer.mode !== 'idle') tickTimer();
 
   if (pendingScrollBlockIdx != null) {
     const targetBIdx = pendingScrollBlockIdx;
+    const scrollMode = pendingScrollMode || 'row';
     pendingScrollBlockIdx = null;
+    pendingScrollMode = 'row';
     requestAnimationFrame(() => requestAnimationFrame(() => {
+      const cardEl = container.querySelector(`.ex-card[data-bidx="${targetBIdx}"]`);
       const rowEl = container.querySelector(`.set-row[data-bidx="${targetBIdx}"]:not(.done)`)
         || container.querySelector(`.set-row[data-bidx="${targetBIdx}"]`);
-      const cardEl = container.querySelector(`.ex-card[data-bidx="${targetBIdx}"]`);
-      const targetEl = rowEl || cardEl;
+      const targetEl = scrollMode === 'card' ? (cardEl || rowEl) : (rowEl || cardEl);
       if (targetEl) {
         const topbar = document.querySelector('.topbar');
         const headerH = topbar ? Math.ceil(topbar.getBoundingClientRect().height) : 0;
         const rect = targetEl.getBoundingClientRect();
-        const desiredTop = Math.max(0, window.scrollY + rect.top - headerH - 12);
+        const desiredTop = Math.max(0, window.scrollY + rect.top - headerH - 10);
         window.scrollTo({ top: desiredTop, behavior: 'smooth' });
         targetEl.classList.add('ss-jump-target');
         setTimeout(() => targetEl.classList.remove('ss-jump-target'), 1600);
@@ -545,10 +537,6 @@ function openCardActionsModal(bIdx) {
       <span>${svgIcon('pin', 15)} ${cfg.note ? 'Editar ajuste de máquina / nota' : 'Agregar ajuste de máquina / nota'}</span>
       <span style="color:var(--muted)">›</span>
     </button>
-    <button class="menu-sheet-btn" onclick="openExerciseHistoryModal(${jsArg(block.ex)})">
-      <span>${svgIcon('trend', 15)} Historial y progreso</span>
-      <span style="color:var(--muted)">›</span>
-    </button>
     <button class="menu-sheet-btn" onclick="openSmartSwapModal(${bIdx})">
       <span>⇄ Reemplazar ejercicio</span>
       <span style="color:var(--muted)">›</span>
@@ -569,16 +557,26 @@ function openExerciseNoteModal(exName) {
   const cfg = state.exercises[exName];
   if (!cfg) return;
   openModal(`Ajuste · ${exName}`, `
-    <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Se guarda fija en el ejercicio (asiento, altura de polea, agarre, etc.) para todas tus sesiones.</div>
-    <input type="text" id="exQuickNoteIn" style="width:100%" value="${esc(cfg.note || '')}" placeholder="Ej: Banco 30°, asiento en 5, polea altura 13" />
-    <div style="display:flex;gap:8px;margin-top:12px">
-      ${cfg.note ? `<button class="chip-btn red" onclick="saveExerciseNote(${jsArg(exName)}, '')">Borrar</button>` : ''}
-      <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="saveExerciseNote(${jsArg(exName)}, document.getElementById('exQuickNoteIn').value)">Guardar ajuste ✓</button>
-    </div>
+    <form onsubmit="event.preventDefault();saveExerciseNote(${jsArg(exName)}, document.getElementById('exQuickNoteIn').value);">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Se guarda fija en el ejercicio (asiento, altura de polea, agarre, etc.) para todas tus sesiones.</div>
+      <input type="text" id="exQuickNoteIn" enterkeyhint="done" style="width:100%" value="${esc(cfg.note || '')}" placeholder="Ej: Banco 30°, asiento en 5, polea altura 13" />
+      <div id="exQuickNoteActions" style="display:flex;gap:8px;margin-top:12px">
+        ${cfg.note ? `<button type="button" class="chip-btn red" onclick="saveExerciseNote(${jsArg(exName)}, '')">Borrar</button>` : ''}
+        <button type="submit" class="chip-btn green" style="flex:1;justify-content:center;padding:10px">Guardar ajuste ✓</button>
+      </div>
+    </form>
   `, { icon: 'pin' });
   setTimeout(() => {
     const inp = document.getElementById('exQuickNoteIn');
-    if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    if (inp) {
+      inp.focus();
+      inp.setSelectionRange(inp.value.length, inp.value.length);
+      positionModalForViewport();
+      setTimeout(() => {
+        positionModalForViewport();
+        document.getElementById('exQuickNoteActions')?.scrollIntoView({ block: 'nearest' });
+      }, 220);
+    }
   }, 60);
 }
 
@@ -635,7 +633,7 @@ function addRoundToSuperset(ssKey) {
     if (b.ss === ssKey) {
       const last = b.sets[b.sets.length - 1];
       const clone = last
-        ? { ...last, done: false, pr: '' }
+        ? { ...last, done: false, rir: '', effScale: '', pr: '' }
         : makeDefaultSetForType(state.exercises[b.ex] || { type: 'wr' });
       b.sets.push(clone);
       b._expanded = true;
@@ -737,7 +735,7 @@ function addCatalogExToSuperset(exName, ssKey) {
   const cfg = state.exercises[exName] || { type: 'wr', cat: 'Espalda' };
   const targetCount = firstMember ? Math.max(1, firstMember.sets.length) : 3;
   const sets = prev && prev.sets.length
-    ? prev.sets.map(s => ({ ...s, done: false, pr: '' }))
+    ? prev.sets.map(s => ({ ...s, done: false, rir: '', effScale: '', pr: '' }))
     : Array.from({ length: targetCount }, () => makeDefaultSetForType(cfg));
   arr.push({ id: makeBlockId(), updatedAt: Date.now(), ex: exName, phase: targetPhase, rest: resolveRestSec(cfg.rest, 90), ss: ssKey, sets });
   bringSupersetTogether(arr, ssKey);
@@ -783,7 +781,7 @@ function removeSupersetGroup(ssKey) {
     closeModal();
     renderAll();
     if (!hasDone) {
-      showToast(`Superserie ${ssKey} quitada`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
+      showToast(`Superserie ${ssKey} quitada`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
     } else {
       showToast(`Superserie ${ssKey} quitada`);
     }
@@ -807,8 +805,8 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
   const effMode = state.settings.effortMode || 'RIR';
   const wu = 'kg';
   const du = getExDistUnit(cfg);
-  const showRir = shouldShowRir(block, cfg);
   const st = s.st || 'E';
+  const showRir = shouldShowRir(block, cfg) && st !== 'W';
   let extraInputsHtml = '';
   const rowParts = [];
 
@@ -1006,17 +1004,27 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
   `;
 }
 
-function renderExHistoryFooterHtml(exName, cfg) {
+function renderExHistoryFooterHtml(exName, cfg, blockPhase = 'main') {
+  const minimal = blockPhase === 'warmup' || blockPhase === 'cooldown';
+  if (minimal) {
+    return `
+      <button class="ex-hist-foot ex-hist-btn" onclick="openExerciseHistoryModal(${jsArg(exName)})" title="Ver historial y progreso">
+        <span class="ex-hist-min">${svgIcon('trend', 13)}<span>Historial</span></span>
+        <span class="ex-hist-chev">›</span>
+      </button>
+    `;
+  }
   const prevBest = getPreviousBestEffective(exName, currentDate);
   const allMax = getAllTimeMaxEffective(exName);
-  if (!prevBest && !allMax) {
-    return `<div class="ex-hist-foot"><span style="color:var(--dim)">Sin historial previo</span></div>`;
-  }
+  const bodyHtml = (!prevBest && !allMax)
+    ? `<span style="color:var(--dim)">Sin historial previo</span>`
+    : `${prevBest ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Última (${formatDateSmartYear(prevBest.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(prevBest.set, cfg, { date: prevBest.date }))}</span></div>` : ''}
+       ${allMax ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Máx (${formatDateSmartYear(allMax.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(allMax.set, cfg, { date: allMax.date }))}</span></div>` : ''}`;
   return `
-    <div class="ex-hist-foot">
-      ${prevBest ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Última (${formatDateSmartYear(prevBest.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(prevBest.set, cfg, { date: prevBest.date }))}</span></div>` : ''}
-      ${allMax ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Máx (${formatDateSmartYear(allMax.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(allMax.set, cfg, { date: allMax.date }))}</span></div>` : ''}
-    </div>
+    <button class="ex-hist-foot ex-hist-btn" onclick="openExerciseHistoryModal(${jsArg(exName)})" title="Ver historial y progreso">
+      <div class="ex-hist-btn-body">${bodyHtml}</div>
+      <span class="ex-hist-chev">›</span>
+    </button>
   `;
 }
 
@@ -1087,18 +1095,30 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
     `;
   }).join('');
 
+  const ssMinimalHist = blockPhase === 'warmup' || blockPhase === 'cooldown';
   const ssHistGroupsHtml = members.map(m => {
+    if (ssMinimalHist) {
+      return `
+        <button class="ss-hist-group ss-hist-btn ss-hist-btn-min" onclick="openExerciseHistoryModal(${jsArg(m.block.ex)})" title="Ver historial de ${esc(m.block.ex)}">
+          <div class="ss-hist-ex" style="margin-bottom:0;flex:1;min-width:0"><span class="cat-dot" style="background:${getCatColor(m.cfg.cat)}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(m.block.ex)}</span><span class="ss-hist-min-lbl">Historial</span></div>
+          <span class="ex-hist-chev">›</span>
+        </button>
+      `;
+    }
     const pb = getPreviousBestEffective(m.block.ex, currentDate);
     const am = getAllTimeMaxEffective(m.block.ex);
     return `
-      <div class="ss-hist-group">
-        <div class="ss-hist-ex"><span class="cat-dot" style="background:${getCatColor(m.cfg.cat)}"></span><span>${esc(m.block.ex)}</span></div>
-        ${(!pb && !am)
-          ? '<div style="color:var(--dim);padding-left:14px">Sin historial previo</div>'
-          : `${pb ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Última (${formatDateSmartYear(pb.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(pb.set, m.cfg, { date: pb.date }))}</span></div>` : ''}
-             ${am ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Máx (${formatDateSmartYear(am.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(am.set, m.cfg, { date: am.date }))}</span></div>` : ''}`
-        }
-      </div>
+      <button class="ss-hist-group ss-hist-btn" onclick="openExerciseHistoryModal(${jsArg(m.block.ex)})" title="Ver historial y progreso de ${esc(m.block.ex)}">
+        <div class="ss-hist-btn-body">
+          <div class="ss-hist-ex"><span class="cat-dot" style="background:${getCatColor(m.cfg.cat)}"></span><span>${esc(m.block.ex)}</span></div>
+          ${(!pb && !am)
+            ? '<div style="color:var(--dim);padding-left:14px">Sin historial previo</div>'
+            : `${pb ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Última (${formatDateSmartYear(pb.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(pb.set, m.cfg, { date: pb.date }))}</span></div>` : ''}
+               ${am ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Máx (${formatDateSmartYear(am.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(am.set, m.cfg, { date: am.date }))}</span></div>` : ''}`
+          }
+        </div>
+        <span class="ex-hist-chev">›</span>
+      </button>
     `;
   }).join('');
 
@@ -1210,7 +1230,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
       sportTurnHtml = `
         <div class="sport-turn-bar running lock-guard">
           <button style="display:flex;align-items:center;gap:6px;text-align:left" onclick="openEditSportTimesModal(${bIdx})">
-            <span style="display:inline-flex;align-items:center;gap:4px;color:var(--green);font-weight:800;font-variant-numeric:tabular-nums">${svgIcon('stopwatch', 13, '#10b981')}<strong id="sportClock_${bIdx}">${cTxt}</strong></span>
+            <span style="display:inline-flex;align-items:center;gap:4px;color:var(--green);font-weight:800;font-variant-numeric:tabular-nums">${svgIcon('stopwatch', 13, 'var(--green)')}<strong id="sportClock_${bIdx}">${cTxt}</strong></span>
             <span style="color:var(--muted);font-size:11px">Inicio ${formatClockHHMM(block.startTs)}</span>
           </button>
           <button class="sb-btn finish" onclick="finishSportTurn(${bIdx})">⏹ Finalizar</button>
@@ -1274,7 +1294,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
           ${(!hideRestInSS && blockRest > 0) ? `<button class="sm-link lock-guard" onclick="startRestTimer(${blockRest},${jsArg(block.ex)},${bIdx},false)">${svgIcon('stopwatch', 13)} Descanso</button>` : ''}
         </div>
       </div>
-      ${renderExHistoryFooterHtml(block.ex, cfg)}
+      ${renderExHistoryFooterHtml(block.ex, cfg, blockPhase)}
     </div>
   `;
 }
@@ -1520,17 +1540,17 @@ function ensureDay(dt) {
   return state.workouts[dt];
 }
 function saveUndoSnapshot(label, iso = currentDate) {
-  lastUndoSnapshot = {
+  undoStack.push({
     date: iso,
     blocks: JSON.parse(JSON.stringify(state.workouts[iso] || [])),
     dayMeta: state.dayMeta?.[iso] ? JSON.parse(JSON.stringify(state.dayMeta[iso])) : null,
     label
-  };
+  });
+  if (undoStack.length > MAX_UNDO_STACK) undoStack.shift();
 }
 function restoreUndoSnapshot() {
-  if (!lastUndoSnapshot) return;
-  const snap = lastUndoSnapshot;
-  lastUndoSnapshot = null;
+  if (!undoStack.length) return;
+  const snap = undoStack.pop();
   const affectedEx = new Set();
   (state.workouts[snap.date] || []).forEach(b => { if (b?.ex) affectedEx.add(b.ex); });
   snap.blocks.forEach(b => { if (b?.ex) affectedEx.add(b.ex); });
@@ -1553,7 +1573,12 @@ function restoreUndoSnapshot() {
   invalidatePrevCache();
   persistState();
   renderAll();
-  showToast('Restaurado ✓');
+  if (undoStack.length > 0) {
+    const prevLbl = undoStack[undoStack.length - 1]?.label;
+    showToast(`Restaurado (${snap.label || 'cambio'}) ✓`, { label: `↩ Deshacer anterior`, onClick: () => restoreUndoSnapshot() }, 6000);
+  } else {
+    showToast(`Restaurado (${snap.label || 'cambio'}) ✓`);
+  }
 }
 function offerPropagateIfRemaining(bIdx, sIdx, field, val) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -1652,7 +1677,15 @@ function updateSetField(bIdx, sIdx, field, val, selectEl = null) {
   s[field] = val;
   if (field === 'rir') {
     s.effScale = (val !== '' && val != null) ? (parseFloat(val) >= 6 ? 'RPE' : 'RIR') : '';
-    if (selectEl) selectEl.classList.toggle('has-val', !!val);
+    if (selectEl) {
+      selectEl.classList.toggle('has-val', !!val);
+      if (val === '') {
+        const effMode = state.settings.effortMode || 'RIR';
+        const opts = effMode === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '10', '9', '8', '7', '6'];
+        selectEl.title = effMode;
+        selectEl.innerHTML = opts.map(v => `<option value="${v}" ${v === '' ? 'selected' : ''}>${v === '' ? effMode : v}</option>`).join('');
+      }
+    }
   }
   markDayUpdated(currentDate, bIdx);
   persistState();
@@ -1747,6 +1780,51 @@ function cycleSetType(bIdx, sIdx) {
   renderWorkoutView();
   showToast(`Tipo: ${SET_TYPE_INFO[s.st].label}`);
 }
+function findNextPendingCardTarget(dayBlocks, completedSet, currentPhase) {
+  const ssGroups = getDaySupersetMeta(dayBlocks).groups;
+  const orderedIndices = [];
+  if (state.settings.groupWarmupStretch) {
+    const byPhase = { warmup: [], main: [], extras: [], cardio: [], cooldown: [], sport: [] };
+    dayBlocks.forEach((b, idx) => {
+      const p = getBlockPhase(b);
+      (byPhase[p] || byPhase.main).push(idx);
+    });
+    PHASE_LIST.forEach(pKey => {
+      byPhase[pKey].forEach(i => orderedIndices.push(i));
+    });
+  } else {
+    dayBlocks.forEach((_, idx) => orderedIndices.push(idx));
+  }
+
+  const cards = [];
+  const seenSS = new Set();
+  orderedIndices.forEach(idx => {
+    const b = dayBlocks[idx];
+    const p = getBlockPhase(b);
+    if (b.ss && ssGroups[b.ss] && ssGroups[b.ss].length >= 2) {
+      if (seenSS.has(b.ss)) return;
+      seenSS.add(b.ss);
+      const grp = ssGroups[b.ss];
+      const hasPending = grp.some(i => dayBlocks[i]?.sets?.some(s => !s.done));
+      const isCurrent = grp.some(i => completedSet.has(i));
+      cards.push({ bIdx: grp[0], phase: p, hasPending, isCurrent });
+    } else {
+      const hasPending = (b.sets || []).some(s => !s.done);
+      cards.push({ bIdx: idx, phase: p, hasPending, isCurrent: completedSet.has(idx) });
+    }
+  });
+
+  const curPos = cards.findIndex(c => c.isCurrent);
+  if (curPos >= 0) {
+    for (let i = curPos + 1; i < cards.length; i++) {
+      if (cards[i].hasPending) return cards[i];
+    }
+    for (let i = 0; i < curPos; i++) {
+      if (cards[i].hasPending && cards[i].phase === currentPhase) return cards[i];
+    }
+  }
+  return cards.find(c => c.hasPending) || null;
+}
 function toggleSetDone(bIdx, sIdx, opts = {}) {
   const dayBlocks = state.workouts[currentDate] || [];
   const block = dayBlocks[bIdx];
@@ -1802,30 +1880,50 @@ function toggleSetDone(bIdx, sIdx, opts = {}) {
     }
   }
 
-  // 2. Superset auto-jump (excluded on W sets, warmup phase, or when toggling inside OLED sleep)
+  // 2. Superset auto-jump & auto-focus next pending card header on auto-collapse
   let ssJumpMsg = '';
-  if (s.done && !isWarmupSet && ph !== 'warmup') {
-    if (ssMeta && ssMeta.size >= 2) {
-      let jumpTargetIdx = null;
-      for (let p = ssMeta.pos + 1; p < ssMeta.size; p++) {
-        const candIdx = ssMeta.idxs[p];
-        const nb = dayBlocks[candIdx];
-        if (nb && nb.sets.some(ns => !ns.done && (ns.st || 'E') !== 'W')) {
-          jumpTargetIdx = candIdx;
-          break;
-        }
+  const isInSS = !!(ssMeta && ssMeta.size >= 2);
+  const ssAllDone = isInSS && ssMeta.idxs.every(i => {
+    const mb = dayBlocks[i];
+    return mb && mb.sets.length > 0 && mb.sets.every(x => x.done);
+  });
+  if (s.done && ssAllDone) {
+    ssMeta.idxs.forEach(i => { if (dayBlocks[i]) dayBlocks[i]._expanded = false; });
+  }
+
+  if (s.done && !isWarmupSet && ph !== 'warmup' && isInSS && !ssAllDone) {
+    let jumpTargetIdx = null;
+    for (let p = ssMeta.pos + 1; p < ssMeta.size; p++) {
+      const candIdx = ssMeta.idxs[p];
+      const nb = dayBlocks[candIdx];
+      if (nb && nb.sets.some(ns => !ns.done && (ns.st || 'E') !== 'W')) {
+        jumpTargetIdx = candIdx;
+        break;
       }
-      if (jumpTargetIdx == null && ssMeta.pos > 0) {
-        const firstIdx = ssMeta.idxs[0];
-        const fb = dayBlocks[firstIdx];
-        if (fb && fb.sets.some(ns => !ns.done && (ns.st || 'E') !== 'W')) {
-          jumpTargetIdx = firstIdx;
-        }
+    }
+    if (jumpTargetIdx == null && ssMeta.pos > 0) {
+      const firstIdx = ssMeta.idxs[0];
+      const fb = dayBlocks[firstIdx];
+      if (fb && fb.sets.some(ns => !ns.done && (ns.st || 'E') !== 'W')) {
+        jumpTargetIdx = firstIdx;
       }
-      if (jumpTargetIdx != null && jumpTargetIdx !== bIdx && !opts.fromOled) {
-        pendingScrollBlockIdx = jumpTargetIdx;
-        ssJumpMsg = `${ssMeta.label} ${ssMeta.ss} → sigue ${dayBlocks[jumpTargetIdx].ex}`;
-      }
+    }
+    if (jumpTargetIdx != null && jumpTargetIdx !== bIdx && !opts.fromOled) {
+      pendingScrollBlockIdx = jumpTargetIdx;
+      pendingScrollMode = 'row';
+      ssJumpMsg = `${ssMeta.label} ${ssMeta.ss} → sigue ${dayBlocks[jumpTargetIdx].ex}`;
+    }
+  }
+
+  // 2b. When a solo exercise or an entire superset just completed and auto-collapsed, scroll to next pending card header
+  const cardJustCollapsed = s.done && ((!isInSS && allNowDone) || ssAllDone);
+  if (cardJustCollapsed && !opts.fromOled && pendingScrollBlockIdx == null) {
+    const completedSet = new Set(isInSS ? ssMeta.idxs : [bIdx]);
+    const nextCard = findNextPendingCardTarget(dayBlocks, completedSet, ph);
+    if (nextCard) {
+      openPhaseForDate(currentDate, nextCard.phase);
+      pendingScrollBlockIdx = nextCard.bIdx;
+      pendingScrollMode = 'card';
     }
   }
 
@@ -1844,7 +1942,7 @@ function addSetToBlock(bIdx) {
   const block = state.workouts[currentDate][bIdx];
   const last = block.sets[block.sets.length - 1];
   const clone = last
-    ? { ...last, done: false, pr: '' }
+    ? { ...last, done: false, rir: '', effScale: '', pr: '' }
     : { w: 0, r: 10, rL: null, rR: null, p: null, d: null, t: null, tL: null, tR: null, com: '', done: false, st: 'E', rir: '', effScale: '', pr: '' };
   block.sets.push(clone);
   block._expanded = true;
@@ -2169,7 +2267,7 @@ function removeBlock(bIdx) {
     persistState();
     renderAll();
     if (!hasDone) {
-      showToast(`"${exName}" quitado`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
+      showToast(`"${exName}" quitado`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
     } else {
       showToast(`"${exName}" quitado`);
     }

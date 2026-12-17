@@ -1,4 +1,4 @@
-/* FitNotes+ v2.19.0 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.20.0 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;
@@ -539,26 +539,37 @@ function computeDiagnosticsData(weeksBack = 8) {
 
       if (workDoneSets.length && isMainLikePhase(ph)) {
         if (!exSessions[b.ex]) exSessions[b.ex] = [];
-        let maxE1rm = 0, topSet = workDoneSets[0], lastRir = '', lastScale = '';
+        let maxE1rm = 0, maxHighScore = 0, topSet = workDoneSets[0], topScore = -1, overCap = false;
         workDoneSets.forEach(s => {
           const load = getEffectiveLoad(s, cfg, dt);
           const reps = Number(s.r) || 0;
-          const e1rm = reps > 0 ? load * (1 + reps / 30) : load;
-          if (e1rm >= maxE1rm) { maxE1rm = e1rm; topSet = s; }
-          if (s.rir !== '' && s.rir != null) {
-            lastRir = String(s.rir);
-            lastScale = getSetEffortScale(s) || (state.settings.effortMode || 'RIR');
-          }
+          const e1rm = (load > 0 && reps > 0 && reps <= EPLEY_MAX_REPS) ? load * (1 + reps / 30) : (reps === 0 ? load : 0);
+          const highScore = load > 0 ? (reps > 0 ? load * reps : load) : reps;
+          if (reps > EPLEY_MAX_REPS || load <= 0) overCap = true;
+          if (e1rm > maxE1rm) maxE1rm = e1rm;
+          if (highScore > maxHighScore) maxHighScore = highScore;
+          const rankScore = e1rm > 0 ? e1rm : highScore;
+          if (rankScore >= topScore) { topScore = rankScore; topSet = s; }
         });
-        exSessions[b.ex].push({ dt, e1rm: maxE1rm, topSet, lastRir, lastScale });
+        exSessions[b.ex].push({ dt, phase: ph, e1rm: maxE1rm, highScore: maxHighScore, overCap, topSet, workSets: workDoneSets });
 
         if (cfg.uni) {
           workDoneSets.forEach(s => {
             if (s.rL != null && s.rR != null && (s.rL > 0 || s.rR > 0)) {
-              if (!uniStats[b.ex]) uniStats[b.ex] = { sumL: 0, sumR: 0, n: 0 };
+              if (!uniStats[b.ex]) uniStats[b.ex] = { kind: 'reps', sumL: 0, sumR: 0, n: 0 };
               uniStats[b.ex].sumL += Number(s.rL);
               uniStats[b.ex].sumR += Number(s.rR);
               uniStats[b.ex].n++;
+            } else if (s.tL || s.tR) {
+              const secL = parseTimeToSec(s.tL);
+              const secR = parseTimeToSec(s.tR);
+              if (secL > 0 || secR > 0) {
+                const tKey = `${b.ex}__time`;
+                if (!uniStats[tKey]) uniStats[tKey] = { exName: b.ex, kind: 'time', sumL: 0, sumR: 0, n: 0 };
+                uniStats[tKey].sumL += secL;
+                uniStats[tKey].sumR += secR;
+                uniStats[tKey].n++;
+              }
             }
           });
         }
@@ -594,33 +605,43 @@ function computeDiagnosticsData(weeksBack = 8) {
   Object.entries(exSessions).forEach(([exName, list]) => {
     const last = list[list.length - 1];
     if (!last || last.dt < cutoff4w) return;
+    const cfg = state.exercises[exName] || { name: exName, type: 'wr' };
     if (list.length >= 3) {
       const recent = list.slice(-4);
-      const first = recent[0].e1rm;
-      const bestRecent = Math.max(...recent.slice(1).map(x => x.e1rm));
+      const useE1rm = recent.every(x => x.e1rm > 0 && !x.overCap);
+      const metricOf = x => useE1rm ? x.e1rm : x.highScore;
+      const first = metricOf(recent[0]);
+      const bestRecent = Math.max(...recent.slice(1).map(metricOf));
       if (first > 0 && bestRecent <= first * 1.005) {
-        stagnant.push({ ex: exName, count: recent.length, lastBrief: formatSetBrief(last.topSet, state.exercises[exName] || { type: 'wr' }, { date: last.dt }), lastDt: last.dt });
+        stagnant.push({ ex: exName, count: recent.length, lastBrief: formatSetBrief(last.topSet, cfg, { date: last.dt }), lastDt: last.dt });
       }
     }
-    if (last.lastRir) {
-      const numR = parseFloat(last.lastRir);
-      const sc = last.lastScale || 'RIR';
-      const isEasy = sc === 'RIR' ? (!isNaN(numR) && numR >= 3) : (!isNaN(numR) && numR <= 7);
-      if (isEasy) {
-        readyUp.push({ ex: exName, effTxt: `${sc}: ${last.lastRir}`, lastBrief: formatSetBrief(last.topSet, state.exercises[exName] || { type: 'wr' }, { hideEffort: true, date: last.dt }), lastDt: last.dt });
-      }
+    const progEval = evaluateReadyToProgress(last.workSets, cfg, last.phase || 'main');
+    if (progEval.ready) {
+      readyUp.push({ ex: exName, effTxt: progEval.effTxt, lastBrief: formatSetBrief(last.topSet, cfg, { hideEffort: true, date: last.dt }), lastDt: last.dt });
     }
   });
 
   const asymmetries = [];
-  Object.entries(uniStats).forEach(([exName, u]) => {
+  const fmtAsymTime = (sec) => sec >= 60 ? formatSec(Math.round(sec)) : `${fmtDec(sec, 1)}s`;
+  Object.entries(uniStats).forEach(([key, u]) => {
     if (u.n < 2) return;
+    const exName = u.exName || key;
     const avgL = u.sumL / u.n;
     const avgR = u.sumR / u.n;
     const diff = Math.abs(avgL - avgR);
     const pct = (diff / Math.max(avgL, avgR, 1)) * 100;
-    if (diff >= 1.2 || pct >= 10) {
-      asymmetries.push({ ex: exName, avgL: fmtDec(avgL, 1), avgR: fmtDec(avgR, 1), weak: avgL < avgR ? 'Izquierda' : 'Derecha', pct: Math.round(pct) });
+    const isTime = u.kind === 'time';
+    const hit = isTime ? (diff >= 3 || pct >= 15) : (diff >= 1.2 || pct >= 10);
+    if (hit) {
+      asymmetries.push({
+        ex: exName,
+        kind: isTime ? 'time' : 'reps',
+        avgL: isTime ? fmtAsymTime(avgL) : fmtDec(avgL, 1),
+        avgR: isTime ? fmtAsymTime(avgR) : fmtDec(avgR, 1),
+        weak: avgL < avgR ? 'Izquierda' : 'Derecha',
+        pct: Math.round(pct)
+      });
     }
   });
 

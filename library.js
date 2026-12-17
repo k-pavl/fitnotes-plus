@@ -1,4 +1,4 @@
-/* FitNotes+ v2.19.0 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.20.0 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -58,7 +58,7 @@ function deleteSet(bIdx, sIdx) {
   persistState();
   closeModal();
   renderAll();
-  showToast('Serie borrada', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
+  showToast('Serie borrada', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function openRestEditModal(bIdx) {
@@ -528,10 +528,10 @@ function applySmartSwap(bIdx, newExName) {
   if (prev && prev.sets.length) {
     block.sets = Array.from({ length: oldCount }, (_, i) => {
       const ref = prev.sets[Math.min(i, prev.sets.length - 1)];
-      return { ...ref, done: false, pr: '' };
+      return { ...ref, done: false, rir: '', effScale: '', pr: '' };
     });
   } else {
-    block.sets = block.sets.map(s => ({ ...s, w: 0, done: false, pr: '' }));
+    block.sets = block.sets.map(s => ({ ...s, w: 0, done: false, rir: '', effScale: '', pr: '' }));
   }
   recalculateExercisePRs(oldExName);
   recalculateExercisePRs(newExName);
@@ -539,7 +539,7 @@ function applySmartSwap(bIdx, newExName) {
   persistState();
   closeModal();
   renderAll();
-  showToast(`Reemplazado por ${newExName}`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
+  showToast(`Reemplazado por ${newExName}`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 /* -------------------- Add Exercise, Routines & Copy Day -------------------- */
@@ -634,7 +634,7 @@ function addExerciseToDay(exName, explicitPhase = null) {
     ? explicitPhase
     : getBlockPhase({ ex: exName });
   const sets = prev
-    ? prev.sets.map(s => ({ ...s, done: false }))
+    ? prev.sets.map(s => ({ ...s, done: false, rir: '', effScale: '', pr: '' }))
     : [makeDefaultSetForType(cfg)];
   arr.push({ id: makeBlockId(), updatedAt: Date.now(), ex: exName, phase, rest: resolveRestSec(cfg.rest, 90), sets });
   openPhaseForDate(currentDate, phase);
@@ -874,7 +874,7 @@ function pullPendingIntoExtras(srcDate, chosenIdxs) {
   persistState();
   closeModal();
   renderAll();
-  showToast(`${selected.length} ${selected.length===1?'ejercicio cargado':'ejercicios cargados'} en Extras ✓`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
+  showToast(`${selected.length} ${selected.length===1?'ejercicio cargado':'ejercicios cargados'} en Extras ✓`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function loadRoutineToDate(rtId, forceLatest, chosenIdxs = null) {
@@ -942,7 +942,7 @@ function loadRoutineToDate(rtId, forceLatest, chosenIdxs = null) {
   const detailTxt = useLatest
     ? (matchedSameRt ? `${matchedSameRt} con tu última vez en esta rutina` : `${matchedGeneral} con últimos pesos`)
     : 'valores base';
-  showToast(`"${r.name}" (${filteredItems.length} ${filteredItems.length===1?'ejercicio':'ejercicios'} · ${detailTxt}) ✓`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
+  showToast(`"${r.name}" (${filteredItems.length} ${filteredItems.length===1?'ejercicio':'ejercicios'} · ${detailTxt}) ✓`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function buildRoutineItemsFromDay(blocks) {
@@ -1326,7 +1326,7 @@ function pullDayIntoCurrent(srcDate, chosenIdxs = null) {
       phase: b.phase || null,
       rest: b.rest != null ? b.rest : null,
       ss: validSS,
-      sets: b.sets.map(s => ({ ...s, done: false, pr: '' }))
+      sets: b.sets.map(s => ({ ...s, done: false, rir: '', effScale: '', pr: '' }))
     });
   });
   const srcRtId = state.dayMeta?.[srcDate]?.routineId || '';
@@ -1339,7 +1339,7 @@ function pullDayIntoCurrent(srcDate, chosenIdxs = null) {
   persistState();
   closeModal();
   renderAll();
-  showToast(`Traído desde ${formatDateDMY4(srcDate)} (${src.length} ${src.length===1?'ejercicio':'ejercicios'}) ✓`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 5200);
+  showToast(`Traído desde ${formatDateDMY4(srcDate)} (${src.length} ${src.length===1?'ejercicio':'ejercicios'}) ✓`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 /* -------------------- Exercise History Modal -------------------- */
