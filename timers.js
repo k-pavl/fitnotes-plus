@@ -1,4 +1,4 @@
-/* FitNotes+ v2.20.1 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.21.0 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -94,14 +94,7 @@ function getNextPendingSetForOled(preferAfterBIdx = null) {
     }
   }
 
-  const orderedIdxs = [];
-  if (state.settings.groupWarmupStretch) {
-    PHASE_LIST.forEach(pKey => {
-      dayBlocks.forEach((b, i) => { if (getBlockPhase(b) === pKey) orderedIdxs.push(i); });
-    });
-  } else {
-    dayBlocks.forEach((_, i) => orderedIdxs.push(i));
-  }
+  const orderedIdxs = getOrderedDayBlocks(dayBlocks).map(x => x.idx);
   const seenSS = new Set();
   for (const bIdx of orderedIdxs) {
     const ssMeta = ssByIdx[bIdx];
@@ -200,14 +193,7 @@ function getOrderedDayWorkItems(dt = currentDate) {
   const dayBlocks = state.workouts[dt] || [];
   if (!dayBlocks.length) return [];
   const ssByIdx = getDaySupersetMeta(dayBlocks).byIdx;
-  const orderedIdxs = [];
-  if (state.settings.groupWarmupStretch) {
-    PHASE_LIST.forEach(pKey => {
-      dayBlocks.forEach((b, i) => { if (getBlockPhase(b) === pKey) orderedIdxs.push(i); });
-    });
-  } else {
-    dayBlocks.forEach((_, i) => orderedIdxs.push(i));
-  }
+  const orderedIdxs = getOrderedDayBlocks(dayBlocks).map(x => x.idx);
   const items = [];
   const seenSS = new Set();
   for (const bIdx of orderedIdxs) {
@@ -1049,6 +1035,7 @@ function ensureDayMeta(iso) {
 }
 function markDayUpdated(iso = currentDate, bIdx = null) {
   const now = Date.now();
+  markWorkoutDateDirty(iso);
   ensureDayMeta(iso).updatedAt = now;
   const arr = state.workouts[iso];
   if (arr && arr.length) {
@@ -1393,7 +1380,6 @@ function renderFinishSessionModal() {
       <div class="finish-marked-sec">
         <button class="finish-marked-toggle" onclick="_closeDraft.showMarked=!_closeDraft.showMarked;renderFinishSessionModal();">
           <span>${showMarkedOpen ? '▾' : '▸'} Ya marcados (${marked.length})</span>
-          <span style="font-size:11px;font-weight:600;color:var(--dim)">Tocá para revisar o cambiar</span>
         </button>
         ${showMarkedOpen ? `
           <div class="finish-marked-list">
@@ -1475,10 +1461,10 @@ function buildActivityExtraLinesHtml(iso, extraCls = '') {
   const rows = [];
   if (swimDistTxt || act.swimMin > 0) {
     const parts = [swimDistTxt, act.swimMin > 0 ? formatDurationReadable(act.swimMin) : ''].filter(Boolean);
-    rows.push(`<div class="dh-act-row ${extraCls}">${svgIcon('sport', 13, 'var(--cyan)')} <span><strong>Natación</strong>${parts.length ? ` · ${esc(parts.join(' · '))}` : ''}</span></div>`);
+    rows.push(`<div class="dh-act-row ${extraCls}"><span><strong>Natación</strong>${parts.length ? ` · ${esc(parts.join(' · '))}` : ''}</span></div>`);
   }
   if (act.climbMin > 0) {
-    rows.push(`<div class="dh-act-row ${extraCls}">${svgIcon('sport', 13, 'var(--blue)')} <span><strong>Escalada</strong> · ${esc(formatDurationReadable(act.climbMin))}</span></div>`);
+    rows.push(`<div class="dh-act-row ${extraCls}"><span><strong>Escalada</strong> · ${esc(formatDurationReadable(act.climbMin))}</span></div>`);
   }
   return rows.join('');
 }
@@ -1495,23 +1481,25 @@ function renderDayTopSummaryHtml(iso = currentDate) {
 
   const dayRtId = dm.routineId || '';
   const dayRt = dayRtId ? state.routines.find(r => r.id === dayRtId) : null;
-  const rtBtnHtml = `
-    <div class="dh-rt-row">
-      <button class="chip-btn ${dayRt ? 'blue' : ''} dh-rt-btn" onclick="openAssignRoutineModal('${iso}')" title="Vincular o cambiar rutina de este día">
-        ${svgIcon('link', 12)} <span>${dayRt ? esc(dayRt.name) : 'Vincular rutina'}</span>
-      </button>
-    </div>
-  `;
-
-  const act = getDayActivityTotals(iso);
-  const swimDistTxt = formatSwimDistance(act);
-  const hasNonSport = blocks.some(b => getBlockPhase(b) !== 'sport');
 
   const actionBtnHtml = isPast
     ? (isLocked
         ? `<button class="sb-btn lock-icon-btn" onclick="togglePastDateUnlock()" title="Bloqueado · Tocá para editar" aria-label="Desbloquear día">${svgIcon('lock', 15)}</button>`
         : `<button class="sb-btn unlock lock-icon-btn" onclick="togglePastDateUnlock()" title="Abierto para editar · Tocá para bloquear" aria-label="Bloquear día">${svgIcon('unlock', 15)}</button>`)
     : `<button class="sb-btn" onclick="reopenSession('${iso}')" title="Reabrir sesión">↻</button>`;
+
+  const topRowHtml = `
+    <div class="dh-top-row">
+      <button class="chip-btn ${dayRt ? 'blue' : ''} dh-rt-btn" onclick="openAssignRoutineModal('${iso}')" title="Vincular o cambiar rutina de este día">
+        <span>${dayRt ? esc(dayRt.name) : 'Vincular rutina'}</span>
+      </button>
+      <div class="sb-actions">${actionBtnHtml}</div>
+    </div>
+  `;
+
+  const act = getDayActivityTotals(iso);
+  const swimDistTxt = formatSwimDistance(act);
+  const hasNonSport = blocks.some(b => getBlockPhase(b) !== 'sport');
 
   const actRows = [];
   if (act.gymMin > 0 || dm.sessionStartTs || hasNonSport) {
@@ -1524,31 +1512,25 @@ function renderDayTopSummaryHtml(iso = currentDate) {
     } else {
       gymTxt = isLocked ? 'Gym · Sin horario' : 'Cargar horario de Gym';
     }
-    const prefix = act.gymMin > 0 ? '<span style="color:var(--green);font-weight:900">✓</span>' : svgIcon('clock', 13);
     const leftHtml = isLocked
-      ? `<span class="dh-gym-val">${prefix} <span>${esc(gymTxt)}</span></span>`
-      : `<button class="dh-gym-btn" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar horarios">${prefix} <span>${esc(gymTxt)}</span> ${svgIcon('edit', 12)}</button>`;
+      ? `<span class="dh-gym-val"><span>${esc(gymTxt)}</span></span>`
+      : `<button class="dh-gym-btn" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar horarios"><span>${esc(gymTxt)}</span></button>`;
     actRows.push(leftHtml);
   }
   if (swimDistTxt || act.swimMin > 0) {
     const parts = [swimDistTxt, act.swimMin > 0 ? formatDurationReadable(act.swimMin) : ''].filter(Boolean);
-    actRows.push(`<span class="dh-act-val">${svgIcon('sport', 13, 'var(--cyan)')} <span><strong>Natación</strong>${parts.length ? ` · ${esc(parts.join(' · '))}` : ''}</span></span>`);
+    actRows.push(`<span class="dh-act-val"><span><strong>Natación</strong>${parts.length ? ` · ${esc(parts.join(' · '))}` : ''}</span></span>`);
   }
   if (act.climbMin > 0) {
-    actRows.push(`<span class="dh-act-val">${svgIcon('sport', 13, 'var(--blue)')} <span><strong>Escalada</strong> · ${esc(formatDurationReadable(act.climbMin))}</span></span>`);
+    actRows.push(`<span class="dh-act-val"><span><strong>Escalada</strong> · ${esc(formatDurationReadable(act.climbMin))}</span></span>`);
   }
   if (!actRows.length) {
-    actRows.push(`<span class="dh-gym-val">${svgIcon('clock', 13)} <span>Sin horario</span></span>`);
+    actRows.push(`<span class="dh-gym-val"><span>Sin horario</span></span>`);
   }
 
   const actsHtml = `
     <div class="dh-act-list">
-      ${actRows.map((rowHtml, idx) => `
-        <div class="dh-act-line">
-          <div class="dh-act-left">${rowHtml}</div>
-          ${idx === 0 ? `<div class="sb-actions">${actionBtnHtml}</div>` : ''}
-        </div>
-      `).join('')}
+      ${actRows.map(rowHtml => `<div class="dh-act-line"><div class="dh-act-left">${rowHtml}</div></div>`).join('')}
     </div>
   `;
 
@@ -1560,15 +1542,23 @@ function renderDayTopSummaryHtml(iso = currentDate) {
   `;
 
   const ordered = getOrderedDayBlocks(blocks);
-  const missing = [];
+  const missingByReason = new Map();
   const prs = [];
   const prSeen = new Set();
+  const reasonTone = (key) => {
+    if (key === 'molestia') return 'red';
+    if (key === 'tiempo' || key === 'fatiga' || key === 'imprevisto') return 'amber';
+    return 'blue';
+  };
   ordered.forEach(({ block: b }) => {
     const dCnt = b.sets.filter(s => s.done).length;
     const tCnt = b.sets.length;
     if (tCnt > 0 && dCnt < tCnt) {
+      const rKey = b.skipReason || '__none__';
       const sm = b.skipReason ? getSkipReasonMeta(b.skipReason) : null;
-      missing.push({ ex: b.ex, doneN: dCnt, totalN: tCnt, sm });
+      const lbl = sm ? sm.label : 'Sin motivo';
+      if (!missingByReason.has(rKey)) missingByReason.set(rKey, { label: lbl, tone: reasonTone(rKey), items: [] });
+      missingByReason.get(rKey).items.push(`${b.ex} (${dCnt}/${tCnt})`);
     }
     b.sets.forEach(s => {
       if (s.done && s.pr) {
@@ -1581,14 +1571,18 @@ function renderDayTopSummaryHtml(iso = currentDate) {
     });
   });
 
-  const missingHtml = missing.length ? `
+  const missingTotal = Array.from(missingByReason.values()).reduce((a, g) => a + g.items.length, 0);
+  const toneOrder = { red: 0, amber: 1, blue: 2 };
+  const sortedMissGroups = Array.from(missingByReason.values()).sort((a, b) => (toneOrder[a.tone] ?? 9) - (toneOrder[b.tone] ?? 9));
+
+  const missingHtml = missingTotal ? `
     <div class="dh-sub-block">
-      <div class="dh-sec-lbl">Faltaron (${missing.length})</div>
+      <div class="dh-sec-lbl">Faltaron (${missingTotal})</div>
       <div class="dh-miss-list">
-        ${missing.map(it => `
-          <div class="dh-miss-row">
-            <span class="dh-miss-dot">•</span>
-            <span class="dh-miss-txt"><strong>${esc(it.ex)}</strong> (${it.doneN}/${it.totalN}) · <span style="color:${it.sm ? it.sm.color : 'var(--dim)'}">${esc(it.sm ? it.sm.label : 'Sin motivo')}</span></span>
+        ${sortedMissGroups.map(g => `
+          <div class="dh-miss-grp">
+            <div class="dh-miss-grp-lbl ${g.tone}">${esc(g.label)}</div>
+            <div class="dh-miss-row"><span class="dh-miss-txt">${g.items.map(esc).join(' · ')}</span></div>
           </div>
         `).join('')}
       </div>
@@ -1600,7 +1594,7 @@ function renderDayTopSummaryHtml(iso = currentDate) {
       <div class="dh-sec-lbl">PRs</div>
       <div class="dh-pr-list">
         ${prs.map(p => `
-          <div class="dh-pr-row">${svgIcon('trophy', 12)} <span><strong>${esc(p.ex)}</strong> — ${esc(p.pr)}</span></div>
+          <div class="dh-pr-row"><span><strong>${esc(p.ex)}</strong> — ${esc(p.pr)}</span></div>
         `).join('')}
       </div>
     </div>
@@ -1609,13 +1603,13 @@ function renderDayTopSummaryHtml(iso = currentDate) {
   const noteTxt = String(dm.note || '').trim();
   const noteHtml = noteTxt
     ? (isLocked
-        ? `<div class="dh-note-line">${svgIcon('note', 13)} <span>${esc(noteTxt)}</span></div>`
-        : `<button class="dh-note-btn" onclick="openDayNoteModal('${iso}')" title="Tocá para editar nota">${svgIcon('note', 13)} <span>${esc(noteTxt)}</span><span class="dh-note-ed">${svgIcon('edit', 12)}</span></button>`)
+        ? `<div class="dh-note-line"><span>${esc(noteTxt)}</span></div>`
+        : `<button class="dh-note-btn" onclick="openDayNoteModal('${iso}')" title="Tocá para editar nota"><span>${esc(noteTxt)}</span></button>`)
     : '';
 
   return `
     <div class="card day-top-card ${isPast && isLocked ? 'locked' : 'done'}">
-      ${rtBtnHtml}
+      ${topRowHtml}
       ${actsHtml}
       ${progHtml}
       ${missingHtml}
@@ -1640,30 +1634,11 @@ function renderSessionBar() {
   const topSlot = document.getElementById('dayTopSummarySlot');
   if (topSlot) topSlot.innerHTML = renderDayTopSummaryHtml(iso);
 
-  // Case 1: Closed session (finalized today) or past day WITH exercises
-  // Full unified block lives at top of #view-workout (scrolls with cards);
-  // topbar only shows a compact 1-line strip when scrolled down.
   if (isDayClosedSummary(iso)) {
-    const compactSum = buildDayDurationSummary(iso, { includeRange: false })
-      || (dm.sessionStartTs ? `Inicio ${formatClockHHMM(dm.sessionStartTs)}` : 'Sesión');
-    const actionBtn = isPast
-      ? (isLocked
-          ? `<button class="sb-btn lock-icon-btn" onclick="togglePastDateUnlock()" title="Bloqueado · Tocá para editar" aria-label="Desbloquear día">${svgIcon('lock', 15)}</button>`
-          : `<button class="sb-btn unlock lock-icon-btn" onclick="togglePastDateUnlock()" title="Abierto para editar · Tocá para bloquear" aria-label="Bloquear día">${svgIcon('unlock', 15)}</button>`)
-      : `<button class="sb-btn" onclick="reopenSession('${iso}')" title="Reabrir sesión">↻</button>`;
-    slot.innerHTML = `
-      <div class="session-bar ${isPast && isLocked ? 'locked' : 'done'} compact-only">
-        <div class="sb-left">
-          <span class="sb-clock" style="color:${isPast && isLocked ? 'var(--text)' : 'var(--green)'};overflow:hidden;text-overflow:ellipsis">${isPast && isLocked ? '' : '✓ '}${esc(compactSum)}</span>
-          <span class="sb-meta" style="flex-shrink:0">· ${doneSets}/${totSets} (${pct}%)</span>
-        </div>
-        <div class="sb-actions">${actionBtn}</div>
-      </div>
-    `;
+    slot.innerHTML = '';
     return;
   }
 
-  // Case 2: Past empty day (no activity) -> compact padlock bar
   if (isPast) {
     slot.innerHTML = `
       <div class="session-bar ${isLocked ? 'locked' : 'done'}">
@@ -1678,17 +1653,16 @@ function renderSessionBar() {
     return;
   }
 
-  // Case 3: Today or future — Antes / Durante (single unified top block in topbar)
   const dayRtId = dm.routineId || '';
   const dayRt = dayRtId ? state.routines.find(r => r.id === dayRtId) : null;
   const rtRowHtml = blocks.length ? `
-    <div class="sb-rt-row sb-hide-compact">
+    <div class="sb-rt-row">
       <button class="chip-btn ${dayRt ? 'blue' : ''} dh-rt-btn" onclick="openAssignRoutineModal('${iso}')" title="Vincular o cambiar rutina de este día">
-        ${svgIcon('link', 12)} <span>${dayRt ? esc(dayRt.name) : 'Vincular rutina'}</span>
+        <span>${dayRt ? esc(dayRt.name) : 'Vincular rutina'}</span>
       </button>
     </div>
   ` : '';
-  const extraActHtml = blocks.length ? buildActivityExtraLinesHtml(iso, 'sb-hide-compact') : '';
+  const extraActHtml = blocks.length ? buildActivityExtraLinesHtml(iso) : '';
   const progHtml = totSets ? `
     <div class="sb-prog-wrap">
       <div class="sb-prog-track"><div class="sb-prog-fill" style="width:${pct}%"></div></div>
@@ -1697,8 +1671,8 @@ function renderSessionBar() {
   ` : '';
   const noteTxt = String(dm.note || '').trim();
   const noteRowHtml = noteTxt ? `
-    <button class="dh-note-btn sb-note-row sb-hide-compact" onclick="openDayNoteModal('${iso}')" title="Tocá para editar nota">
-      ${svgIcon('note', 13)} <span>${esc(noteTxt)}</span><span class="dh-note-ed">${svgIcon('edit', 12)}</span>
+    <button class="dh-note-btn sb-note-row" onclick="openDayNoteModal('${iso}')" title="Tocá para editar nota">
+      <span>${esc(noteTxt)}</span>
     </button>
   ` : '';
 
@@ -1734,7 +1708,7 @@ function renderSessionBar() {
         ${rtRowHtml}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
           <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar hora de inicio">
-            <span class="sb-clock" style="display:inline-flex;align-items:center;gap:4px">${svgIcon('stopwatch', 13, 'var(--green)')}<span id="liveSessionClock">${elTxt}</span></span>
+            <span class="sb-clock" id="liveSessionClock" style="color:var(--green)">${elTxt}</span>
             <span class="sb-meta">Inicio ${formatClockHHMM(dm.sessionStartTs)}${limitMin ? ` · Tope ${limitMin}m` : ''}</span>
           </button>
           <div class="sb-actions">

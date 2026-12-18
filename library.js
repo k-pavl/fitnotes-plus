@@ -1,4 +1,4 @@
-/* FitNotes+ v2.20.1 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.21.0 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -61,35 +61,20 @@ function deleteSet(bIdx, sIdx) {
   showToast('Serie borrada', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
-function openRestEditModal(bIdx) {
-  const block = (state.workouts[currentDate] || [])[bIdx];
-  if (!block) return;
-  const curRest = getBlockRestSec(block);
-  const presets = [0, 5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180];
-  openModal(`Descanso (solo hoy) · ${block.ex}`, `
-    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
-      ${presets.map(s => `<button class="chip-btn ${curRest===s?'green':'blue'}" onclick="setDayBlockRest(${bIdx},${s})">${s === 0 ? '0:00 (EMOM)' : formatSec(s)}</button>`).join('')}
-    </div>
-    <div class="field-row">
-      <div class="field-lbl">Segundos personalizados (0 = continuo)</div>
-      <input type="number" min="0" class="num-in" value="${curRest}" onchange="setDayBlockRest(${bIdx}, this.value)" />
-    </div>
-  `, { key: `restEdit_${bIdx}`, icon: 'stopwatch' });
-}
 function setDayBlockRest(bIdx, sec) {
   const block = (state.workouts[currentDate] || [])[bIdx];
   if (!block) return;
   block.rest = resolveRestSec(sec, 90);
-  markDayUpdated(currentDate);
+  _inlineCardPanel = null;
+  markDayUpdated(currentDate, bIdx);
   persistState();
-  closeModal();
   renderWorkoutView();
   showToast(`Descanso de hoy: ${formatSec(block.rest)} ✓`);
 }
 
 let _exFormDraft = null;
 
-function openExerciseFormModal(exName, addToPhaseAfterCreate = null, prefillName = '') {
+function openExerciseFormModal(exName, addToPhaseAfterCreate = null, prefillName = '', opts = null) {
   const isEdit = !!(exName && state.exercises[exName]);
   const orig = isEdit ? state.exercises[exName] : null;
   const defaultPh = (addToPhaseAfterCreate && addToPhaseAfterCreate !== 'auto') ? addToPhaseAfterCreate : (orig ? (orig.defaultPhase || ((orig.cat==='Escalada'||orig.cat==='Natación')?'sport':(orig.cat==='Movilidad'?'warmup':(orig.cat==='Estiramiento'?'cooldown':'main')))) : 'main');
@@ -100,6 +85,7 @@ function openExerciseFormModal(exName, addToPhaseAfterCreate = null, prefillName
   _exFormDraft = {
     origName: isEdit ? exName : null,
     addToPhase: addToPhaseAfterCreate,
+    addToRoutineDraft: !!(opts && opts.addToRoutineDraft),
     name: isEdit ? orig.name : (prefillName || ''),
     cat: isEdit ? orig.cat : (defaultPh === 'sport' ? 'Escalada' : (defaultPh === 'warmup' ? 'Movilidad' : (defaultPh === 'cooldown' ? 'Estiramiento' : 'Espalda'))),
     metrics: initMetrics,
@@ -131,6 +117,11 @@ function onDraftCatChange(newCat) {
   if (cObj && cObj.defaultPhase && PHASE_META[cObj.defaultPhase]) {
     _exFormDraft.defaultPhase = cObj.defaultPhase;
   }
+  if (!isVolumeCategory(newCat)) {
+    _exFormDraft.sec = [];
+  } else {
+    _exFormDraft.sec = (_exFormDraft.sec || []).filter(mName => mName !== newCat);
+  }
   if (newCat === 'Escalada') {
     _exFormDraft.defaultPhase = 'sport';
     if (!_exFormDraft.defaultDuration) _exFormDraft.defaultDuration = '2:00:00';
@@ -145,107 +136,141 @@ function renderExerciseFormModal() {
   const d = _exFormDraft;
   const m = d.metrics;
   const isEdit = !!d.origName;
-  const addLbl = d.addToPhase === 'auto'
-    ? 'Crear y agregar ✓'
-    : (d.addToPhase && PHASE_META[d.addToPhase] ? `Crear y agregar a ${PHASE_META[d.addToPhase].short} ✓` : 'Crear ejercicio ✓');
+  const isMuscleCat = isVolumeCategory(d.cat);
+  const isSwimOrClimb = d.cat === 'Natación' || d.cat === 'Escalada';
+  const mainMetricDefs = METRIC_DEFS.slice(0, 4);
+  const extraMetricDefs = METRIC_DEFS.slice(4);
+  const hasExtraMetricOn = extraMetricDefs.some(([k]) => !!m[k]);
+  const addLbl = d.addToRoutineDraft
+    ? 'Crear y sumar a rutina ✓'
+    : (d.addToPhase === 'auto'
+        ? 'Crear y agregar ✓'
+        : (d.addToPhase && PHASE_META[d.addToPhase] ? `Crear y agregar a ${PHASE_META[d.addToPhase].short} ✓` : 'Crear ejercicio ✓'));
 
   openModal(isEdit ? 'Editar ejercicio' : '+ Crear ejercicio nuevo', `
-    <div style="margin-bottom:8px">
-      <div class="field-lbl" style="margin-bottom:4px">Nombre del ejercicio</div>
-      <input type="text" id="exfName" style="width:100%" value="${esc(d.name)}" placeholder="Ej: Bouldering, Dominadas Lastradas, EMOM..."
-        oninput="_exFormDraft.name=this.value" />
+    <div class="form-sec-box">
+      <div class="form-sec-title">1. Identidad y clasificación</div>
+      <div style="margin-bottom:8px">
+        <div class="field-lbl" style="margin-bottom:4px">Nombre del ejercicio</div>
+        <input type="text" id="exfName" style="width:100%" value="${esc(d.name)}" placeholder="Ej: Bouldering, Dominadas Lastradas, EMOM..."
+          oninput="_exFormDraft.name=this.value" />
+      </div>
+      <div class="field-row">
+        <div class="field-lbl">Categoría principal${isMuscleCat ? ' (1,0 serie)' : ''}</div>
+        <select onchange="onDraftCatChange(this.value)">
+          ${getCategoryNames().map(c => `<option value="${esc(c)}" ${d.cat===c?'selected':''}>${esc(c)}</option>`).join('')}
+        </select>
+      </div>
+      ${isMuscleCat ? `
+        <div style="padding:9px 0;border-bottom:1px solid var(--line-hair)">
+          <div class="field-lbl" style="margin-bottom:6px">Músculos secundarios (0,5 serie c/u)</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            ${getVolumeMuscles().filter(mName => mName !== d.cat).map(mName => {
+              const on = (d.sec||[]).includes(mName);
+              return `<button class="chip-btn ${on?'green':''}" onclick="toggleDraftSecMuscle(${jsArg(mName)})">${on?'✓ ':''}${esc(mName)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
+      <div class="field-row">
+        <div class="field-lbl">Sección por defecto</div>
+        <select onchange="_exFormDraft.defaultPhase=this.value;renderExerciseFormModal();">
+          ${PHASE_LIST.map(p => `<option value="${p}" ${d.defaultPhase===p?'selected':''}>${PHASE_META[p].label}</option>`).join('')}
+        </select>
+      </div>
     </div>
-    <div class="field-row">
-      <div class="field-lbl">Categoría principal (1,0 serie)</div>
-      <select onchange="onDraftCatChange(this.value)">
-        ${getCategoryNames().map(c => `<option value="${esc(c)}" ${d.cat===c?'selected':''}>${esc(c)}</option>`).join('')}
-      </select>
-    </div>
-    <div class="field-row">
-      <div class="field-lbl">Sección por defecto</div>
-      <select onchange="_exFormDraft.defaultPhase=this.value;renderExerciseFormModal();">
-        ${PHASE_LIST.map(p => `<option value="${p}" ${d.defaultPhase===p?'selected':''}>${PHASE_META[p].label}</option>`).join('')}
-      </select>
-    </div>
-    <div style="padding:9px 0;border-bottom:1px solid var(--line-hair)">
-      <div class="field-lbl">Métricas a registrar</div>
+
+    <div class="form-sec-box">
+      <div class="form-sec-title">2. Qué registra</div>
       <div class="metric-grid">
-        ${METRIC_DEFS.map(([k, lbl]) => `
+        ${mainMetricDefs.map(([k, lbl]) => `
           <label class="metric-chk ${m[k] ? 'on' : ''}">
             <input type="checkbox" ${m[k] ? 'checked' : ''} onchange="toggleDraftMetric('${k}')" />
             <span>${lbl}</span>
           </label>
         `).join('')}
       </div>
-    </div>
-    ${m.w ? `
-      <div class="field-row">
-        <div class="field-lbl">Peso corporal (${fmtDec(getBodyweightForDate(currentDate))} kg)</div>
-        <select onchange="_exFormDraft.bwMode=this.value;">
-          <option value="none" ${d.bwMode==='none'?'selected':''}>No aplica</option>
-          <option value="weighted" ${d.bwMode==='weighted'?'selected':''}>+ Lastre (PC + carga)</option>
-          <option value="assisted" ${d.bwMode==='assisted'?'selected':''}>− Asistencia (PC − ayuda)</option>
-        </select>
-      </div>
-    ` : ''}
-    ${(m.r || m.t) ? `
-      <div class="field-row">
-        <div class="field-lbl">Unilateral (Izq / Der)</div>
-        <button class="switch ${d.uni?'on':''}" onclick="_exFormDraft.uni=!_exFormDraft.uni;renderExerciseFormModal();"></button>
-      </div>
-    ` : ''}
-    ${m.t ? `
-      <div class="field-row">
-        <div>
-          <div class="field-lbl" style="display:flex;align-items:center;gap:5px">${svgIcon('bolt', 14)} Temporizador automático</div>
-          <div class="field-help">Encadena series y descansos solos en Modo entrenamiento (descanso 0 s = continuo / EMOM)</div>
+      <details class="extra-metrics-det" ${hasExtraMetricOn ? 'open' : ''}>
+        <summary>Más métricas (cardio / deporte)</summary>
+        <div class="metric-grid" style="margin-top:8px">
+          ${extraMetricDefs.map(([k, lbl]) => `
+            <label class="metric-chk ${m[k] ? 'on' : ''}">
+              <input type="checkbox" ${m[k] ? 'checked' : ''} onchange="toggleDraftMetric('${k}')" />
+              <span>${lbl}</span>
+            </label>
+          `).join('')}
         </div>
-        <button class="switch ${d.autoSeq?'on':''}" onclick="_exFormDraft.autoSeq=!_exFormDraft.autoSeq;renderExerciseFormModal();"></button>
-      </div>
-    ` : ''}
-    ${m.d ? `
-      <div class="field-row">
-        <div class="field-lbl">Unidad de distancia</div>
-        <select onchange="_exFormDraft.dUnit=this.value;renderExerciseFormModal();">
-          <option value="m" ${d.dUnit==='m'?'selected':''}>Metros (m)</option>
-          <option value="km" ${d.dUnit==='km'?'selected':''}>Kilómetros (km)</option>
-        </select>
-      </div>
-    ` : ''}
-    ${m.t ? `
-      <div class="field-row">
-        <div class="field-lbl">Duración inicial</div>
-        <input type="text" style="width:95px;text-align:center" value="${esc(d.defaultDuration)}" placeholder="0:30" oninput="_exFormDraft.defaultDuration=this.value" />
-      </div>
-    ` : ''}
-    <div class="field-row">
-      <div class="field-lbl">Descanso base entre series (seg · 0 = continuo)</div>
-      <input type="number" min="0" class="num-in" value="${d.rest}" onchange="_exFormDraft.rest=resolveRestSec(this.value,90);" />
+      </details>
+      ${m.w ? `
+        <div class="field-row" style="margin-top:4px">
+          <div class="field-lbl">Peso corporal (${fmtDec(getBodyweightForDate(currentDate))} kg)</div>
+          <select onchange="_exFormDraft.bwMode=this.value;">
+            <option value="none" ${d.bwMode==='none'?'selected':''}>No aplica</option>
+            <option value="weighted" ${d.bwMode==='weighted'?'selected':''}>+ Lastre (PC + carga)</option>
+            <option value="assisted" ${d.bwMode==='assisted'?'selected':''}>− Asistencia (PC − ayuda)</option>
+          </select>
+        </div>
+      ` : ''}
+      ${(m.r || m.t) ? `
+        <div class="field-row">
+          <div class="field-lbl">Unilateral (Izq / Der)</div>
+          <button class="switch ${d.uni?'on':''}" onclick="_exFormDraft.uni=!_exFormDraft.uni;renderExerciseFormModal();"></button>
+        </div>
+      ` : ''}
+      ${m.d ? `
+        <div class="field-row">
+          <div class="field-lbl">Unidad de distancia</div>
+          <select onchange="_exFormDraft.dUnit=this.value;renderExerciseFormModal();">
+            <option value="m" ${d.dUnit==='m'?'selected':''}>Metros (m)</option>
+            <option value="km" ${d.dUnit==='km'?'selected':''}>Kilómetros (km)</option>
+          </select>
+        </div>
+      ` : ''}
     </div>
-    <div class="field-row">
-      <div class="field-lbl">Meta (ej: 8-12)</div>
-      <input type="text" style="width:110px;text-align:center" value="${esc(d.repRange)}" placeholder="8-12" oninput="_exFormDraft.repRange=this.value" />
-    </div>
-    <div style="margin-top:8px">
-      <div class="field-lbl" style="margin-bottom:4px">Nota técnica fija (equipo / posición)</div>
-      <input type="text" style="width:100%" value="${esc(d.note)}" placeholder="Ej: Banco 30°, asiento en 5, polea altura 13" oninput="_exFormDraft.note=this.value" />
-    </div>
-    <div style="margin-top:10px">
-      <div class="field-lbl" style="margin-bottom:6px">Músculos secundarios (0,5 serie c/u)</div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px">
-        ${getVolumeMuscles().filter(mName => mName !== d.cat).map(mName => {
-          const on = (d.sec||[]).includes(mName);
-          return `<button class="chip-btn ${on?'green':''}" onclick="toggleDraftSecMuscle('${mName}')">${on?'✓ ':''}${mName}</button>`;
-        }).join('')}
+
+    <div class="form-sec-box">
+      <div class="form-sec-title">3. Ejecución y ajuste</div>
+      ${m.t ? `
+        <div class="field-row">
+          <div class="field-lbl">Duración inicial</div>
+          <input type="text" style="width:95px;text-align:center" value="${esc(d.defaultDuration)}" placeholder="0:30" oninput="_exFormDraft.defaultDuration=this.value" />
+        </div>
+        <div class="field-row">
+          <div>
+            <div class="field-lbl" style="display:flex;align-items:center;gap:5px">${svgIcon('bolt', 14)} Temporizador automático</div>
+            <div class="field-help">Encadena series y descansos solos en Modo Entrenamiento</div>
+          </div>
+          <button class="switch ${d.autoSeq?'on':''}" onclick="_exFormDraft.autoSeq=!_exFormDraft.autoSeq;renderExerciseFormModal();"></button>
+        </div>
+      ` : ''}
+      ${!isSwimOrClimb ? `
+        <div class="field-row">
+          <div>
+            <div class="field-lbl">Descanso base entre series</div>
+            <div class="field-help">Descanso 0 s = continuo / EMOM</div>
+          </div>
+          <input type="number" min="0" class="num-in" value="${d.rest}" onchange="_exFormDraft.rest=resolveRestSec(this.value,90);" />
+        </div>
+      ` : ''}
+      ${(m.r && isMuscleCat) ? `
+        <div class="field-row">
+          <div class="field-lbl">Meta (ej: 8-12)</div>
+          <input type="text" style="width:110px;text-align:center" value="${esc(d.repRange)}" placeholder="8-12" oninput="_exFormDraft.repRange=this.value" />
+        </div>
+      ` : ''}
+      <div style="margin-top:8px">
+        <div class="field-lbl" style="margin-bottom:4px">Nota técnica fija (equipo / posición)</div>
+        <input type="text" style="width:100%" value="${esc(d.note)}" placeholder="Ej: Banco 30°, asiento en 5, polea altura 13" oninput="_exFormDraft.note=this.value" />
       </div>
     </div>
-    <div style="display:flex;gap:8px;margin-top:14px;padding-top:10px;border-top:1px solid var(--border)">
+
+    <div style="display:flex;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
       ${isEdit ? `<button class="chip-btn red" onclick="deleteExerciseFromCatalog(${jsArg(d.origName)})">${svgIcon('trash', 14)} Borrar</button>` : ''}
       <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="saveExerciseForm()">
         ${isEdit ? 'Guardar cambios ✓' : addLbl}
       </button>
     </div>
-  `, { key: 'exForm', icon: isEdit ? 'settings' : null, reopen: () => renderExerciseFormModal() });
+  `, { key: 'exForm', icon: isEdit ? 'edit' : null, reopen: () => renderExerciseFormModal() });
 }
 
 function toggleDraftSecMuscle(mName) {
@@ -265,25 +290,45 @@ function saveExerciseForm(forceOverwrite = false) {
     return;
   }
   const isEdit = !!d.origName;
+  const now = Date.now();
+  let didRename = false;
   if (isEdit && newName !== d.origName) {
     if (state.exercises[newName] && !forceOverwrite) {
       openConfirmModal({
-        title: 'Reemplazar ejercicio',
-        message: `Ya existe "${newName}" en tu catálogo. ¿Querés reemplazarlo?`,
-        confirmLabel: 'Reemplazar',
+        title: 'Unificar historiales',
+        message: `Ya existe "${newName}" en tu catálogo. ¿Querés unificar ambos historiales bajo "${newName}"?`,
+        confirmLabel: 'Unificar',
         danger: true,
         onConfirm: () => saveExerciseForm(true)
       });
       return;
     }
-    Object.values(state.workouts).forEach(blocks => {
-      blocks.forEach(b => { if (b.ex === d.origName) b.ex = newName; });
+    didRename = true;
+    Object.entries(state.workouts).forEach(([dt, blocks]) => {
+      let touched = false;
+      (blocks || []).forEach(b => {
+        if (b.ex === d.origName) {
+          b.ex = newName;
+          b.updatedAt = now;
+          touched = true;
+        }
+      });
+      if (touched) {
+        ensureDayMeta(dt).updatedAt = now;
+        markWorkoutDateDirty(dt);
+      }
     });
     state.routines.forEach(r => {
-      r.items.forEach(it => { if (it.ex === d.origName) it.ex = newName; });
+      let rtTouched = false;
+      (r.items || []).forEach(it => {
+        if (it.ex === d.origName) { it.ex = newName; rtTouched = true; }
+      });
+      if (rtTouched) r.updatedAt = now;
     });
+    if (selectedChartEx === d.origName) selectedChartEx = newName;
     delete state.exercises[d.origName];
     recordDeletion('exercises', d.origName);
+    markAllWorkoutsDirty();
   }
   const cleanMetrics = {
     w: !!d.metrics.w,
@@ -296,6 +341,7 @@ function saveExerciseForm(forceOverwrite = false) {
     style: !!d.metrics.style
   };
   const defDurSec = d.defaultDuration ? parseSmartTimeInput(d.defaultDuration) : 0;
+  const isMuscleCat = isVolumeCategory(d.cat);
   state.exercises[newName] = {
     name: newName,
     cat: d.cat,
@@ -307,33 +353,44 @@ function saveExerciseForm(forceOverwrite = false) {
     bwMode: d.bwMode,
     uni: !!d.uni,
     autoSeq: !!(cleanMetrics.t && d.autoSeq),
-    sec: (d.sec || []).filter(mName => mName !== d.cat),
+    sec: isMuscleCat ? (d.sec || []).filter(mName => mName !== d.cat) : [],
     rest: resolveRestSec(d.rest, 90),
     defaultPhase: d.defaultPhase || 'main',
     defaultDuration: defDurSec > 0 ? secToFitNotesTime(defDurSec) : '',
-    repRange: (d.repRange || '').trim(),
+    repRange: (cleanMetrics.r && isMuscleCat) ? (d.repRange || '').trim() : '',
     note: (d.note || '').trim(),
-    updatedAt: Date.now()
+    updatedAt: now
   };
   clearDeletion('exercises', newName);
+  if (didRename) recalculateExercisePRs(newName);
 
   const phaseToAdd = d.addToPhase;
+  const toRoutine = d.addToRoutineDraft;
   invalidatePrevCache();
   persistState();
+  if (!isEdit && toRoutine && editingRoutineDraft) {
+    addExToDraft(newName);
+    showToast(`"${newName}" creado y sumado a la rutina ✓`);
+    return;
+  }
   closeModal();
   if (!isEdit && phaseToAdd) {
     addExerciseToDay(newName, phaseToAdd === 'auto' ? null : phaseToAdd);
   } else {
     renderAll();
-    showToast(isEdit ? `Ejercicio "${newName}" actualizado ✓` : `Ejercicio "${newName}" creado ✓`);
+    showToast(isEdit ? (didRename ? `Historial unificado en "${newName}" ✓` : `Ejercicio "${newName}" actualizado ✓`) : `Ejercicio "${newName}" creado ✓`);
   }
 }
 
 function deleteExerciseFromCatalog(exName) {
+  const usedInRts = (state.routines || []).filter(r => (r.items || []).some(it => it.ex === exName));
+  const rtWarn = usedInRts.length
+    ? ` Además figura en ${usedInRts.length} rutina${usedInRts.length===1?'':'s'} guardada${usedInRts.length===1?'':'s'} (${usedInRts.slice(0,3).map(r=>r.name).join(', ')}${usedInRts.length>3?'…':''}).`
+    : '';
   openConfirmModal({
     title: 'Eliminar del catálogo',
     icon: 'trash',
-    message: `¿Eliminar "${exName}" de tu catálogo local? (Las sesiones pasadas que ya registraste no se borran).`,
+    message: `¿Eliminar "${exName}" de tu catálogo local? Las sesiones pasadas que ya registraste no se borran.${rtWarn}`,
     confirmLabel: 'Eliminar',
     danger: true,
     onConfirm: () => {
@@ -731,25 +788,34 @@ function selectPendingExtrasDate(dt) {
 }
 
 function openLoadRoutineModal() {
+  const activeRts = (state.routines || []).filter(r => !r.archived);
+  const archivedRts = (state.routines || []).filter(r => !!r.archived);
+  const rowHtml = (r) => `
+    <div class="list-item">
+      <div style="min-width:0">
+        <div style="font-weight:700">${esc(r.name)}</div>
+        <div style="font-size:11px;color:var(--muted)">${r.items.length} ejercicios · ${r.items.reduce((a,x)=>a+(x.sets?x.sets.length:(x.count||3)),0)} series</div>
+      </div>
+      <button class="chip-btn green" onclick="openRoutineSelectModal(${jsArg(r.id)})">Elegir ›</button>
+    </div>
+  `;
   openModal('Cargar rutina en ' + formatDateDMY4(currentDate), `
     <div class="field-row" style="padding-top:0;margin-bottom:10px">
       <div class="field-lbl">Precargar estructura y pesos previos</div>
       <button class="switch ${routineUseLatest?'on':''}" onclick="routineUseLatest=!routineUseLatest;openLoadRoutineModal();"></button>
     </div>
-    ${state.routines.map(r => `
-      <div class="list-item">
-        <div style="min-width:0">
-          <div style="font-weight:700">${esc(r.name)}</div>
-          <div style="font-size:11px;color:var(--muted)">${r.items.length} ejercicios · ${r.items.reduce((a,x)=>a+(x.sets?x.sets.length:(x.count||3)),0)} series</div>
-        </div>
-        <button class="chip-btn green" onclick="openRoutineSelectModal(${jsArg(r.id)})">Elegir ›</button>
-      </div>
-    `).join('') || `
+    ${activeRts.map(rowHtml).join('') || `
       <div class="empty-state">
-        <div style="margin-bottom:10px">Todavía no tenés rutinas guardadas.</div>
+        <div style="margin-bottom:10px">No tenés rutinas activas.</div>
         <button class="chip-btn blue" onclick="closeModal();openRoutineEditorModal(null);">+ Crear primera rutina</button>
       </div>
     `}
+    ${archivedRts.length ? `
+      <details class="drive-prev-details" style="margin-top:10px">
+        <summary>Rutinas archivadas (${archivedRts.length})</summary>
+        <div style="margin-top:8px">${archivedRts.map(rowHtml).join('')}</div>
+      </details>
+    ` : ''}
   `, { key: 'loadRoutineModal', icon: 'routines' });
 }
 
@@ -1130,16 +1196,16 @@ function openUpdateTemplateModal() {
   const linkedId = state.dayMeta?.[currentDate]?.routineId || null;
   const linkedRt = linkedId ? state.routines.find(r => r.id === linkedId) : null;
 
-  const otherRts = linkedRt ? state.routines.filter(r => r.id !== linkedRt.id) : state.routines;
+  const activeOthers = state.routines.filter(r => !r.archived && (!linkedRt || r.id !== linkedRt.id));
   openModal('↻ Actualizar rutina', `
     ${linkedRt ? `
-      <button class="chip-btn green" style="width:100%;justify-content:center;padding:11px;margin-bottom:${otherRts.length ? '12px' : '2px'}" onclick="executeUpdateTemplate(${jsArg(linkedRt.id)})">
+      <button class="chip-btn green" style="width:100%;justify-content:center;padding:11px;margin-bottom:${activeOthers.length ? '12px' : '2px'}" onclick="executeUpdateTemplate(${jsArg(linkedRt.id)})">
         ↻ Sobrescribir "${esc(linkedRt.name)}" (rutina activa hoy)
       </button>
     ` : ''}
-    ${otherRts.length ? `
-      <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px">${linkedRt ? 'O elegí otra rutina para actualizar:' : 'Elegí qué rutina sobrescribir:'}</div>
-      ${otherRts.map(r => `
+    ${activeOthers.length ? `
+      <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px">${linkedRt ? 'O elegí otra rutina activa para actualizar:' : 'Elegí qué rutina sobrescribir:'}</div>
+      ${activeOthers.map(r => `
         <div class="list-item">
           <div style="min-width:0;flex:1">
             <div style="font-weight:700">${esc(r.name)}</div>
@@ -1170,14 +1236,17 @@ function executeUpdateTemplate(rtId) {
 
 /* ---- Full Template Creator & Editor ---- */
 let editingRoutineDraft = null;
+let _rtPickerQuery = '';
 
 function openRoutineEditorModal(rtId) {
+  _rtPickerQuery = '';
   if (rtId) {
     const orig = state.routines.find(r => r.id === rtId);
     if (!orig) return;
     editingRoutineDraft = {
       id: orig.id,
       name: orig.name,
+      archived: !!orig.archived,
       items: orig.items.map(it => ({
         ex: it.ex,
         phase: it.phase || null,
@@ -1187,7 +1256,7 @@ function openRoutineEditorModal(rtId) {
       }))
     };
   } else {
-    editingRoutineDraft = { id: null, name: '', items: [] };
+    editingRoutineDraft = { id: null, name: '', archived: false, items: [] };
   }
   renderRoutineEditorModal();
 }
@@ -1203,7 +1272,10 @@ function renderRoutineEditorModal() {
     </div>
 
     <div style="margin-bottom:10px">
-      ${d.items.map((it, idx) => `
+      ${d.items.map((it, idx) => {
+        const ph = getBlockPhase(it);
+        const pm = PHASE_META[ph] || PHASE_META.main;
+        return `
         <div class="rt-edit-item" data-rtidx="${idx}" style="${it.ss ? `border-left:3px solid ${getSupersetColor(it.ss)}` : ''}">
           <div class="rt-edit-top">
             <div style="font-weight:700;font-size:13.5px;min-width:0;flex:1">${esc(it.ex)}</div>
@@ -1211,8 +1283,8 @@ function renderRoutineEditorModal() {
             <button class="drag-handle" onpointerdown="startRoutineItemDrag(event, ${idx})" title="Arrastrar para reordenar">≡</button>
           </div>
           <div class="rt-edit-ctrls">
-            <button class="ex-tbtn" style="color:${PHASE_META[getBlockPhase(it)].color};border-color:${PHASE_META[getBlockPhase(it)].color}" onclick="cycleDraftPhase(${idx})" title="Cambiar sección">${phaseIcon(getBlockPhase(it), 14)}</button>
-            <button class="ex-tbtn ${it.ss ? 'ss-active' : ''}" style="${it.ss ? `--ss-color:${getSupersetColor(it.ss)}` : ''}" onclick="cycleDraftSuperset(${idx})" title="Asignar / cambiar superserie">${it.ss ? esc(it.ss) : svgIcon('link', 14)}</button>
+            <button class="chip-btn" style="padding:4px 7px;font-size:11px;color:${pm.color};border-color:${pm.color}" onclick="cycleDraftPhase(${idx})" title="Cambiar sección">${phaseIcon(ph, 13)}<span>${pm.short}</span></button>
+            <button class="ex-tbtn ${it.ss ? 'ss-active' : ''}" style="${it.ss ? `--ss-color:${getSupersetColor(it.ss)}` : ''}" onclick="cycleDraftSuperset(${idx})" title="Asignar / cambiar superserie (A–H)">${it.ss ? esc(it.ss) : svgIcon('link', 14)}</button>
             <button class="ex-tbtn" onclick="changeDraftSets(${idx},-1)" title="Menos series">−</button>
             <span style="min-width:22px;text-align:center;font-weight:700;font-size:12.5px">${it.sets.length}s</span>
             <button class="ex-tbtn" onclick="changeDraftSets(${idx},1)" title="Más series">+</button>
@@ -1220,16 +1292,20 @@ function renderRoutineEditorModal() {
               <button class="ex-tbtn" onclick="editingRoutineDraft.items.splice(${idx},1);renderRoutineEditorModal();" title="Quitar">✕</button>
             </div>
           </div>
-        </div>
-      `).join('') || '<div class="empty-state" style="padding:18px">Agregá ejercicios abajo para armar tu rutina.</div>'}
+        </div>`;
+      }).join('') || '<div class="empty-state" style="padding:18px">Agregá ejercicios abajo para armar tu rutina.</div>'}
     </div>
     <div class="card" style="padding:10px;background:var(--surface2)">
       <div style="font-weight:700;font-size:12px;margin-bottom:6px">+ Agregar ejercicio a la rutina</div>
-      <input type="text" id="rtAddExQ" style="width:100%;margin-bottom:6px" placeholder="Buscar ejercicio de tu catálogo..." oninput="debounceFn('draftEx', renderDraftExPicker, 260)" />
+      <div class="search-wrap" style="margin-bottom:6px">
+        <input type="text" id="rtAddExQ" value="${esc(_rtPickerQuery)}" placeholder="Buscar ejercicio de tu catálogo..."
+          oninput="_rtPickerQuery=this.value;debounceFn('draftEx', renderDraftExPicker, 200)" />
+        ${_rtPickerQuery ? `<button class="search-clear-btn" onclick="_rtPickerQuery='';const i=document.getElementById('rtAddExQ');if(i){i.value='';i.focus();}renderDraftExPicker();">✕</button>` : ''}
+      </div>
       <div id="rtDraftPicker" style="max-height:170px;overflow-y:auto"></div>
     </div>
     <div style="display:flex;gap:8px;margin-top:10px">
-      <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
+      ${!isNew ? `<button class="chip-btn red" onclick="deleteRoutineById(${jsArg(d.id)})">${svgIcon('trash', 14)} Borrar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
       <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveRoutineDraft()">Guardar rutina ✓</button>
     </div>
   `, { key: 'routineEditor', icon: isNew ? null : 'edit', reopen: () => renderRoutineEditorModal() });
@@ -1256,29 +1332,39 @@ function promptDraftRest(idx) {
 }
 
 function renderDraftExPicker() {
-  const q = (document.getElementById('rtAddExQ')?.value || '').trim().toLowerCase();
+  const rawQ = (document.getElementById('rtAddExQ')?.value ?? _rtPickerQuery ?? '').trim();
+  const q = rawQ.toLowerCase();
   const list = Object.values(state.exercises)
     .filter(e => e.name.toLowerCase().includes(q))
     .sort((a,b) => a.name.localeCompare(b.name));
   const el = document.getElementById('rtDraftPicker');
   if (!el) return;
-  el.innerHTML = list.slice(0, 40).map(e => `
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 4px;border-bottom:1px solid var(--line-hair)">
-      <span style="font-size:12px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:5px"></span>${esc(e.name)}</span>
-      <button class="chip-btn blue" style="padding:4px 8px;font-size:11px" onclick="addExToDraft(${jsArg(e.name)})">+ Agregar</button>
+  const exactExists = rawQ && Object.keys(state.exercises).some(k => k.toLowerCase() === q);
+  const createRow = (rawQ && !exactExists) ? `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 4px;border-bottom:1px solid var(--line-hair)">
+      <span style="font-size:12px;color:var(--ink-green);font-weight:700">+ Crear "${esc(rawQ)}"</span>
+      <button class="chip-btn green" style="padding:4px 8px;font-size:11px" onclick="openExerciseFormModal(null, null, ${jsArg(rawQ)}, { addToRoutineDraft: true })">Crear</button>
     </div>
-  `).join('') || '<div style="font-size:11px;color:var(--muted);padding:8px">Sin resultados</div>';
+  ` : '';
+  el.innerHTML = createRow + (list.slice(0, 60).map(e => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 4px;border-bottom:1px solid var(--line-hair)">
+      <span style="font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:6px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:5px"></span>${esc(e.name)}</span>
+      <button class="chip-btn blue" style="padding:4px 8px;font-size:11px;flex-shrink:0" onclick="addExToDraft(${jsArg(e.name)})">+ Agregar</button>
+    </div>
+  `).join('') || (!createRow ? '<div style="font-size:11px;color:var(--muted);padding:8px">Sin resultados</div>' : ''));
 }
 
 function addExToDraft(exName) {
   const cfg = state.exercises[exName] || { type: 'wr' };
+  const ph = getBlockPhase({ ex: exName });
   const prev = getLatestCompletedForTemplate(exName, currentDate);
-  const count = (prev && prev.sets.length) ? prev.sets.length : 4;
+  const fallbackCount = ph === 'sport' ? 1 : ((ph === 'warmup' || ph === 'cooldown' || ph === 'cardio') ? 2 : 3);
+  const count = (prev && prev.sets.length) ? prev.sets.length : fallbackCount;
   const sets = Array.from({ length: count }, (_, i) => {
     if (prev && prev.sets[i]) return { w: prev.sets[i].w, r: prev.sets[i].r, d: prev.sets[i].d, t: prev.sets[i].t, com: prev.sets[i].com };
     return makeDefaultSetForType(cfg);
   });
-  editingRoutineDraft.items.push({ ex: exName, phase: getBlockPhase({ ex: exName }), rest: resolveRestSec(cfg.rest, 90), ss: null, sets });
+  editingRoutineDraft.items.push({ ex: exName, phase: ph, rest: resolveRestSec(cfg.rest, 90), ss: null, sets });
   renderRoutineEditorModal();
 }
 function cycleDraftPhase(idx) {
@@ -1286,13 +1372,21 @@ function cycleDraftPhase(idx) {
   const cur = getBlockPhase(it);
   const next = PHASE_LIST[(PHASE_LIST.indexOf(cur) + 1) % PHASE_LIST.length];
   it.phase = next;
+  if (it.ss) {
+    editingRoutineDraft.items.forEach(o => { if (o.ss === it.ss) o.phase = next; });
+  }
   renderRoutineEditorModal();
 }
 function cycleDraftSuperset(idx) {
   const it = editingRoutineDraft.items[idx];
-  const opts = [null, 'A', 'B', 'C', 'D', 'E'];
+  const opts = [null, ...SS_LETTERS];
   const cur = opts.indexOf(it.ss || null);
-  it.ss = opts[(cur + 1) % opts.length];
+  const nextSs = opts[(cur + 1) % opts.length];
+  it.ss = nextSs;
+  if (nextSs) {
+    const mate = editingRoutineDraft.items.find((o, i) => i !== idx && o.ss === nextSs);
+    if (mate) it.phase = getBlockPhase(mate);
+  }
   renderRoutineEditorModal();
 }
 
@@ -1308,19 +1402,36 @@ function saveRoutineDraft() {
   if (!name) { showToast('Poné un nombre a la rutina'); return; }
   if (!editingRoutineDraft.items.length) { showToast('Agregá al menos un ejercicio'); return; }
   const ssCounts = {};
-  editingRoutineDraft.items.forEach(it => { if (it.ss) ssCounts[it.ss] = (ssCounts[it.ss] || 0) + 1; });
+  const ssFirstPhase = {};
+  editingRoutineDraft.items.forEach(it => {
+    if (it.ss) {
+      ssCounts[it.ss] = (ssCounts[it.ss] || 0) + 1;
+      if (!ssFirstPhase[it.ss]) ssFirstPhase[it.ss] = getBlockPhase(it);
+    }
+  });
   const lonely = Object.entries(ssCounts).filter(([,c]) => c < 2).map(([k]) => k);
   if (lonely.length) {
     showToast(`La superserie ${lonely.join(', ')} tiene un solo ejercicio: poné la misma letra en 2 o más`);
     return;
   }
+  editingRoutineDraft.items.forEach(it => {
+    if (it.ss && ssFirstPhase[it.ss]) it.phase = ssFirstPhase[it.ss];
+  });
   if (editingRoutineDraft.id) {
     const idx = state.routines.findIndex(r => r.id === editingRoutineDraft.id);
-    if (idx >= 0) state.routines[idx] = { id: editingRoutineDraft.id, name, updatedAt: Date.now(), items: editingRoutineDraft.items };
+    if (idx >= 0) {
+      state.routines[idx] = {
+        id: editingRoutineDraft.id,
+        name,
+        archived: !!editingRoutineDraft.archived,
+        updatedAt: Date.now(),
+        items: editingRoutineDraft.items
+      };
+    }
     clearDeletion('routines', editingRoutineDraft.id);
   } else {
     const newId = 'rt_' + Date.now();
-    state.routines.unshift({ id: newId, name, updatedAt: Date.now(), items: editingRoutineDraft.items });
+    state.routines.unshift({ id: newId, name, archived: false, updatedAt: Date.now(), items: editingRoutineDraft.items });
     clearDeletion('routines', newId);
   }
   persistState();
@@ -1485,49 +1596,308 @@ function openExerciseHistoryModal(exName, showAll = false) {
   `, { key: 'exHist_' + exName, icon: 'trend' });
 }
 
-/* -------------------- VIEW 4: LIBRARY (ROUTINES + EXERCISES) -------------------- */
+/* -------------------- VIEW 4: LIBRARY (ROUTINES + EXERCISES + CATEGORIES) -------------------- */
+function getRoutineUsageStats() {
+  const map = {};
+  Object.keys(state.workouts || {}).sort().forEach(dt => {
+    const rtId = state.dayMeta?.[dt]?.routineId;
+    if (!rtId) return;
+    const hasDone = (state.workouts[dt] || []).some(b => (b.sets || []).some(s => s.done));
+    if (!hasDone) return;
+    if (!map[rtId]) map[rtId] = { first: dt, last: dt, count: 0 };
+    if (dt < map[rtId].first) map[rtId].first = dt;
+    if (dt > map[rtId].last) map[rtId].last = dt;
+    map[rtId].count++;
+  });
+  return map;
+}
+
+function formatMonthSpanAR(firstIso, lastIso) {
+  if (!firstIso || !lastIso) return '';
+  const mons = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  const fY = firstIso.slice(0, 4), fM = parseInt(firstIso.slice(5, 7), 10) - 1;
+  const lY = lastIso.slice(0, 4), lM = parseInt(lastIso.slice(5, 7), 10) - 1;
+  if (fY === lY && fM === lM) return `${mons[lM]} ${lY}`;
+  if (fY === lY) return `${mons[fM]}–${mons[lM]} ${lY}`;
+  return `${mons[fM]} ${fY.slice(2)}–${mons[lM]} ${lY.slice(2)}`;
+}
+
+function getRoutineMainMuscleDotsHtml(r) {
+  const seen = [];
+  (r.items || []).forEach(it => {
+    const cfg = state.exercises[it.ex];
+    if (cfg && cfg.cat && isVolumeCategory(cfg.cat) && !seen.includes(cfg.cat)) {
+      seen.push(cfg.cat);
+    }
+  });
+  if (!seen.length) return '';
+  return ' ' + seen.slice(0, 6).map(c => `<span class="cat-dot" style="background:${getCatColor(c)};width:7px;height:7px;margin-left:2px" title="${esc(c)}"></span>`).join('');
+}
+
+function loadRoutineFromLibrary(rtId) {
+  if (isCurrentDateLocked()) {
+    currentDate = todayISO();
+    const d = parseISO(currentDate);
+    calYear = d.getFullYear(); calMonth = d.getMonth();
+    showToast('Día pasado bloqueado · cambiando a Hoy');
+  }
+  switchTab('workout');
+  openRoutineSelectModal(rtId, true);
+}
+
+function openRoutineItemMenu(rtId) {
+  const r = state.routines.find(x => x.id === rtId);
+  if (!r) return;
+  const isArch = !!r.archived;
+  openModal(`⋮ ${r.name}`, `
+    <button class="menu-sheet-btn" onclick="toggleArchiveRoutine(${jsArg(rtId)})">
+      <span>${svgIcon('backup', 15)} ${isArch ? 'Restaurar a rutinas activas' : 'Archivar rutina'}</span>
+      <span style="color:var(--muted)">›</span>
+    </button>
+    <button class="menu-sheet-btn" onclick="closeModal();duplicateRoutine(${jsArg(rtId)});">
+      <span>${svgIcon('copy', 15)} Duplicar rutina</span>
+      <span style="color:var(--muted)">›</span>
+    </button>
+    <button class="menu-sheet-btn danger" onclick="deleteRoutineById(${jsArg(rtId)})">
+      <span>${svgIcon('trash', 15)} Eliminar rutina</span>
+      <span>✕</span>
+    </button>
+  `, { key: 'rtMenu_' + rtId });
+}
+
+function toggleArchiveRoutine(rtId) {
+  const r = state.routines.find(x => x.id === rtId);
+  if (!r) return;
+  r.archived = !r.archived;
+  r.updatedAt = Date.now();
+  persistState();
+  closeModal();
+  renderLibraryView();
+  showToast(r.archived ? `"${r.name}" archivada ✓` : `"${r.name}" restaurada ✓`);
+}
+
+function startRoutineListDrag(ev, rtId) {
+  if (ev.button && ev.button !== 0) return;
+  const activeRts = state.routines.filter(r => !r.archived);
+  const fromPos = activeRts.findIndex(r => r.id === rtId);
+  if (fromPos < 0) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const rowEl = ev.currentTarget.closest('.rt-list-item');
+  if (!rowEl) return;
+  const rect = rowEl.getBoundingClientRect();
+  const ghost = document.createElement('div');
+  ghost.className = 'drag-ghost';
+  ghost.textContent = '≡ ' + activeRts[fromPos].name;
+  ghost.style.left = Math.max(8, rect.left) + 'px';
+  ghost.style.top = (ev.clientY - 20) + 'px';
+  document.body.appendChild(ghost);
+  rowEl.classList.add('dragging-card');
+
+  let targetPos = fromPos, side = 'after';
+  const onMove = (e) => {
+    ghost.style.top = (e.clientY - 20) + 'px';
+    document.querySelectorAll('.rt-list-item.drag-over-before,.rt-list-item.drag-over-after').forEach(el => {
+      el.classList.remove('drag-over-before', 'drag-over-after');
+    });
+    const rows = Array.from(document.querySelectorAll('#view-library .rt-list-item'));
+    for (const r of rows) {
+      if (r === rowEl) continue;
+      const b = r.getBoundingClientRect();
+      if (e.clientY >= b.top - 6 && e.clientY <= b.bottom + 6) {
+        const mid = b.top + b.height / 2;
+        side = e.clientY < mid ? 'before' : 'after';
+        targetPos = parseInt(r.dataset.rtpos, 10);
+        r.classList.add(side === 'before' ? 'drag-over-before' : 'drag-over-after');
+        break;
+      }
+    }
+  };
+  const onEnd = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onEnd);
+    window.removeEventListener('pointercancel', onEnd);
+    ghost.remove();
+    rowEl.classList.remove('dragging-card');
+    document.querySelectorAll('.rt-list-item.drag-over-before,.rt-list-item.drag-over-after').forEach(el => {
+      el.classList.remove('drag-over-before', 'drag-over-after');
+    });
+    if (targetPos !== fromPos && targetPos >= 0 && targetPos < activeRts.length) {
+      const archived = state.routines.filter(r => !!r.archived);
+      const [moved] = activeRts.splice(fromPos, 1);
+      let ins = targetPos > fromPos ? targetPos - 1 : targetPos;
+      if (side === 'after') ins++;
+      activeRts.splice(ins, 0, moved);
+      state.routines = [...activeRts, ...archived];
+      persistState();
+      renderLibraryView();
+    }
+  };
+  window.addEventListener('pointermove', onMove, { passive: false });
+  window.addEventListener('pointerup', onEnd);
+  window.addEventListener('pointercancel', onEnd);
+}
+
+function startCategoryDrag(ev, realIdx) {
+  if (ev.button && ev.button !== 0) return;
+  const cats = getCategories();
+  if (!cats[realIdx]) return;
+  const isMuscle = !!cats[realIdx].countVolume;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const rowEl = ev.currentTarget.closest('.cat-list-item');
+  if (!rowEl) return;
+  const rect = rowEl.getBoundingClientRect();
+  const ghost = document.createElement('div');
+  ghost.className = 'drag-ghost';
+  ghost.textContent = '≡ ' + cats[realIdx].name;
+  ghost.style.left = Math.max(8, rect.left) + 'px';
+  ghost.style.top = (ev.clientY - 20) + 'px';
+  document.body.appendChild(ghost);
+  rowEl.classList.add('dragging-card');
+
+  let targetRealIdx = realIdx, side = 'after';
+  const groupSel = isMuscle ? '.cat-list-item[data-catgrp="m"]' : '.cat-list-item[data-catgrp="a"]';
+  const onMove = (e) => {
+    ghost.style.top = (e.clientY - 20) + 'px';
+    document.querySelectorAll('.cat-list-item.drag-over-before,.cat-list-item.drag-over-after').forEach(el => {
+      el.classList.remove('drag-over-before', 'drag-over-after');
+    });
+    const rows = Array.from(document.querySelectorAll(groupSel));
+    for (const r of rows) {
+      if (r === rowEl) continue;
+      const b = r.getBoundingClientRect();
+      if (e.clientY >= b.top - 6 && e.clientY <= b.bottom + 6) {
+        const mid = b.top + b.height / 2;
+        side = e.clientY < mid ? 'before' : 'after';
+        targetRealIdx = parseInt(r.dataset.catidx, 10);
+        r.classList.add(side === 'before' ? 'drag-over-before' : 'drag-over-after');
+        break;
+      }
+    }
+  };
+  const onEnd = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onEnd);
+    window.removeEventListener('pointercancel', onEnd);
+    ghost.remove();
+    rowEl.classList.remove('dragging-card');
+    document.querySelectorAll('.cat-list-item.drag-over-before,.cat-list-item.drag-over-after').forEach(el => {
+      el.classList.remove('drag-over-before', 'drag-over-after');
+    });
+    if (targetRealIdx !== realIdx && targetRealIdx >= 0 && targetRealIdx < cats.length) {
+      if (!Array.isArray(state.categories) || !state.categories.length) state.categories = defaultCategories();
+      const arr = state.categories;
+      const [moved] = arr.splice(realIdx, 1);
+      let ins = targetRealIdx > realIdx ? targetRealIdx - 1 : targetRealIdx;
+      if (side === 'after') ins++;
+      arr.splice(ins, 0, moved);
+      persistState();
+      renderLibraryView();
+    }
+  };
+  window.addEventListener('pointermove', onMove, { passive: false });
+  window.addEventListener('pointerup', onEnd);
+  window.addEventListener('pointercancel', onEnd);
+}
+
+function openExercisesForCategory(catName) {
+  libraryCat = catName;
+  librarySearch = '';
+  libraryExSort = 'az';
+  libraryExShowAll = false;
+  librarySub = 'exercises';
+  renderLibraryView();
+  scrollToTopInstant();
+}
+
 function renderLibraryView() {
   const el = document.getElementById('view-library');
+  const savedHScroll = captureHScrolls(el);
   let body = '';
   if (librarySub === 'routines') {
+    const rtStats = getRoutineUsageStats();
+    const activeRts = (state.routines || []).filter(r => !r.archived);
+    const archivedRts = (state.routines || []).filter(r => !!r.archived);
     body = `
       <div class="card">
         <div class="card-title">
-          <span>Tus rutinas (${state.routines.length})</span>
+          <span>Tus rutinas (${activeRts.length})</span>
           <div style="display:flex;gap:5px;flex-wrap:wrap">
             <button class="chip-btn green" onclick="openImportRoutineModal()">${svgIcon('download', 14)} Importar</button>
             <button class="chip-btn blue" onclick="openRoutineEditorModal(null)">+ Nueva</button>
           </div>
         </div>
 
-        ${state.routines.map((r, i) => `
-          <div class="list-item">
-            <div style="min-width:0;flex:1">
-              <div style="font-weight:700">${esc(r.name)}</div>
-              <div style="font-size:11px;color:var(--muted)">${r.items.length} ejercicios · ${r.items.reduce((a,x)=>a+(x.sets?x.sets.length:(x.count||3)),0)} series</div>
+        ${activeRts.map((r, pos) => {
+          const totSets = r.items.reduce((a,x)=>a+(x.sets?x.sets.length:(x.count||3)),0);
+          const st = rtStats[r.id];
+          const lastTxt = st ? ` · Última ${formatDateSmartYear(st.last)}` : '';
+          const dots = getRoutineMainMuscleDotsHtml(r);
+          return `
+          <div class="list-item tap-row rt-list-item" data-rtpos="${pos}">
+            <button class="list-item-main" onclick="openRoutineEditorModal(${jsArg(r.id)})">
+              <div style="font-weight:700;font-size:13.5px">${esc(r.name)}</div>
+              <div style="font-size:11.5px;color:var(--muted);margin-top:2px;display:flex;align-items:center;flex-wrap:wrap;gap:2px">
+                <span>${r.items.length} ej. · ${totSets} series${lastTxt}</span>${dots}
+              </div>
+            </button>
+            <div style="display:flex;gap:4px;align-items:center;flex-shrink:0">
+              <button class="chip-btn green" style="padding:5px 9px;font-size:11.5px" onclick="loadRoutineFromLibrary(${jsArg(r.id)})">Cargar</button>
+              <button class="ex-tbtn" onclick="openRoutineItemMenu(${jsArg(r.id)})" title="Opciones">⋮</button>
+              <button class="drag-handle" onpointerdown="startRoutineListDrag(event, ${jsArg(r.id)})" title="Arrastrar para reordenar">≡</button>
             </div>
-            <div style="display:flex;gap:5px">
-              <button class="chip-btn green" onclick="switchTab('workout');openRoutineSelectModal(${jsArg(r.id)},true)">Cargar</button>
-              <button class="ex-tbtn" onclick="duplicateRoutine(${jsArg(r.id)})" title="Duplicar rutina">${svgIcon('copy', 14)}</button>
-              <button class="ex-tbtn" onclick="openRoutineEditorModal(${jsArg(r.id)})" title="Editar rutina">${svgIcon('edit', 14)}</button>
-              <button class="ex-tbtn" onclick="deleteRoutine(${i})" title="Eliminar rutina">${svgIcon('trash', 14)}</button>
-            </div>
-          </div>
-        `).join('') || '<div class="empty-state">Todavía no tenés rutinas. Tocá <strong>+ Nueva</strong> o <strong>Importar</strong>.</div>'}
+          </div>`;
+        }).join('') || '<div class="empty-state">Todavía no tenés rutinas activas. Tocá <strong>+ Nueva</strong> o <strong>Importar</strong>.</div>'}
       </div>
+
+      ${archivedRts.length ? `
+        <details class="arch-details" ${libraryShowArchived ? 'open' : ''} ontoggle="libraryShowArchived=this.open">
+          <summary>Archivadas (${archivedRts.length})</summary>
+          <div class="arch-list">
+            ${archivedRts.map(r => {
+              const st = rtStats[r.id];
+              const spanTxt = st ? `${formatMonthSpanAR(st.first, st.last)} · ${st.count} ses.` : `${r.items.length} ej.`;
+              return `
+                <div class="list-item tap-row">
+                  <button class="list-item-main" onclick="openRoutineEditorModal(${jsArg(r.id)})">
+                    <div style="font-weight:700;font-size:13px;color:var(--muted)">${esc(r.name)}</div>
+                    <div style="font-size:11px;color:var(--dim);margin-top:2px">${esc(spanTxt)}</div>
+                  </button>
+                  <button class="ex-tbtn" onclick="openRoutineItemMenu(${jsArg(r.id)})" title="Opciones">⋮</button>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </details>
+      ` : ''}
     `;
   } else if (librarySub === 'exercises') {
     const cats = ['Todas', ...getCategoryNames()];
+    const exSessionsCnt = _computeExerciseSessionCounts();
+    const totalEx = Object.keys(state.exercises).length;
+    const unusedTotal = Object.keys(state.exercises).filter(n => !exSessionsCnt[n]).length;
     body = `
       <div class="card">
         <div class="card-title">
-          <span>Catálogo (${Object.keys(state.exercises).length} ejercicios)</span>
-          <button class="chip-btn blue" onclick="openExerciseFormModal(null)">+ Nuevo</button>
+          <span>Catálogo (${totalEx})</span>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button class="chip-btn green" onclick="openImportRoutineModal()">${svgIcon('download', 14)} Importar</button>
+            <button class="chip-btn blue" onclick="openExerciseFormModal(null)">+ Nuevo</button>
+          </div>
         </div>
-        <input type="text" id="libExSearchInput" style="width:100%;margin-bottom:8px" value="${esc(librarySearch)}" placeholder="Buscar ejercicio..."
-          oninput="librarySearch=this.value;debounceFn('libEx', renderLibraryExerciseList, 260)" />
-        <div id="libCatStrip" style="display:flex;gap:5px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px">
-          ${cats.map(c => `<button class="chip-btn ${libraryCat===c?'blue':''}" data-cat="${esc(c)}" onclick="setLibraryCategory('${c}')">${c}</button>`).join('')}
+        <div class="search-wrap">
+          <input type="text" id="libExSearchInput" value="${esc(librarySearch)}" placeholder="Buscar ejercicio..."
+            oninput="librarySearch=this.value;libraryExShowAll=false;debounceFn('libEx', ()=>{_syncLibSearchClear();renderLibraryExerciseList();}, 200)" />
+          <button id="libExSearchClear" class="search-clear-btn" style="display:${librarySearch?'inline-flex':'none'}" onclick="librarySearch='';libraryExShowAll=false;const i=document.getElementById('libExSearchInput');if(i){i.value='';i.focus();}_syncLibSearchClear();renderLibraryExerciseList();">✕</button>
+        </div>
+        <div id="libCatStrip" data-keep-hscroll="libCatStrip" style="display:flex;gap:5px;overflow-x:auto;margin-bottom:8px;padding-bottom:2px">
+          ${cats.map(c => `<button class="chip-btn ${libraryCat===c?'blue':''}" data-cat="${esc(c)}" onclick="setLibraryCategory(${jsArg(c)})">${esc(c)}</button>`).join('')}
+        </div>
+        <div class="lib-sort-row">
+          <button class="chip-btn ${libraryExSort==='az'?'blue':''}" onclick="libraryExSort='az';libraryExShowAll=false;renderLibraryView();">A–Z</button>
+          <button class="chip-btn ${libraryExSort==='used'?'blue':''}" onclick="libraryExSort='used';libraryExShowAll=false;renderLibraryView();">Más usados</button>
+          <button class="chip-btn ${libraryExSort==='unused'?'amber':''}" onclick="libraryExSort='unused';libraryExShowAll=false;renderLibraryView();">Sin usar (${unusedTotal})</button>
         </div>
         <div id="libExList"></div>
       </div>
@@ -1538,34 +1908,44 @@ function renderLibraryView() {
     Object.values(state.exercises).forEach(ex => {
       if (ex.cat) usage[ex.cat] = (usage[ex.cat] || 0) + 1;
     });
-    const muscCount = cats.filter(c => c.countVolume).length;
-    const actCount = cats.length - muscCount;
+    const targets = state.settings.volumeTargets || {};
+    const muscRows = [];
+    const actRows = [];
+    cats.forEach((c, idx) => {
+      if (c.countVolume) muscRows.push({ c, idx });
+      else actRows.push({ c, idx });
+    });
+    const renderCatRow = ({ c, idx }, grp) => {
+      const pm = PHASE_META[c.defaultPhase] || PHASE_META.main;
+      const cnt = usage[c.name] || 0;
+      const tgt = c.countVolume ? (Number(targets[c.name]) || 0) : 0;
+      return `
+        <div class="list-item tap-row cat-list-item" data-catidx="${idx}" data-catgrp="${grp}">
+          <button class="list-item-main" onclick="openCategoryEditorModal(${idx})">
+            <div style="font-weight:700;font-size:13px">
+              <span class="cat-dot" style="background:${c.color};margin-right:6px"></span>${esc(c.name)}
+            </div>
+            <div style="font-size:11.5px;color:var(--muted);margin-top:2px">
+              ${phaseIcon(c.defaultPhase, 11)} ${pm.short} · ${cnt} ${cnt===1?'ejercicio':'ejercicios'}${tgt > 0 ? ` · Meta ${fmtDec(tgt)}/sem` : ''}
+            </div>
+          </button>
+          <div style="display:flex;gap:4px;align-items:center;flex-shrink:0">
+            <button class="ex-tbtn" onclick="openExercisesForCategory(${jsArg(c.name)})" title="Ver ejercicios de ${esc(c.name)}">${svgIcon('search', 13)}</button>
+            <button class="drag-handle" onpointerdown="startCategoryDrag(event, ${idx})" title="Arrastrar para reordenar">≡</button>
+          </div>
+        </div>
+      `;
+    };
     body = `
       <div class="card">
         <div class="card-title">
-          <span>Categorías (${muscCount} músculos · ${actCount} actividades)</span>
+          <span>Categorías (${muscRows.length} músculos · ${actRows.length} actividades)</span>
           <button class="chip-btn green" onclick="openCategoryEditorModal(null)">+ Nueva</button>
         </div>
-        ${cats.map((c, idx) => {
-          const pm = PHASE_META[c.defaultPhase] || PHASE_META.main;
-          const cnt = usage[c.name] || 0;
-          return `
-            <div class="list-item">
-              <div style="min-width:0;flex:1">
-                <div style="font-weight:700;font-size:13px">
-                  <span class="cat-dot" style="background:${c.color};margin-right:6px"></span>${esc(c.name)}
-                </div>
-                <div style="font-size:11px;color:var(--muted)">
-                  ${c.countVolume ? `${svgIcon('volume_bar', 11)} Grupo muscular` : `${svgIcon('tag', 11)} Actividad`} · ${phaseIcon(c.defaultPhase, 11)} ${pm.short} · ${cnt} ${cnt===1?'ejercicio':'ejercicios'}
-                </div>
-              </div>
-              <div style="display:flex;gap:4px">
-                <button class="ex-tbtn" onclick="openCategoryEditorModal(${idx})" title="Editar">${svgIcon('edit', 14)}</button>
-                <button class="ex-tbtn" onclick="openDeleteCategoryModal(${idx})" title="Eliminar">${svgIcon('trash', 14)}</button>
-              </div>
-            </div>
-          `;
-        }).join('')}
+        <div class="lib-sec-hdr">Grupos musculares (${muscRows.length})</div>
+        ${muscRows.map(x => renderCatRow(x, 'm')).join('') || '<div class="empty-state" style="padding:14px">Sin grupos musculares</div>'}
+        <div class="lib-sec-hdr">Actividades (${actRows.length})</div>
+        ${actRows.map(x => renderCatRow(x, 'a')).join('') || '<div class="empty-state" style="padding:14px">Sin actividades</div>'}
       </div>
     `;
   }
@@ -1578,7 +1958,27 @@ function renderLibraryView() {
     </div>
     ${body}
   `;
+  restoreHScrolls(el, savedHScroll);
   if (librarySub === 'exercises') renderLibraryExerciseList();
+}
+
+function _syncLibSearchClear() {
+  const b = document.getElementById('libExSearchClear');
+  if (b) b.style.display = librarySearch ? 'inline-flex' : 'none';
+}
+
+function _computeExerciseSessionCounts() {
+  const counts = {};
+  Object.values(state.workouts || {}).forEach(blocks => {
+    const seen = new Set();
+    (blocks || []).forEach(b => {
+      if (!seen.has(b.ex) && (b.sets || []).some(s => s.done)) {
+        seen.add(b.ex);
+        counts[b.ex] = (counts[b.ex] || 0) + 1;
+      }
+    });
+  });
+  return counts;
 }
 
 function setLibrarySub(sub) {
@@ -1589,6 +1989,7 @@ function setLibrarySub(sub) {
 
 function setLibraryCategory(cat) {
   libraryCat = cat;
+  libraryExShowAll = false;
   document.querySelectorAll('#libCatStrip .chip-btn').forEach(b => {
     b.classList.toggle('blue', b.dataset.cat === cat);
   });
@@ -1599,21 +2000,53 @@ function renderLibraryExerciseList() {
   const container = document.getElementById('libExList');
   if (!container) return;
   const q = librarySearch.trim().toLowerCase();
-  const list = Object.values(state.exercises)
-    .filter(e => (libraryCat === 'Todas' || e.cat === libraryCat) && e.name.toLowerCase().includes(q))
-    .sort((a,b) => a.name.localeCompare(b.name));
-  container.innerHTML = list.slice(0, 80).map(e => `
-    <div class="list-item">
-      <div style="min-width:0">
-        <div style="font-weight:700;font-size:13px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
-        <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}${isExerciseHandsFree(e)?` · ${svgIcon('bolt', 11)} Temporizador`:''} ${getExBwMode(e)==='weighted'?'· Lastre':(getExBwMode(e)==='assisted'?'· Asistido':'')} ${e.uni?'· I/D':''}</div>
+  const counts = _computeExerciseSessionCounts();
+  let list = Object.values(state.exercises)
+    .filter(e => (libraryCat === 'Todas' || e.cat === libraryCat) && e.name.toLowerCase().includes(q));
+  if (libraryExSort === 'unused') {
+    list = list.filter(e => !(counts[e.name] || 0));
+  }
+  if (libraryExSort === 'used') {
+    list.sort((a, b) => (counts[b.name] || 0) - (counts[a.name] || 0) || a.name.localeCompare(b.name));
+  } else {
+    list.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  const limit = libraryExShowAll ? list.length : 80;
+  const shown = list.slice(0, limit);
+  const rowsHtml = shown.map(e => {
+    const cnt = counts[e.name] || 0;
+    const secTxt = (isVolumeCategory(e.cat) && Array.isArray(e.sec) && e.sec.length) ? ` · + ${e.sec.join(', ')}` : '';
+    const line1 = `${esc(e.cat)}${esc(secTxt)} · ${cnt} ses.`;
+    const tags = [];
+    if (e.cat !== 'Natación' && e.cat !== 'Escalada') {
+      tags.push(`${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest, 90))}`);
+    }
+    const bwm = getExBwMode(e);
+    if (bwm === 'weighted') tags.push('Lastre');
+    else if (bwm === 'assisted') tags.push('Asistido');
+    if (e.uni) tags.push('I/D');
+    if (isExerciseHandsFree(e)) tags.push(`${svgIcon('bolt', 11)} Temporizador`);
+    if (e.repRange) tags.push(`Meta ${esc(e.repRange)}`);
+    if (e.note) tags.push('📌');
+    return `
+      <div class="list-item tap-row">
+        <button class="list-item-main" onclick="openExerciseFormModal(${jsArg(e.name)})">
+          <div style="font-weight:700;font-size:13px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:2px">${line1}</div>
+          ${tags.length ? `<div style="font-size:11px;color:var(--dim);margin-top:1px">${tags.join(' · ')}</div>` : ''}
+        </button>
+        <div style="display:flex;gap:5px;flex-shrink:0">
+          <button class="ex-tbtn" onclick="openExerciseHistoryModal(${jsArg(e.name)})" title="Historial">${svgIcon('trend', 14)}</button>
+        </div>
       </div>
-      <div style="display:flex;gap:5px">
-        <button class="ex-tbtn" onclick="openExerciseFormModal(${jsArg(e.name)})" title="Editar ejercicio">${svgIcon('settings', 14)}</button>
-        <button class="ex-tbtn" onclick="openExerciseHistoryModal(${jsArg(e.name)})" title="Historial">${svgIcon('trend', 14)}</button>
-      </div>
-    </div>
-  `).join('') || '<div class="empty-state">Sin coincidencias</div>';
+    `;
+  }).join('');
+
+  const moreBtn = (!libraryExShowAll && list.length > 80)
+    ? `<button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px;margin-top:6px" onclick="libraryExShowAll=true;renderLibraryExerciseList();">Mostrar todos (${list.length})</button>`
+    : '';
+  container.innerHTML = (rowsHtml || '<div class="empty-state">Sin coincidencias</div>') + moreBtn;
 }
 
 function duplicateRoutine(rtId) {
@@ -1622,6 +2055,7 @@ function duplicateRoutine(rtId) {
   const copy = JSON.parse(JSON.stringify(orig));
   copy.id = 'rt_' + Date.now();
   copy.name = `${orig.name} (copia)`;
+  copy.archived = false;
   copy.updatedAt = Date.now();
   clearDeletion('routines', copy.id);
   const idx = state.routines.findIndex(r => r.id === rtId);
@@ -1630,90 +2064,272 @@ function duplicateRoutine(rtId) {
   renderLibraryView();
   showToast(`Rutina "${copy.name}" creada ✓`);
 }
-function deleteRoutine(idx) {
+
+function deleteRoutineById(rtId) {
+  const idx = state.routines.findIndex(r => r.id === rtId);
+  if (idx < 0) return;
   const rt = state.routines[idx];
-  if (!rt) return;
   openConfirmModal({
     title: 'Eliminar rutina',
     icon: 'trash',
-    message: `¿Eliminar la rutina guardada "${rt.name}"?`,
+    message: `¿Eliminar la rutina guardada "${rt.name}"? (Si solo querés guardarla aparte, usá Archivar).`,
     confirmLabel: 'Eliminar',
     danger: true,
     onConfirm: () => {
-      const rm = state.routines.splice(idx, 1)[0];
-      if (rm && rm.id) recordDeletion('routines', rm.id);
+      const curIdx = state.routines.findIndex(r => r.id === rtId);
+      if (curIdx >= 0) {
+        const rm = state.routines.splice(curIdx, 1)[0];
+        if (rm && rm.id) recordDeletion('routines', rm.id);
+      }
       persistState();
+      closeModal();
       renderLibraryView();
       showToast('Rutina eliminada');
     }
   });
 }
 
-/* -------------------- Fast Routine Importer (JSON or Plain Text, v2.8) -------------------- */
-function buildGeminiRoutinePrompt() {
-  const cats = getCategoryNames().join(', ');
+/* -------------------- Unified AI Text Importer & Exporter (v2.21 — Plain Text Only) -------------------- */
+function buildCondensedHistoryForAI(months = 3) {
+  if (!months || months <= 0) return '';
+  const today = todayISO();
+  const daysBack = Math.round(months * 30.4);
+  const cutoff = addDaysISO(today, -daysBack);
+  const dates = Object.keys(state.workouts || {}).filter(d => d >= cutoff && d <= today).sort();
+  if (!dates.length) return `HISTORIAL (${months}M): Sin sesiones registradas en este período.`;
+
+  const activeRts = (state.routines || []).filter(r => !r.archived);
+  const exHist = {};
+  const skipReasons = {};
+  let swimSessions = 0, swimMin = 0, swimM = 0, climbSessions = 0, climbMin = 0;
+
+  dates.forEach(dt => {
+    const blocks = state.workouts[dt] || [];
+    blocks.forEach(b => {
+      const cfg = state.exercises[b.ex] || { name: b.ex, cat: '', type: 'wr' };
+      const ph = getBlockPhase(b);
+      const doneSets = (b.sets || []).filter(s => s.done);
+      const effDone = doneSets.filter(s => (s.st || 'E') !== 'W');
+      const undoneCnt = (b.sets || []).filter(s => !s.done && (s.st || 'E') !== 'W').length;
+      if (undoneCnt > 0 && b.skipReason && b.skipReason !== 'imprevisto') {
+        const lbl = getSkipReasonMeta(b.skipReason)?.label || b.skipReason;
+        skipReasons[lbl] = (skipReasons[lbl] || 0) + 1;
+      }
+      if (isSwimmingEx(cfg, b) && doneSets.length) {
+        swimSessions++;
+        swimMin += getBlockActivityMinutes(b, cfg);
+        const du = getExDistUnit(cfg);
+        doneSets.forEach(s => { const dv = Number(s.d)||0; swimM += (du==='km'?dv*1000:dv); });
+        return;
+      }
+      if (isClimbingEx(cfg, b) && doneSets.length) {
+        climbSessions++;
+        climbMin += getBlockActivityMinutes(b, cfg);
+        return;
+      }
+      if (!effDone.length || !isMainLikePhase(ph)) return;
+      const top = getBestEffectiveSet(effDone, cfg, dt);
+      const brief = top ? formatSetBrief(top, cfg, { date: dt }) : '';
+      if (!exHist[b.ex]) exHist[b.ex] = [];
+      exHist[b.ex].push({ dt, top, brief, cfg });
+    });
+  });
+
+  const muscles = getVolumeMuscles();
+  const weeksInRange = Math.max(1, daysBack / 7);
+  const rangeVol = {};
+  muscles.forEach(m => { rangeVol[m] = 0; });
+  dates.forEach(dt => {
+    (state.workouts[dt] || []).forEach(b => {
+      const cfg = state.exercises[b.ex];
+      if (!cfg || !isMainLikePhase(getBlockPhase(b)) || !isVolumeCategory(cfg.cat)) return;
+      const n = (b.sets || []).filter(s => s.done && (s.st || 'E') !== 'W').length;
+      if (!n) return;
+      if (rangeVol[cfg.cat] !== undefined) rangeVol[cfg.cat] += n;
+      (cfg.sec || []).forEach(sm => { if (rangeVol[sm] !== undefined) rangeVol[sm] += n * 0.5; });
+    });
+  });
+  const end28 = state.dayMeta?.[today]?.sessionEndTs ? today : addDaysISO(today, -1);
+  const start28 = addDaysISO(end28, -27);
+  const vol28 = {};
+  muscles.forEach(m => { vol28[m] = 0; });
+  Object.keys(state.workouts || {}).filter(d => d >= start28 && d <= end28).forEach(dt => {
+    (state.workouts[dt] || []).forEach(b => {
+      const cfg = state.exercises[b.ex];
+      if (!cfg || !isMainLikePhase(getBlockPhase(b)) || !isVolumeCategory(cfg.cat)) return;
+      const n = (b.sets || []).filter(s => s.done && (s.st || 'E') !== 'W').length;
+      if (!n) return;
+      if (vol28[cfg.cat] !== undefined) vol28[cfg.cat] += n;
+      (cfg.sec || []).forEach(sm => { if (vol28[sm] !== undefined) vol28[sm] += n * 0.5; });
+    });
+  });
+
+  const lines = [
+    `RESUMEN DE HISTORIAL (Últimos ${months} ${months===1?'mes':'meses'}: ${formatDateDMY4(cutoff)} a ${formatDateDMY4(today)} · ${dates.length} días activos):`
+  ];
+  if (activeRts.length) {
+    lines.push('• Rutinas activas: ' + activeRts.map(r => `${r.name} (${r.items.map(it=>it.ex).join(', ')})`).join(' | '));
+  }
+  lines.push('• Volumen semanal por músculo (prom. período / últ. 4 sem): ' +
+    muscles.map(m => `${m} ${fmtDec(rangeVol[m]/weeksInRange, 1)}/${fmtDec(vol28[m]/4, 1)}`).join(', '));
+  if (swimSessions || climbSessions) {
+    const aParts = [];
+    if (swimSessions) aParts.push(`Natación ${swimSessions} ses. (${swimMin}m, ${Math.round(swimM)}m)`);
+    if (climbSessions) aParts.push(`Escalada ${climbSessions} ses. (${climbMin}m)`);
+    lines.push('• Actividades: ' + aParts.join(' | '));
+  }
+  const skipEntries = Object.entries(skipReasons).sort((a, b) => b[1] - a[1]);
+  if (skipEntries.length) {
+    lines.push('• Motivos de pendientes frecuentes: ' + skipEntries.map(([k, n]) => `${k}×${n}`).join(', '));
+  }
+  const exEntries = Object.entries(exHist).sort((a, b) => b[1].length - a[1].length);
+  if (exEntries.length) {
+    lines.push('• Progresión por ejercicio (sesiones · inicio → mejor → últimas 2):');
+    exEntries.forEach(([exName, list]) => {
+      const first = list[0];
+      let best = list[0];
+      list.forEach(item => {
+        if (item.top && best.top && compareEffectiveSets(item.top, best.top, item.cfg, item.dt, best.dt) > 0) best = item;
+      });
+      const rec = list.slice(-2).map(x => `${formatDateDM(x.dt)} ${x.brief}`).join(' ; ');
+      lines.push(`  - ${exName} (${list.length}s): ini ${first.brief} | máx ${best.brief} | últ: ${rec}`);
+    });
+  }
+  return lines.join('\n');
+}
+
+function buildGeminiUnifiedPrompt(months = _importHistMonths) {
+  const cats = getCategoryNames();
+  const muscles = getVolumeMuscles();
+  const byCat = {};
+  cats.forEach(c => { byCat[c] = []; });
+  Object.values(state.exercises).sort((a, b) => a.name.localeCompare(b.name)).forEach(e => {
+    const k = e.cat || 'Otros';
+    if (!byCat[k]) byCat[k] = [];
+    byCat[k].push(e.name);
+  });
+  const catalogLines = Object.entries(byCat)
+    .filter(([, arr]) => arr.length > 0)
+    .map(([c, arr]) => `  ${c}: ${arr.join(', ')}`);
+
+  const histBlock = months > 0 ? ('\n\n' + buildCondensedHistoryForAI(months)) : '';
+
   return [
-    'Necesito que redactes la rutina (o los días de rutina) en el formato exacto de importación de FitNotes+.',
+    'Necesito que redactes rutinas y/o ejercicios nuevos en el formato exacto de texto plano importable por FitNotes+.',
     '',
-    'Reglas obligatorias:',
-    '1. Empezá cada día con una línea: Rutina: Nombre del día',
-    '2. Cada ejercicio va en una sola línea con campos separados por "|":',
-    '   [Sección] Nombre del ejercicio (Categoría) | SeriesxReps o SeriesxTiempo | Descanso | Opcionales',
+    'REGLAS SOBRE MI CATÁLOGO:',
+    '- Si un ejercicio ya existe en mi catálogo de abajo, usá SU NOMBRE EXACTO para no partir mi historial.',
+    '- NO te limites a usar solo los ejercicios que ya tengo: si considerás que conviene sumar un ejercicio nuevo o reemplazo que no figura en mi catálogo, agregalo libremente especificando su categoría principal y, si corresponde, sus músculos secundarios (sec:) y métricas.',
+    '',
+    'FORMATO OBLIGATORIO (un único bloque de texto plano):',
+    '1. Para crear o definir ejercicios nuevos (sueltos o con especificación completa antes de una rutina), usá el encabezado:',
+    '   Ejercicios:',
+    '   [Sección] Nombre (Categoría) | sec: Músculo1, Músculo2 | métricas: Peso, Reps | meta: 8-12 | 90s | Opcionales',
+    '2. Para crear uno o varios días de rutina, empezá cada día con:',
+    '   Rutina: Nombre del día',
+    '   [Sección] Nombre (Categoría) | SeriesxReps o SeriesxTiempo | Descanso | Opcionales',
+    '   (Podés incluir ambos bloques juntos: primero Ejercicios: para los nuevos y luego Rutina: para los días, o solo Ejercicios:, o solo Rutina:).',
     '3. Secciones válidas: [Calor], [Sesión], [Extras], [Cardio], [Elongación], [Otras].',
-    `4. Categorías disponibles en mi app: ${cats}.`,
-    '5. Series y repeticiones o tiempo: usá "4x8", "3x8-12" (meta de rango), "3x45s" o "2x1m".',
-    '6. Descanso: en segundos o minutos (ej: "120s", "90s", "1m30s", "5s").',
-    '7. Superseries: poné los ejercicios de la misma superserie en líneas consecutivas y agregá "| SS-A", "| SS-B", etc. en cada uno.',
-    '8. Opcionales separados por "|": I/D (unilateral), Lastre, Asistido, Temporizador, nota: indicación breve.',
+    `4. Categorías válidas en mi app: ${cats.join(', ')}.`,
+    `5. Músculos válidos para sec: (0,5 serie c/u, solo en ejercicios de grupos musculares): ${muscles.join(', ')}.`,
+    '6. Métricas válidas (solo en Ejercicios: o ejercicios nuevos): Peso, Reps, Tiempo, Distancia, Pendiente, Velocidad, Grado, Estilo. Opcional: unidad: m o km, dur: 45s.',
+    '7. Series y reps/tiempo en Rutina: usá "4x8", "3x8-12", "3x45s" o "2x1m". Descanso: "120s", "90s", "1m30s", "0s".',
+    '8. Superseries en Rutina: líneas consecutivas con "| SS-A", "| SS-B", ... hasta SS-H.',
+    '9. Otros opcionales separados por "|": I/D (unilateral), Lastre, Asistido, Temporizador, nota: ajuste breve.',
     '',
-    'Ejemplo exacto:',
+    'EJEMPLO (podés responder solo con Ejercicios:, solo con Rutina:, o ambos):',
+    'Ejercicios:',
+    '[Sesión] Face Pull en Polea (Espalda) | sec: Hombros | métricas: Peso, Reps | meta: 12-15 | 75s | nota: polea alta',
+    '',
     'Rutina: Día 1 · Empuje + Tirón',
-    '[Calor] Movilidad de Hombros (Movilidad) | 2x10 | 30s',
+    '[Calor] Movilidad Articular (Movilidad) | 2x10 | 30s',
     '[Sesión] Dominadas (Espalda) | 4x6-8 | 150s | SS-A | Lastre',
     '[Sesión] Press Inclinado con Mancuernas (Pecho) | 4x8-10 | 120s | SS-A',
-    '[Sesión] Remo a 1 Brazo (Espalda) | 3x10-12 | 90s | I/D | nota: pausa 1s arriba',
-    '[Sesión] Plancha Isométrica (Abdominales) | 3x45s | 45s | Temporizador',
-    '[Elongación] Estiramiento de Pectoral (Estiramiento) | 2x40s | 5s | Temporizador',
+    '[Sesión] Face Pull en Polea (Espalda) | 3x12-15 | 75s',
     '',
-    'Devolveme ÚNICAMENTE el bloque de texto listo para copiar y pegar, sin texto introductorio ni explicaciones.'
-  ].join('\n');
+    `MI CATÁLOGO ACTUAL (${Object.keys(state.exercises).length} ejercicios):`,
+    ...catalogLines,
+    histBlock,
+    '',
+    'IMPORTANTE: Devolveme ÚNICAMENTE el bloque de texto plano listo para copiar y pegar (NO generes archivos descargables ni agregues texto introductorio ni explicaciones).'
+  ].filter(x => x !== undefined).join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+function setImportHistMonths(m) {
+  _importHistMonths = m;
+  const curText = document.getElementById('rtImportBox')?.value || '';
+  openImportRoutineModal(curText);
 }
 
 function copyGeminiRoutinePrompt() {
-  const txt = buildGeminiRoutinePrompt();
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(txt)
-      .then(() => showToast('Instrucciones para Gemini copiadas ✓'))
-      .catch(() => fallbackCopyText(txt, 'Instrucciones para Gemini copiadas ✓'));
-  } else {
-    fallbackCopyText(txt, 'Instrucciones para Gemini copiadas ✓');
-  }
+  const txt = buildGeminiUnifiedPrompt(_importHistMonths);
+  const lbl = _importHistMonths > 0
+    ? `Prompt + catálogo + historial (${_importHistMonths}M) copiado ✓`
+    : 'Prompt + catálogo copiado ✓';
+  copyTextToClipboard(txt, lbl, 'Prompt para la IA');
 }
 
-function openImportRoutineModal() {
-  openModal('Importar rutina nueva', `
-    <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px;line-height:1.45">
-      Solo agrega plantillas nuevas a tu lista de <strong>Rutinas</strong>. No sobrescribe tus rutinas existentes ni carga nada en ningún día.
-    </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
-      <button class="chip-btn amber" style="flex:1;justify-content:center;padding:9px" onclick="copyGeminiRoutinePrompt()">
-        ${svgIcon('copy', 14)} Copiar instrucciones para Gemini
+async function pasteRoutineImportClipboard() {
+  const box = document.getElementById('rtImportBox');
+  if (!box) return;
+  if (navigator.clipboard && navigator.clipboard.readText) {
+    try {
+      const txt = await navigator.clipboard.readText();
+      if (!txt || !txt.trim()) { showToast('El portapapeles está vacío'); return; }
+      box.value = txt;
+      updateRoutineImportPreview();
+      showToast('Texto pegado ✓');
+      return;
+    } catch (e) {}
+  }
+  box.focus();
+  showToast('Pegá el texto en el recuadro');
+}
+
+function openImportRoutineModal(prefillText = '') {
+  const exCount = Object.keys(state.exercises).length;
+  const opts = [
+    [0, 'Solo catálogo'],
+    [1, '1M'],
+    [2, '2M'],
+    [3, '3M'],
+    [6, '6M']
+  ];
+  const copyBtnLbl = _importHistMonths > 0
+    ? `Copiar para la IA (catálogo + ${_importHistMonths}M)`
+    : 'Copiar para la IA (solo catálogo)';
+
+  openModal('Importar con IA', `
+    <div class="imp-step-box">
+      <div class="imp-step-lbl">1. Copiar contexto para la IA (${exCount} ejercicios)</div>
+      <div class="range-bar" style="margin-bottom:8px">
+        ${opts.map(([m, lbl]) => `<button class="range-btn ${_importHistMonths===m?'active':''}" onclick="setImportHistMonths(${m})">${lbl}</button>`).join('')}
+      </div>
+      <button class="chip-btn amber" style="width:100%;justify-content:center;padding:9px" onclick="copyGeminiRoutinePrompt()">
+        ${svgIcon('copy', 14)} ${copyBtnLbl}
       </button>
-      <label class="chip-btn blue" style="cursor:pointer;justify-content:center;padding:9px">
-        ${svgIcon('folder', 14)} Archivo
-        <input type="file" accept=".json,.txt,application/json,text/plain" style="display:none" onchange="handleRoutineImportFile(this)" />
-      </label>
+      <div style="display:flex;justify-content:flex-end;margin-top:6px">
+        <button style="font-size:11px;color:var(--ink-blue);font-weight:700" onclick="exportCSV(false)">Exportar CSV completo ›</button>
+      </div>
     </div>
-    <div class="field-lbl" style="margin-bottom:4px">Pegá el bloque que te devolvió Gemini</div>
-    <textarea id="rtImportBox" rows="8" style="width:100%;font-size:11.5px;font-family:monospace"
-      oninput="debounceFn('rtImpPrev', updateRoutineImportPreview, 220)"
-      placeholder="Rutina: Empuje A&#10;[Calor] Movilidad Hombros (Movilidad) | 2x10 | 30s&#10;[Sesión] Dominadas (Espalda) | 4x6-8 | 150s | SS-A | Lastre&#10;[Sesión] Press Inclinado (Pecho) | 4x8-10 | 120s | SS-A"></textarea>
-    <div id="rtImportPreview" class="rt-import-preview" style="display:none"></div>
+
+    <div class="imp-step-box" style="margin-bottom:0">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">
+        <div class="imp-step-lbl" style="margin-bottom:0">2. Pegar texto (Rutinas y/o Ejercicios)</div>
+        <button class="chip-btn blue" style="padding:4px 9px;font-size:11.5px" onclick="pasteRoutineImportClipboard()">Pegar</button>
+      </div>
+      <textarea id="rtImportBox" rows="7" style="width:100%;font-size:11.5px;font-family:monospace"
+        oninput="debounceFn('rtImpPrev', updateRoutineImportPreview, 200)"
+        placeholder="Ejercicios:&#10;[Sesión] Face Pull (Espalda) | sec: Hombros | métricas: Peso, Reps | 75s&#10;&#10;Rutina: Día 1 · Empuje&#10;[Sesión] Press Plano (Pecho) | 4x6-8 | 150s">${esc(prefillText)}</textarea>
+      <div id="rtImportPreview" class="rt-import-preview" style="display:none"></div>
+    </div>
+
     <div style="display:flex;gap:8px;margin-top:10px">
       <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
-      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="executeImportRoutine()">Importar rutina ✓</button>
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="executeImportRoutine()">Importar ✓</button>
     </div>
-  `, { icon: 'download' });
+  `, { key: 'importAiModal', icon: 'download', replace: true });
+  if (prefillText) updateRoutineImportPreview();
 }
 
 function updateRoutineImportPreview() {
@@ -1722,91 +2338,107 @@ function updateRoutineImportPreview() {
   if (!box || !prevEl) return;
   const raw = (box.value || '').trim();
   if (!raw) { prevEl.style.display = 'none'; prevEl.innerHTML = ''; return; }
-  const { routines, newExercises } = parseRoutineImportText(raw);
+  const { routines, newExercises, reusedNames, existingStandalone } = parseRoutineImportText(raw);
   prevEl.style.display = 'block';
-  if (!routines.length) {
-    prevEl.innerHTML = '<span style="color:var(--amber)">No se detectó todavía ninguna línea válida de rutina.</span>';
+  if (!routines.length && !newExercises.length) {
+    if (existingStandalone.length) {
+      prevEl.innerHTML = `<span style="color:var(--amber)">Todos los ejercicios indicados ya existen en tu catálogo (${existingStandalone.map(esc).join(', ')}).</span>`;
+    } else {
+      prevEl.innerHTML = '<span style="color:var(--amber)">No se detectó todavía ninguna línea válida de rutina o ejercicio.</span>';
+    }
     return;
   }
-  prevEl.innerHTML = `
-    <div style="font-weight:700;color:var(--ink-green);margin-bottom:4px">
-      Vista previa: ${routines.length} rutina${routines.length === 1 ? '' : 's'}${newExercises.length ? ` · +${newExercises.length} ${newExercises.length === 1 ? 'ejercicio nuevo' : 'ejercicios nuevos'}` : ''}
+
+  const activeRts = (state.routines || []).filter(r => !r.archived);
+  const newNamesLow = new Set(routines.map(r => r.name.trim().toLowerCase()));
+  const collidingActive = activeRts.filter(r => newNamesLow.has(r.name.trim().toLowerCase()));
+
+  let html = '';
+  if (routines.length) {
+    html += `
+      <div style="font-weight:700;color:var(--ink-green);margin-bottom:4px">
+        Rutinas a crear (${routines.length})
+      </div>
+      ${routines.map(rt => {
+        const ssSet = [...new Set(rt.items.map(i => i.ss).filter(Boolean))];
+        const totalSets = rt.items.reduce((a, x) => a + (x.sets ? x.sets.length : 0), 0);
+        return `<div style="font-size:11px;color:var(--muted)">• <strong style="color:var(--text)">${esc(rt.name)}</strong>: ${rt.items.length} ej., ${totalSets} series${ssSet.length ? ` · SS ${ssSet.join(', ')}` : ''}</div>`;
+      }).join('')}
+    `;
+  }
+
+  html += `
+    <div style="font-weight:700;color:var(--ink-blue);margin-top:${routines.length ? '7px' : '0'};margin-bottom:3px">
+      Impacto en catálogo${reusedNames.length ? ` · ${reusedNames.length} reutilizado${reusedNames.length===1?'':'s'}` : ''}${newExercises.length ? ` · +${newExercises.length} nuevo${newExercises.length===1?'':'s'}` : ''}
     </div>
-    ${routines.map(rt => {
-      const ssSet = [...new Set(rt.items.map(i => i.ss).filter(Boolean))];
-      const totalSets = rt.items.reduce((a, x) => a + (x.sets ? x.sets.length : 0), 0);
-      return `<div style="font-size:11px;color:var(--muted)">• <strong style="color:var(--text)">${esc(rt.name)}</strong>: ${rt.items.length} ejercicios, ${totalSets} series${ssSet.length ? ` · Superseries ${ssSet.join(', ')}` : ''}</div>`;
-    }).join('')}
   `;
+  if (newExercises.length) {
+    html += newExercises.map(ex => {
+      const secTxt = (ex.sec && ex.sec.length) ? ` (+ ${ex.sec.join(', ')})` : '';
+      return `<div style="font-size:11px;color:var(--muted)">+ <strong style="color:var(--text)">${esc(ex.name)}</strong> · ${esc(ex.cat)}${esc(secTxt)}</div>`;
+    }).join('');
+  }
+  if (existingStandalone.length) {
+    html += `<div style="font-size:11px;color:var(--amber);margin-top:4px">Ya existen (se omiten): ${existingStandalone.map(esc).join(', ')}</div>`;
+  }
+
+  if (routines.length && activeRts.length) {
+    const defMode = collidingActive.length ? 'matching' : 'none';
+    html += `
+      <div style="margin-top:8px;padding-top:7px;border-top:1px solid var(--line-hair)">
+        <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:4px">Rutinas activas actuales (${activeRts.length}):</div>
+        <select id="rtImportArchiveMode" style="width:100%;font-size:11.5px;padding:5px 7px">
+          <option value="none" ${defMode==='none'?'selected':''}>Mantener todas las activas</option>
+          ${collidingActive.length ? `<option value="matching" ${defMode==='matching'?'selected':''}>Archivar las ${collidingActive.length} con nombre repetido</option>` : ''}
+          <option value="all">Archivar todas las activas (${activeRts.length}) · nuevo ciclo</option>
+        </select>
+      </div>
+    `;
+  }
+  prevEl.innerHTML = html;
 }
 
-function handleRoutineImportFile(input) {
-  const f = input.files && input.files[0];
-  if (!f) return;
-  const r = new FileReader();
-  r.onload = () => {
-    const box = document.getElementById('rtImportBox');
-    if (box) {
-      box.value = String(r.result || '');
-      updateRoutineImportPreview();
-    }
-  };
-  r.readAsText(f);
-  input.value = '';
+function _matchCategoryName(rawCat) {
+  const clean = String(rawCat || '').trim();
+  if (!clean) return null;
+  const exact = getCatObj(clean);
+  if (exact) return exact.name;
+  const low = clean.toLowerCase();
+  const found = getCategories().find(c => c.name.toLowerCase() === low);
+  return found ? found.name : null;
+}
+
+function _parseMetricsSpec(rawStr) {
+  const m = { w:false, r:false, t:false, d:false, inc:false, spd:false, grade:false, style:false };
+  String(rawStr || '').split(/[,+/]/).map(s => s.trim().toLowerCase()).filter(Boolean).forEach(tok => {
+    if (/^(peso|kg|w|weight|carga)$/.test(tok)) m.w = true;
+    else if (/^(reps?|repeticiones?|r)$/.test(tok)) m.r = true;
+    else if (/^(tiempo|time|t|duracion|duración)$/.test(tok)) m.t = true;
+    else if (/^(dist|distancia|d|metros|km)$/.test(tok)) m.d = true;
+    else if (/^(pend|pendiente|inc|inclinacion|inclinación)$/.test(tok)) m.inc = true;
+    else if (/^(vel|velocidad|spd|speed)$/.test(tok)) m.spd = true;
+    else if (/^(grado|grade)$/.test(tok)) m.grade = true;
+    else if (/^(estilo|style|natacion|natación)$/.test(tok)) m.style = true;
+  });
+  return Object.values(m).some(Boolean) ? m : null;
 }
 
 function parseRoutineImportText(rawText) {
   let txt = String(rawText || '').trim();
-  if (!txt) return { routines: [], newExercises: [] };
+  if (!txt) return { routines: [], newExercises: [], reusedNames: [], existingStandalone: [] };
 
-  const fenceMatch = txt.match(/```(?:json|txt|text|markdown)?\s*\n([\s\S]*?)\n```/i);
+  const fenceMatch = txt.match(/```(?:txt|text|markdown)?\s*\n([\s\S]*?)\n```/i);
   if (fenceMatch) txt = fenceMatch[1].trim();
   else txt = txt.replace(/^```[a-z]*\s*/i, '').replace(/\s*```$/i, '').trim();
 
-  if (txt.startsWith('{') || txt.startsWith('[')) {
-    try {
-      const obj = JSON.parse(txt);
-      const routines = [];
-      const newExercises = [];
-      const queuedNewEx = new Set();
-      if (obj.exercises && typeof obj.exercises === 'object') {
-        Object.values(obj.exercises).forEach(ex => {
-          if (ex && ex.name && !state.exercises[ex.name] && !queuedNewEx.has(ex.name)) {
-            queuedNewEx.add(ex.name);
-            newExercises.push(ex);
-          }
-        });
-      }
-      const list = Array.isArray(obj) ? obj : (Array.isArray(obj.routines) ? obj.routines : (obj.items ? [obj] : []));
-      list.forEach(rt => {
-        if (!rt || !rt.name || !Array.isArray(rt.items)) return;
-        const items = rt.items.map(it => {
-          const exName = (it.ex || it.name || '').trim();
-          const cnt = Math.max(1, parseInt(it.count || (it.sets ? it.sets.length : 3), 10) || 3);
-          const sets = Array.isArray(it.sets) && it.sets.length
-            ? it.sets.map(s => ({ w: s.w ?? null, r: s.r ?? null, t: s.t ?? null, d: s.d ?? null, st: s.st || 'E', com: s.com || '' }))
-            : Array.from({ length: cnt }, () => ({ w: it.w ?? 0, r: it.reps ?? 10, t: it.time || null, st: 'E', com: '' }));
-          if (it.cat && !state.exercises[exName] && !queuedNewEx.has(exName)) {
-            queuedNewEx.add(exName);
-            newExercises.push({
-              name: exName, cat: getCatObj(it.cat) ? it.cat : (getCategoryNames()[0] || 'Espalda'),
-              type: it.type || (it.time ? 't' : 'wr'), rest: resolveRestSec(it.rest, 90),
-              defaultPhase: it.phase || 'main', uni: !!it.uni, bw: !!it.bw, bwMode: it.bwMode || (it.bw ? 'weighted' : 'none'),
-              autoSeq: !!it.autoSeq, repRange: it.repRange || '', note: it.note || '', sec: it.sec || []
-            });
-          }
-          return { ex: exName, phase: it.phase || null, rest: it.rest != null ? resolveRestSec(it.rest, 90) : null, ss: it.ss || null, sets };
-        }).filter(x => x.ex);
-        if (items.length) routines.push({ id: 'rt_' + Date.now() + '_' + Math.floor(Math.random()*999), name: rt.name.trim(), items });
-      });
-      return { routines, newExercises };
-    } catch (e) {}
-  }
-
   const routines = [];
   const newExercises = [];
-  const queuedNewEx = new Set();
+  const newExMap = {};
+  const reusedSet = new Set();
+  const existingStandalone = [];
+  let mode = 'auto';
   let curRt = null;
+
   const phaseAlias = {
     'calor': 'warmup', 'warmup': 'warmup', 'entrada en calor': 'warmup', 'calentamiento': 'warmup',
     'sesión': 'main', 'sesion': 'main', 'entrenamiento': 'main', 'main': 'main',
@@ -1814,52 +2446,80 @@ function parseRoutineImportText(rawText) {
     'cardio': 'cardio', 'calma': 'cooldown', 'cooldown': 'cooldown', 'vuelta a la calma': 'cooldown', 'elongación': 'cooldown', 'elongacion': 'cooldown', 'elong.': 'cooldown',
     'otras': 'sport', 'otras actividades': 'sport', 'sport': 'sport'
   };
+  const volMuscles = new Set(getVolumeMuscles());
 
   txt.split(/\r?\n/).forEach(line => {
     const l = line.trim();
     if (!l || l.startsWith('#') || l.startsWith('//') || l.startsWith('```')) return;
+
+    if (/^(?:ejercicios|catálogo|catalogo)\s*:?\s*$/i.test(l)) {
+      mode = 'exercises';
+      curRt = null;
+      return;
+    }
     const rtHdr = l.match(/^(?:rutina|día|dia)\s*[:\-]\s*(.+)$/i);
     if (rtHdr) {
-      curRt = { id: 'rt_' + Date.now() + '_' + Math.floor(Math.random()*999), name: rtHdr[1].trim(), items: [] };
+      mode = 'routine';
+      curRt = { id: 'rt_' + Date.now() + '_' + Math.floor(Math.random()*999), name: rtHdr[1].trim(), archived: false, items: [] };
       routines.push(curRt);
       return;
     }
-    if (!curRt) {
-      curRt = { id: 'rt_' + Date.now(), name: 'Rutina importada', items: [] };
-      routines.push(curRt);
-    }
+
     let restLine = l.replace(/^[-*•]\s*/, '');
     let phase = 'main';
+    let hasExplicitPhase = false;
     const phM = restLine.match(/^\[([^\]]+)\]\s*(.*)$/);
     if (phM) {
       phase = phaseAlias[phM[1].trim().toLowerCase()] || 'main';
+      hasExplicitPhase = true;
       restLine = phM[2].trim();
     }
     const parts = restLine.split('|').map(p => p.trim()).filter(Boolean);
     if (!parts.length) return;
+
     let exRaw = parts[0];
-    let cat = phase === 'warmup' ? 'Movilidad' : (phase === 'cooldown' ? 'Estiramiento' : 'Espalda');
+    let cat = phase === 'warmup' ? 'Movilidad' : (phase === 'cooldown' ? 'Estiramiento' : (getCategoryNames()[0] || 'Espalda'));
     const catM = exRaw.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
-    if (catM && getCatObj(catM[2].trim())) {
-      exRaw = catM[1].trim();
-      cat = catM[2].trim();
+    if (catM) {
+      const matched = _matchCategoryName(catM[2]);
+      if (matched) {
+        exRaw = catM[1].trim();
+        cat = matched;
+        if (!hasExplicitPhase) {
+          const cObj = getCatObj(cat);
+          if (cObj && cObj.defaultPhase && PHASE_META[cObj.defaultPhase]) phase = cObj.defaultPhase;
+        }
+      }
     }
+    if (!exRaw) return;
+
+    let hasSetsSpec = false;
     let count = 3, reps = 10, repRange = '', restSec = 90, ss = null, timeStr = null, note = '';
     let isUni = false, bwMode = 'none', isAutoSeq = (phase === 'cooldown');
+    let secList = [], explicitMetrics = null, dUnit = 'm', defaultDuration = '';
+
     parts.slice(1).forEach(p => {
       const srClockM = p.match(/^(\d+)\s*[x×]\s*(\d+):(\d{2})$/i);
       const srM = p.match(/^(\d+)\s*[x×]\s*(\d+(?:\s*[-–]\s*\d+)?)\s*(s|seg|m|min)?$/i);
       const ssM = p.match(/^SS[-\s]?([A-H])$/i);
-      const restMinSecM = p.match(/^(?:desc(?:anso)?\s*)?(\d+)\s*m(?:in)?\s*(\d+)\s*s(?:eg)?$/i);
-      const restM = p.match(/^(?:desc(?:anso)?\s*)?(\d+)\s*(s|seg|m|min)$/i);
+      const restMinSecM = p.match(/^(?:desc(?:anso)?\s*:?\s*)?(\d+)\s*m(?:in)?\s*(\d+)\s*s(?:eg)?$/i);
+      const restM = p.match(/^(?:desc(?:anso)?\s*:?\s*)?(\d+)\s*(s|seg|m|min)$/i);
       const noteM = p.match(/^nota\s*:\s*(.+)$/i);
+      const secM = p.match(/^(?:sec|secundarios?)\s*:\s*(.+)$/i);
+      const metM = p.match(/^m[eé]tricas?\s*:\s*(.+)$/i);
+      const metaM = p.match(/^meta\s*:\s*(.+)$/i);
+      const durM = p.match(/^dur(?:aci[oó]n)?\s*:\s*(.+)$/i);
+      const unitM = p.match(/^unidad\s*:\s*(m|km)$/i);
       const pLow = p.toLowerCase();
+
       if (srClockM) {
+        hasSetsSpec = true;
         count = parseInt(srClockM[1], 10) || 3;
         const totSec = (parseInt(srClockM[2], 10) || 0) * 60 + (parseInt(srClockM[3], 10) || 0);
         timeStr = secToFitNotesTime(Math.max(5, totSec));
         reps = null;
       } else if (srM) {
+        hasSetsSpec = true;
         count = parseInt(srM[1], 10) || 3;
         if (srM[3]) {
           const val = parseInt(srM[2], 10) || 30;
@@ -1871,11 +2531,24 @@ function parseRoutineImportText(rawText) {
         }
       } else if (ssM) {
         ss = ssM[1].toUpperCase();
+      } else if (secM) {
+        secList = secM[1].split(/[,;]/).map(x => _matchCategoryName(x)).filter(x => x && x !== cat && volMuscles.has(x));
+      } else if (metM) {
+        explicitMetrics = _parseMetricsSpec(metM[1]);
+      } else if (metaM) {
+        repRange = metaM[1].trim().replace(/\s+/g, '');
+      } else if (durM) {
+        const dRaw = durM[1].trim();
+        const dmM = dRaw.match(/^(\d+)\s*(s|seg|m|min)$/i);
+        const secVal = dmM ? (parseInt(dmM[1], 10) * (/m/i.test(dmM[2]) ? 60 : 1)) : parseSmartTimeInput(dRaw);
+        if (secVal > 0) defaultDuration = secToFitNotesTime(secVal);
+      } else if (unitM) {
+        dUnit = unitM[1].toLowerCase();
       } else if (restMinSecM) {
         restSec = (parseInt(restMinSecM[1], 10) || 0) * 60 + (parseInt(restMinSecM[2], 10) || 0);
       } else if (restM) {
-        const rv = parseInt(restM[1], 10) || 90;
-        restSec = /m/i.test(restM[2]) ? rv * 60 : rv;
+        const rv = parseInt(restM[1], 10);
+        restSec = isNaN(rv) ? 90 : (/m/i.test(restM[2]) ? rv * 60 : rv);
       } else if (noteM) {
         note = noteM[1].trim();
       } else if (/^(?:i\/d|uni|unilateral)$/.test(pLow)) {
@@ -1884,22 +2557,51 @@ function parseRoutineImportText(rawText) {
         bwMode = 'weighted';
       } else if (/^(?:asistido|asistencia)$/.test(pLow)) {
         bwMode = 'assisted';
-      } else if (/^(?:temporizador|manos\s*libres|auto|autoseq)$/.test(pLow)) {
+      } else if (/^(?:temporizador(?:\s+autom[aá]tico)?|manos\s*libres|auto|autoseq)$/.test(pLow)) {
         isAutoSeq = true;
       }
     });
 
-    if (!state.exercises[exRaw] && !queuedNewEx.has(exRaw)) {
-      queuedNewEx.add(exRaw);
-      const tCode = timeStr ? 't' : 'wr';
-      newExercises.push({
-        name: exRaw, cat, type: tCode, metrics: typeToMetrics(tCode),
-        wUnit: 'kgs', dUnit: 'm', bw: bwMode === 'weighted', bwMode, uni: isUni,
-        autoSeq: !!(timeStr && isAutoSeq),
-        sec: [], rest: restSec, defaultPhase: phase, repRange, note
-      });
+    const isStandaloneExLine = (mode === 'exercises') || (mode === 'auto' && !hasSetsSpec && (!!explicitMetrics || secList.length > 0 || !!catM));
+    const isMuscleCat = volMuscles.has(cat);
+    const cleanSec = isMuscleCat ? [...new Set(secList.filter(s => s !== cat))] : [];
+
+    let matchedName = state.exercises[exRaw] ? exRaw : null;
+    if (!matchedName) {
+      const lowEx = exRaw.toLowerCase();
+      matchedName = Object.keys(state.exercises).find(k => k.toLowerCase() === lowEx) || null;
     }
-    const exKnown = state.exercises[exRaw];
+
+    if (matchedName) {
+      if (isStandaloneExLine) {
+        if (!existingStandalone.includes(matchedName)) existingStandalone.push(matchedName);
+      } else {
+        reusedSet.add(matchedName);
+      }
+    } else if (!newExMap[exRaw]) {
+      const metricsObj = explicitMetrics || typeToMetrics((timeStr || defaultDuration) ? 't' : 'wr');
+      const tCode = metricsToLegacyType(metricsObj);
+      const exObj = {
+        name: exRaw, cat, type: tCode, metrics: metricsObj,
+        wUnit: 'kgs', dUnit, bw: bwMode === 'weighted', bwMode, uni: isUni,
+        autoSeq: !!(metricsObj.t && isAutoSeq),
+        sec: cleanSec, rest: restSec, defaultPhase: phase,
+        defaultDuration: defaultDuration || timeStr || '',
+        repRange: (metricsObj.r && isMuscleCat) ? repRange : '',
+        note
+      };
+      newExMap[exRaw] = exObj;
+      newExercises.push(exObj);
+    }
+
+    if (isStandaloneExLine) return;
+
+    if (!curRt) {
+      curRt = { id: 'rt_' + Date.now() + '_' + Math.floor(Math.random()*999), name: 'Rutina importada', archived: false, items: [] };
+      routines.push(curRt);
+    }
+    const finalName = matchedName || exRaw;
+    const exKnown = state.exercises[finalName] || newExMap[finalName];
     const useUni = exKnown ? !!exKnown.uni : isUni;
     const sets = Array.from({ length: count }, () => ({
       w: timeStr ? null : 0,
@@ -1911,16 +2613,25 @@ function parseRoutineImportText(rawText) {
       tR: (useUni && timeStr) ? timeStr : null,
       d: null, st: 'E', com: ''
     }));
-    curRt.items.push({ ex: exRaw, phase, rest: restSec, ss, sets });
+    curRt.items.push({ ex: finalName, phase, rest: restSec, ss, sets });
   });
 
-  return { routines: routines.filter(r => r.items.length > 0), newExercises };
+  return {
+    routines: routines.filter(r => r.items.length > 0),
+    newExercises,
+    reusedNames: Array.from(reusedSet),
+    existingStandalone
+  };
 }
 
 function executeImportRoutine() {
   const txt = document.getElementById('rtImportBox')?.value || '';
   const { routines, newExercises } = parseRoutineImportText(txt);
-  if (!routines.length) { showToast('No se detectó ninguna rutina válida'); return; }
+  if (!routines.length && !newExercises.length) {
+    showToast('No se detectó ninguna rutina ni ejercicio nuevo');
+    return;
+  }
+  const now = Date.now();
   let createdEx = 0;
   newExercises.forEach(ex => {
     if (ex.name && !state.exercises[ex.name]) {
@@ -1929,24 +2640,43 @@ function executeImportRoutine() {
         metrics: ex.metrics || typeToMetrics(ex.type || 'wr'),
         autoSeq: !!ex.autoSeq,
         wUnit: 'kgs',
-        updatedAt: Date.now()
+        updatedAt: now
       };
       clearDeletion('exercises', ex.name);
       createdEx++;
     }
   });
-  routines.forEach(rt => {
-    rt.updatedAt = Date.now();
+
+  const archMode = document.getElementById('rtImportArchiveMode')?.value || 'none';
+  let archivedCnt = 0;
+  if (routines.length && archMode !== 'none') {
+    const newNamesLow = new Set(routines.map(r => r.name.trim().toLowerCase()));
+    state.routines.forEach(r => {
+      if (r.archived) return;
+      if (archMode === 'all' || (archMode === 'matching' && newNamesLow.has(r.name.trim().toLowerCase()))) {
+        r.archived = true;
+        r.updatedAt = now;
+        archivedCnt++;
+      }
+    });
+  }
+
+  routines.forEach((rt, i) => {
+    rt.updatedAt = now + i;
     clearDeletion('routines', rt.id);
     state.routines.unshift(rt);
   });
   persistState();
   closeModal();
   renderAll();
-  showToast(`✓ ${routines.length} rutina${routines.length>1?'s':''} importada${routines.length>1?'s':''}${createdEx ? ` (+${createdEx} ${createdEx===1?'ejercicio nuevo':'ejercicios nuevos'})` : ''}`);
+  const parts = [];
+  if (routines.length) parts.push(`${routines.length} rutina${routines.length>1?'s':''}`);
+  if (createdEx) parts.push(`+${createdEx} ejercicio${createdEx>1?'s':''}`);
+  if (archivedCnt) parts.push(`${archivedCnt} archivada${archivedCnt>1?'s':''}`);
+  showToast(`✓ Importado: ${parts.join(' · ')}`);
 }
 
-/* -------------------- Editable Categories (Muscle Groups & Activities) Manager (v2.10) -------------------- */
+/* -------------------- Editable Categories (Muscle Groups & Activities) Manager (v2.21) -------------------- */
 let _catDraft = null;
 
 function openCategoryEditorModal(idx) {
@@ -1954,23 +2684,32 @@ function openCategoryEditorModal(idx) {
   const orig = idx != null ? cats[idx] : null;
   _catDraft = orig
     ? { idx, origName: orig.name, name: orig.name, color: orig.color || '#3b82f6', countVolume: !!orig.countVolume, defaultPhase: orig.defaultPhase || 'main' }
-    : { idx: null, origName: null, name: '', color: '#38bdf8', countVolume: false, defaultPhase: 'sport' };
+    : { idx: null, origName: null, name: '', color: '#38bdf8', countVolume: true, defaultPhase: 'main' };
+  renderCategoryEditorModal();
+}
+
+function setCatDraftKind(isMuscle) {
+  _catDraft.countVolume = !!isMuscle;
+  if (_catDraft.idx == null) {
+    _catDraft.defaultPhase = isMuscle ? 'main' : 'sport';
+  }
   renderCategoryEditorModal();
 }
 
 function renderCategoryEditorModal() {
   const d = _catDraft;
-  openModal(d.idx != null ? `Editar · ${d.origName}` : '+ Nueva categoría / actividad', `
+  const isEdit = d.idx != null;
+  openModal(isEdit ? `Editar · ${d.origName}` : '+ Nueva categoría', `
     <div style="margin-bottom:10px">
       <div class="field-lbl" style="margin-bottom:4px">Nombre</div>
       <input type="text" style="width:100%" value="${esc(d.name)}" placeholder="Ej: Natación, Escalada, Cardio, Aductores..." oninput="_catDraft.name=this.value" />
     </div>
     <div class="field-row">
-      <div>
-        <div class="field-lbl">Grupo muscular (cuenta en Músculos)</div>
-        <div class="field-help">Activado = grupo muscular · Desactivado = actividad</div>
+      <div class="field-lbl">Tipo</div>
+      <div class="seg-inline">
+        <button class="seg-in-btn ${d.countVolume?'active':''}" onclick="setCatDraftKind(true)">Grupo muscular</button>
+        <button class="seg-in-btn ${!d.countVolume?'active':''}" onclick="setCatDraftKind(false)">Actividad</button>
       </div>
-      <button class="switch ${d.countVolume?'on':''}" onclick="_catDraft.countVolume=!_catDraft.countVolume;renderCategoryEditorModal();"></button>
     </div>
     <div class="field-row">
       <div class="field-lbl">Sección por defecto</div>
@@ -1985,11 +2724,11 @@ function renderCategoryEditorModal() {
         <input type="color" value="${esc(d.color)}" style="width:32px;height:28px;padding:1px;border-radius:6px" onchange="_catDraft.color=this.value;renderCategoryEditorModal();" title="Color personalizado" />
       </div>
     </div>
-    <div style="display:flex;gap:8px;margin-top:12px">
-      <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
+    <div style="display:flex;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
+      ${isEdit ? `<button class="chip-btn red" onclick="openDeleteCategoryModal(${d.idx})">${svgIcon('trash', 14)} Eliminar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
       <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveCategoryDraft()">Guardar ✓</button>
     </div>
-  `, { key: 'catEditor', icon: d.idx != null ? 'edit' : null, reopen: () => renderCategoryEditorModal() });
+  `, { key: 'catEditor', icon: isEdit ? 'edit' : null, reopen: () => renderCategoryEditorModal() });
 }
 
 function saveCategoryDraft() {
@@ -2000,12 +2739,13 @@ function saveCategoryDraft() {
   const conflict = state.categories.findIndex((c, i) => c.name.toLowerCase() === newName.toLowerCase() && i !== d.idx);
   if (conflict >= 0) { showToast(`Ya existe la categoría "${newName}"`); return; }
 
+  const now = Date.now();
   const entry = {
     name: newName,
     color: d.color || '#64748b',
     countVolume: !!d.countVolume,
     defaultPhase: PHASE_META[d.defaultPhase] ? d.defaultPhase : 'main',
-    updatedAt: Date.now()
+    updatedAt: now
   };
   clearDeletion('categories', newName);
 
@@ -2015,12 +2755,18 @@ function saveCategoryDraft() {
     if (oldName && oldName !== newName) {
       recordDeletion('categories', oldName);
       Object.values(state.exercises).forEach(ex => {
-        if (ex.cat === oldName) ex.cat = newName;
-        if (Array.isArray(ex.sec)) ex.sec = ex.sec.map(sm => sm === oldName ? newName : sm);
+        let exChanged = false;
+        if (ex.cat === oldName) { ex.cat = newName; exChanged = true; }
+        if (Array.isArray(ex.sec) && ex.sec.includes(oldName)) {
+          ex.sec = [...new Set(ex.sec.map(sm => sm === oldName ? newName : sm).filter(sm => sm !== ex.cat))];
+          exChanged = true;
+        }
+        if (exChanged) ex.updatedAt = now;
       });
       if (state.settings.volumeTargets && state.settings.volumeTargets[oldName] != null) {
         state.settings.volumeTargets[newName] = state.settings.volumeTargets[oldName];
         delete state.settings.volumeTargets[oldName];
+        markSettingsUpdated();
       }
       if (libraryCat === oldName) libraryCat = newName;
     }
@@ -2061,7 +2807,7 @@ function openDeleteCategoryModal(idx) {
       ${others.map(c => `<option value="${esc(c.name)}">${esc(c.name)}</option>`).join('')}
     </select>
     <div style="display:flex;gap:8px">
-      <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
+      <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="modalGoBack()">Cancelar</button>
       <button class="chip-btn red" style="flex:2;justify-content:center;padding:10px" onclick="executeDeleteCategory(${idx}, document.getElementById('delCatReassign').value)">Mover y eliminar</button>
     </div>
   `, { icon: 'trash' });
@@ -2071,11 +2817,30 @@ function executeDeleteCategory(idx, moveToName) {
   const cats = state.categories;
   const removed = cats[idx];
   if (!removed) return;
+  const now = Date.now();
+  const moveIsMuscle = moveToName ? isVolumeCategory(moveToName) : false;
   Object.values(state.exercises).forEach(ex => {
-    if (ex.cat === removed.name && moveToName) ex.cat = moveToName;
-    if (Array.isArray(ex.sec)) ex.sec = ex.sec.filter(sm => sm !== removed.name);
+    let exChanged = false;
+    if (ex.cat === removed.name && moveToName) {
+      ex.cat = moveToName;
+      exChanged = true;
+      if (!moveIsMuscle && Array.isArray(ex.sec) && ex.sec.length) {
+        ex.sec = [];
+      }
+    }
+    if (Array.isArray(ex.sec)) {
+      const nextSec = ex.sec.filter(sm => sm !== removed.name && sm !== ex.cat);
+      if (nextSec.length !== ex.sec.length) {
+        ex.sec = nextSec;
+        exChanged = true;
+      }
+    }
+    if (exChanged) ex.updatedAt = now;
   });
-  if (state.settings.volumeTargets) delete state.settings.volumeTargets[removed.name];
+  if (state.settings.volumeTargets && state.settings.volumeTargets[removed.name] != null) {
+    delete state.settings.volumeTargets[removed.name];
+    markSettingsUpdated();
+  }
   if (libraryCat === removed.name) libraryCat = 'Todas';
   recordDeletion('categories', removed.name);
   cats.splice(idx, 1);

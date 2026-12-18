@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fitnotes-plus-v2-20-1';
+const CACHE_NAME = 'fitnotes-plus-v2-21-0';
 const ASSETS = [
   './',
   './index.html',

@@ -1,4 +1,4 @@
-/* FitNotes+ v2.20.1 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.21.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -11,8 +11,11 @@ const SCHEMA_VERSION = 2;
 const LS_META_KEY = 'fitnotes_plus_meta_v2';
 const LS_APPEARANCE_KEY = 'fitnotes_plus_appearance_v1';
 const IDB_NAME = 'FitNotesPlusDB';
+const IDB_DB_VERSION = 2;
 const IDB_STORE = 'state';
+const IDB_DAYS_STORE = 'workout_days';
 const IDB_KEY = 'main';
+const IDB_META_KEY = 'meta';
 const IDB_BACKUP_KEY = 'backup_prev';
 
 // Categorías por defecto (versión limpia: 11 grupos musculares + Movilidad + Estiramiento; todas editables)
@@ -123,7 +126,6 @@ const ICON_DEFS = {
   display:         { c: 'var(--amber)', p: '<circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="3" x2="12" y2="5.2"/><line x1="12" y1="18.8" x2="12" y2="21"/><line x1="3" y1="12" x2="5.2" y2="12"/><line x1="18.8" y1="12" x2="21" y2="12"/><line x1="5.6" y1="5.6" x2="7.2" y2="7.2"/><line x1="16.8" y1="16.8" x2="18.4" y2="18.4"/><line x1="18.4" y1="5.6" x2="16.8" y2="7.2"/><line x1="7.2" y1="16.8" x2="5.6" y2="18.4"/>' },
   device:          { c: 'var(--muted)', p: '<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.2" fill="currentColor" fill-opacity="0.2"/><line x1="10.5" y1="17.8" x2="13.5" y2="17.8"/>' },
   changelog:       { c: 'var(--muted)', p: '<rect x="4" y="3.5" width="16" height="17" rx="2" fill="currentColor" fill-opacity="0.2"/><line x1="8" y1="8.5" x2="16" y2="8.5"/><line x1="8" y1="12.5" x2="16" y2="12.5"/><line x1="8" y1="16.5" x2="13" y2="16.5"/>' },
-  folder:          { c: 'var(--blue)', p: '<path d="M3 7a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" fill="currentColor" fill-opacity="0.2"/>' },
   upload:          { c: 'var(--green)', p: '<path d="M12 16V4"/><polyline points="7 9 12 4 17 9"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
   download:        { c: 'var(--blue)', p: '<path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
   warn:            { c: 'var(--amber)', p: '<path d="M10.3 3.9 2.2 17.8A2 2 0 0 0 3.9 20.8h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="9.5" x2="12" y2="13.8"/><circle cx="12" cy="17.1" r="1.05" fill="currentColor" stroke="none"/>' }
@@ -179,13 +181,21 @@ let state = null;
 let currentTab = 'workout';
 let calPreviewDate = null;
 let calLegendOpen = false;
-let settingsSub = 'prefs';
+let settingsSub = 'training';
 let progressRange = '3M';
 let bodyRange = '3M';
+let bodyChartMetric = 'weight';
+let bodyShowAllList = false;
+let diagMonths = 3;
 let progressChartMetric = 'auto';
 let progressShowAllHist = false;
 let histModalShowAll = false;
-let _lastMoveBlockTs = 0;
+let libraryExSort = 'az';
+let libraryExShowAll = false;
+let libraryShowArchived = false;
+let _importHistMonths = 3;
+let _inlineCardPanel = null;
+let _progShowAll = false;
 const _nowInit = new Date();
 let currentDate = `${_nowInit.getFullYear()}-${String(_nowInit.getMonth()+1).padStart(2,'0')}-${String(_nowInit.getDate()).padStart(2,'0')}`;
 let calYear = _nowInit.getFullYear(), calMonth = _nowInit.getMonth();
@@ -273,13 +283,28 @@ let driveTokenExp = 0;
 let driveSyncBusy = false;
 let gisLoaded = false;
 
-/* -------------------- IndexedDB Persistence -------------------- */
+/* -------------------- IndexedDB Incremental Persistence (v2.21) -------------------- */
+let _dirtyWorkoutDates = new Set();
+let _fullWorkoutsDirty = false;
+let _idbKnownDates = new Set();
+
+function markWorkoutDateDirty(dt) {
+  if (dt) _dirtyWorkoutDates.add(dt);
+}
+function markAllWorkoutsDirty() {
+  _fullWorkoutsDirty = true;
+}
+
 function openIDB() {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(IDB_NAME, 1);
+    const req = indexedDB.open(IDB_NAME, IDB_DB_VERSION);
     req.onupgradeneeded = () => {
-      if (!req.result.objectStoreNames.contains(IDB_STORE)) {
-        req.result.createObjectStore(IDB_STORE);
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE);
+      }
+      if (!db.objectStoreNames.contains(IDB_DAYS_STORE)) {
+        db.createObjectStore(IDB_DAYS_STORE);
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -297,13 +322,110 @@ async function idbGet(key) {
   });
 }
 
+async function idbLoadState() {
+  const db = await openIDB();
+  const meta = await new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readonly');
+    const req = tx.objectStore(IDB_STORE).get(IDB_META_KEY);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+  if (meta && meta._splitDays && meta.exercises && meta.schemaVersion && db.objectStoreNames.contains(IDB_DAYS_STORE)) {
+    const workouts = await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_DAYS_STORE, 'readonly');
+      const store = tx.objectStore(IDB_DAYS_STORE);
+      const out = {};
+      const curReq = store.openCursor();
+      curReq.onsuccess = (ev) => {
+        const cur = ev.target.result;
+        if (cur) {
+          out[cur.key] = cur.value;
+          cur.continue();
+        } else {
+          resolve(out);
+        }
+      };
+      curReq.onerror = () => reject(curReq.error);
+    });
+    const rebuilt = { ...meta, workouts };
+    delete rebuilt._splitDays;
+    _idbKnownDates = new Set(Object.keys(workouts));
+    _dirtyWorkoutDates.clear();
+    _fullWorkoutsDirty = false;
+    return rebuilt;
+  }
+  const legacy = await idbGet(IDB_KEY);
+  if (isValidStateObject(legacy)) {
+    _idbKnownDates = new Set();
+    _fullWorkoutsDirty = true;
+    return legacy;
+  }
+  return null;
+}
+
 function isValidStateObject(st) {
   return !!(st && typeof st === 'object' && st.exercises && typeof st.exercises === 'object' && st.workouts && typeof st.workouts === 'object' && st.schemaVersion);
 }
 
-async function idbSet(key, val) {
-  if (key === IDB_KEY && !isValidStateObject(val)) {
+async function idbSaveStateIncremental(st, forceFull = false) {
+  if (!isValidStateObject(st)) {
     throw new Error('Blocked invalid state write to IndexedDB');
+  }
+  const db = await openIDB();
+  const useFull = forceFull || _fullWorkoutsDirty || !db.objectStoreNames.contains(IDB_DAYS_STORE);
+  const meta = { ...st, _splitDays: true };
+  delete meta.workouts;
+
+  const curKeys = Object.keys(st.workouts || {});
+  const curKeySet = new Set(curKeys);
+  const datesToWrite = new Set();
+  const datesToDelete = new Set();
+
+  if (useFull) {
+    curKeys.forEach(dt => datesToWrite.add(dt));
+    _idbKnownDates.forEach(dt => { if (!curKeySet.has(dt)) datesToDelete.add(dt); });
+  } else {
+    _dirtyWorkoutDates.forEach(dt => {
+      if (curKeySet.has(dt)) datesToWrite.add(dt);
+      else datesToDelete.add(dt);
+    });
+    if (typeof currentDate === 'string' && currentDate) {
+      if (curKeySet.has(currentDate)) datesToWrite.add(currentDate);
+      else if (_idbKnownDates.has(currentDate)) datesToDelete.add(currentDate);
+    }
+    curKeys.forEach(dt => { if (!_idbKnownDates.has(dt)) datesToWrite.add(dt); });
+    _idbKnownDates.forEach(dt => { if (!curKeySet.has(dt)) datesToDelete.add(dt); });
+  }
+
+  return new Promise((resolve, reject) => {
+    const stores = db.objectStoreNames.contains(IDB_DAYS_STORE) ? [IDB_STORE, IDB_DAYS_STORE] : [IDB_STORE];
+    const tx = db.transaction(stores, 'readwrite');
+    if (stores.length === 2) {
+      tx.objectStore(IDB_STORE).put(meta, IDB_META_KEY);
+      const dayStore = tx.objectStore(IDB_DAYS_STORE);
+      if (useFull) {
+        dayStore.clear();
+        curKeys.forEach(dt => dayStore.put(st.workouts[dt], dt));
+      } else {
+        datesToWrite.forEach(dt => dayStore.put(st.workouts[dt], dt));
+        datesToDelete.forEach(dt => dayStore.delete(dt));
+      }
+    } else {
+      tx.objectStore(IDB_STORE).put(st, IDB_KEY);
+    }
+    tx.oncomplete = () => {
+      _idbKnownDates = curKeySet;
+      _dirtyWorkoutDates.clear();
+      _fullWorkoutsDirty = false;
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbSet(key, val) {
+  if (key === IDB_KEY) {
+    return idbSaveStateIncremental(val, true);
   }
   const db = await openIDB();
   return new Promise((resolve, reject) => {
@@ -605,12 +727,14 @@ async function flushPersist() {
   clearTimeout(saveDebounce);
   if (!state) return;
   try {
-    await idbSet(IDB_KEY, state);
+    await idbSaveStateIncremental(state, false);
     saveLocalMeta();
   } catch (e) { console.error('Flush save error', e); }
 }
-function persistState(triggerDrive = true) {
+function persistState(triggerDrive = true, opts = null) {
   state.updatedAt = Date.now();
+  if (opts && opts.date) markWorkoutDateDirty(opts.date);
+  if (opts && opts.full) markAllWorkoutsDirty();
   if (triggerDrive) {
     hasDrivePendingChanges = true;
     updateSyncBadge();
@@ -618,7 +742,7 @@ function persistState(triggerDrive = true) {
   clearTimeout(saveDebounce);
   saveDebounce = setTimeout(async () => {
     try {
-      await idbSet(IDB_KEY, state);
+      await idbSaveStateIncremental(state, false);
       saveLocalMeta();
     } catch (e) {
       console.error('Save error', e);
@@ -1067,6 +1191,18 @@ function recalculateExercisePRs(exName, st = state) {
   const cfg = st.exercises?.[exName];
   if (!cfg) return;
   const m = getExMetrics(cfg);
+  const bwMode = getExBwMode(cfg);
+  const refBw = Number(st?.settings?.bodyweightKg) || 70;
+  const getPrLoad = (setObj) => {
+    const rawW = Number(setObj?.w) || 0;
+    if (bwMode === 'weighted') return refBw + rawW;
+    if (bwMode === 'assisted') return Math.max(0, refBw - rawW);
+    return rawW;
+  };
+  const getPrSec = (setObj) => {
+    if (cfg.uni) return Math.max(parseTimeToSec(setObj?.tL), parseTimeToSec(setObj?.tR), parseTimeToSec(setObj?.t));
+    return parseTimeToSec(setObj?.t);
+  };
   const dates = Object.keys(st.workouts).sort();
 
   let priorDays = 0;
@@ -1091,7 +1227,7 @@ function recalculateExercisePRs(exName, st = state) {
         let prTag = '';
         if (isMain && hadPriorDay) {
           if (m.w) {
-            const curLoad = getEffectiveLoad(s, cfg, dt, st);
+            const curLoad = getPrLoad(s);
             const curReps = Number(s.r) || 0;
             const curE1rm = (curReps > 0 && curReps <= EPLEY_MAX_REPS) ? curLoad * (1 + curReps / 30) : 0;
             let bestRepsAtLoad = 0;
@@ -1107,7 +1243,7 @@ function recalculateExercisePRs(exName, st = state) {
             const curReps = Number(s.r) || 0;
             if (curReps > bestReps && bestReps > 0) prTag = 'Reps';
           } else if (m.t) {
-            const curSec = parseTimeToSec(cfg.uni ? (s.tL || s.t) : s.t);
+            const curSec = getPrSec(s);
             if (curSec > bestSec && bestSec > 0) prTag = 'Tiempo';
           }
         }
@@ -1115,7 +1251,7 @@ function recalculateExercisePRs(exName, st = state) {
         else delete s.pr;
 
         if (m.w) {
-          const pl = getEffectiveLoad(s, cfg, dt, st);
+          const pl = getPrLoad(s);
           const pr = Number(s.r) || 0;
           if (pl > bestLoad) bestLoad = pl;
           if (pr > 0 && pr <= EPLEY_MAX_REPS) {
@@ -1127,7 +1263,7 @@ function recalculateExercisePRs(exName, st = state) {
           const pr = Number(s.r) || 0;
           if (pr > bestReps) bestReps = pr;
         } else if (m.t) {
-          const psec = parseTimeToSec(cfg.uni ? (s.tL || s.t) : s.t);
+          const psec = getPrSec(s);
           if (psec > bestSec) bestSec = psec;
         }
       });
@@ -1405,6 +1541,52 @@ function formatSetBrief(s, exCfg, opts = {}) {
   return parts.join(' · ') || '0';
 }
 
+/* -------------------- Clipboard & Scroll Preservation Helpers (v2.21) -------------------- */
+function fallbackCopyText(text, okMsg = 'Copiado ✓', modalTitle = 'Copiar texto') {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = String(text || '');
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    if (ok) { showToast(okMsg); return; }
+  } catch (e) {}
+  openModal(modalTitle, `<textarea rows="12" style="width:100%;font-size:12px" onfocus="this.select()">${esc(text)}</textarea>`, { icon: 'copy' });
+}
+
+function copyTextToClipboard(text, okMsg = 'Copiado ✓', modalTitle = 'Copiar texto') {
+  const str = String(text || '');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(str)
+      .then(() => showToast(okMsg))
+      .catch(() => fallbackCopyText(str, okMsg, modalTitle));
+  } else {
+    fallbackCopyText(str, okMsg, modalTitle);
+  }
+}
+
+function captureHScrolls(root) {
+  const map = {};
+  if (!root) return map;
+  root.querySelectorAll('[data-keep-hscroll], #libCatStrip, .vol-chart-chips, .metric-pill-bar, #progCatStrip, #addExCatStrip, #pendDateStrip').forEach((el, idx) => {
+    const k = el.id || el.dataset.keepHscroll || (el.className + '_' + idx);
+    map[k] = el.scrollLeft || 0;
+  });
+  return map;
+}
+
+function restoreHScrolls(root, map) {
+  if (!root || !map) return;
+  root.querySelectorAll('[data-keep-hscroll], #libCatStrip, .vol-chart-chips, .metric-pill-bar, #progCatStrip, #addExCatStrip, #pendDateStrip').forEach((el, idx) => {
+    const k = el.id || el.dataset.keepHscroll || (el.className + '_' + idx);
+    if (map[k] != null && map[k] > 0) el.scrollLeft = map[k];
+  });
+}
+
 /* -------------------- Navigation, Modal Stack (←) & Custom OLED Dialogs -------------------- */
 function applyAppearance() {
   const mode = state?.settings?.themeMode || 'dark';
@@ -1453,8 +1635,6 @@ function switchTab(tab) {
   document.getElementById('view-' + tab).classList.add('active');
   document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.getElementById('workoutDateControls').style.display = tab === 'workout' ? 'block' : 'none';
-  const _tb = document.querySelector('.topbar');
-  if (_tb && tab !== 'workout') _tb.classList.remove('compact-scroll');
   syncTopbarTimerClass();
   if (tab === 'calendar') calPreviewDate = currentDate;
   renderAll();
@@ -1701,7 +1881,7 @@ function renderAll() {
 async function boot() {
   let recoveredFromBackup = false;
   try {
-    const saved = await idbGet(IDB_KEY);
+    const saved = await idbLoadState();
     if (isValidStateObject(saved)) {
       state = migrateState(saved);
       try {
@@ -1710,10 +1890,15 @@ async function boot() {
           saveSafetyBackup(state);
         }
       } catch (bkErr) {}
-      if (!state.settings._v218PrCleaned) {
+      let needBootSave = _fullWorkoutsDirty;
+      if (!state.settings._v218PrCleaned || !state.settings._v221PrCleaned) {
         recalculateAllExercisePRs(state);
         state.settings._v218PrCleaned = true;
-        await idbSet(IDB_KEY, state);
+        state.settings._v221PrCleaned = true;
+        needBootSave = true;
+      }
+      if (needBootSave) {
+        await idbSaveStateIncremental(state, true);
         saveLocalMeta();
       }
     } else {
@@ -1807,53 +1992,6 @@ async function boot() {
     }
   });
 
-  let _lastWinY = window.scrollY || 0;
-  let _scrollDirAcc = 0;
-  let _topbarToggleLockUntil = 0;
-  window.addEventListener('scroll', () => {
-    const topbar = document.querySelector('.topbar');
-    if (!topbar) return;
-    syncTopbarTimerClass();
-    const y = Math.max(0, window.scrollY || 0);
-    const now = Date.now();
-    const isWorkout = currentTab === 'workout' && !document.getElementById('oledSleep')?.classList.contains('active');
-    if (!isWorkout) {
-      topbar.classList.remove('compact-scroll');
-      _scrollDirAcc = 0;
-      _lastWinY = y;
-      return;
-    }
-    if (now < _topbarToggleLockUntil) {
-      _lastWinY = y;
-      return;
-    }
-    const isCompact = topbar.classList.contains('compact-scroll');
-    if (y <= 24) {
-      if (isCompact) {
-        topbar.classList.remove('compact-scroll');
-        _topbarToggleLockUntil = now + 340;
-      }
-      _scrollDirAcc = 0;
-      _lastWinY = y;
-      return;
-    }
-    const dy = y - _lastWinY;
-    _lastWinY = y;
-    if (Math.abs(dy) < 1) return;
-    if ((dy > 0 && _scrollDirAcc < 0) || (dy < 0 && _scrollDirAcc > 0)) _scrollDirAcc = dy;
-    else _scrollDirAcc += dy;
-
-    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-    if (!isCompact && _scrollDirAcc > 48 && y > 110 && maxScroll >= 180) {
-      topbar.classList.add('compact-scroll');
-      _topbarToggleLockUntil = now + 360;
-      _scrollDirAcc = 0;
-    } else if (isCompact && _scrollDirAcc < -36) {
-      topbar.classList.remove('compact-scroll');
-      _topbarToggleLockUntil = now + 360;
-      _scrollDirAcc = 0;
-    }
-  }, { passive: true });
 }
 
 function syncTopbarTimerClass() {

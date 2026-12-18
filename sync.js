@@ -1,102 +1,94 @@
-/* FitNotes+ v2.20.1 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.21.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
   const s = state.settings;
+  if (!['training', 'device', 'data'].includes(settingsSub)) settingsSub = 'training';
   const totalDays = Object.keys(state.workouts).length;
   let totalSets = 0, doneSets = 0;
   Object.values(state.workouts).forEach(bs => bs.forEach(b => b.sets.forEach(st => { totalSets++; if (st.done) doneSets++; })));
 
   let body = '';
-  if (settingsSub === 'prefs') {
+  if (settingsSub === 'training') {
     body = `
-      <div class="desktop-grid">
-        <div class="card">
-          <div class="card-title"><span class="card-title-l">${svgIcon('dumbbell', 16)} Sesión y descansos</span></div>
-          <div class="field-row">
-            <div style="display:flex;align-items:center;gap:6px">
-              <div class="field-lbl">Escala de esfuerzo</div>
-              <button class="help-q-btn" onclick="openEffortHelpModal()" title="Diferencia entre RIR y RPE">?</button>
-            </div>
-            <select onchange="state.settings.effortMode=this.value;markSettingsUpdated();persistState();renderWorkoutView();">
-              <option value="RIR" ${s.effortMode==='RIR'?'selected':''}>RIR</option>
-              <option value="RPE" ${s.effortMode==='RPE'?'selected':''}>RPE</option>
-            </select>
+      <div class="card">
+        <div class="card-title"><span class="card-title-l">${svgIcon('dumbbell', 16)} Sesión y descansos</span></div>
+        <div class="field-row">
+          <div style="display:flex;align-items:center;gap:6px">
+            <div class="field-lbl">Escala de esfuerzo</div>
+            <button class="help-q-btn" onclick="openEffortHelpModal()" title="Diferencia entre RIR y RPE">?</button>
           </div>
-          <div class="field-row">
-            <div class="field-lbl">Tope de sesión (min · 0 = sin tope)</div>
-            <input type="number" class="num-in" value="${s.sessionLimitMin || 0}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';markSettingsUpdated();persistState();tickSessionClock();" />
-          </div>
-          <div class="field-row">
-            <div class="field-lbl">Descanso por defecto (seg)</div>
-            <input type="number" class="num-in" value="${s.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);markSettingsUpdated();persistState();" />
-          </div>
-          <div class="field-row">
-            <div class="field-lbl">Aviso extra al pasarse (seg)</div>
-            <input type="number" class="num-in" value="${s.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);markSettingsUpdated();persistState();" />
-          </div>
-          <div class="field-row">
-            <div class="field-lbl">Preparación temporizador (seg)</div>
-            <input type="number" class="num-in" value="${s.exPrepSec ?? 5}" onchange="state.settings.exPrepSec=Math.max(0,+this.value||0);markSettingsUpdated();persistState();" />
-          </div>
-          <div class="field-row">
-            <div class="field-lbl">Cambio de lado unilateral (seg)</div>
-            <input type="number" class="num-in" value="${s.uniSwitchSec ?? 5}" onchange="state.settings.uniSwitchSec=Math.max(0,+this.value||0);markSettingsUpdated();persistState();" />
-          </div>
-          <div class="field-row">
-            <div class="field-lbl">Dividir en secciones</div>
-            <button class="switch ${s.groupWarmupStretch?'on':''}" onclick="state.settings.groupWarmupStretch=!state.settings.groupWarmupStretch;markSettingsUpdated();persistState();renderSettingsView();renderWorkoutView();"></button>
-          </div>
-          <div class="field-row">
-            <div class="field-lbl">Encadenar descanso tras temporizador</div>
-            <button class="switch ${s.chainRestAfterExTimer?'on':''}" onclick="state.settings.chainRestAfterExTimer=!state.settings.chainRestAfterExTimer;markSettingsUpdated();persistState();renderSettingsView();"></button>
+          <select onchange="state.settings.effortMode=this.value;markSettingsUpdated();persistState();renderWorkoutView();">
+            <option value="RIR" ${s.effortMode==='RIR'?'selected':''}>RIR</option>
+            <option value="RPE" ${s.effortMode==='RPE'?'selected':''}>RPE</option>
+          </select>
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Tope de sesión (min · 0 = sin tope)</div>
+          <input type="number" class="num-in" value="${s.sessionLimitMin || 0}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';markSettingsUpdated();persistState();tickSessionClock();" />
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Descanso por defecto (seg)</div>
+          <input type="number" class="num-in" value="${s.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);markSettingsUpdated();persistState();" />
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Aviso extra al pasarse (seg)</div>
+          <input type="number" class="num-in" value="${s.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);markSettingsUpdated();persistState();" />
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Preparación temporizador (seg)</div>
+          <input type="number" class="num-in" value="${s.exPrepSec ?? 5}" onchange="state.settings.exPrepSec=Math.max(0,+this.value||0);markSettingsUpdated();persistState();" />
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Cambio de lado unilateral (seg)</div>
+          <input type="number" class="num-in" value="${s.uniSwitchSec ?? 5}" onchange="state.settings.uniSwitchSec=Math.max(0,+this.value||0);markSettingsUpdated();persistState();" />
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Dividir en secciones</div>
+          <button class="switch ${s.groupWarmupStretch?'on':''}" onclick="state.settings.groupWarmupStretch=!state.settings.groupWarmupStretch;markSettingsUpdated();persistState();renderSettingsView();renderWorkoutView();"></button>
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Encadenar descanso tras temporizador</div>
+          <button class="switch ${s.chainRestAfterExTimer?'on':''}" onclick="state.settings.chainRestAfterExTimer=!state.settings.chainRestAfterExTimer;markSettingsUpdated();persistState();renderSettingsView();"></button>
+        </div>
+      </div>
+    `;
+  } else if (settingsSub === 'device') {
+    body = `
+      <div class="card">
+        <div class="card-title"><span class="card-title-l">${svgIcon('display', 16)} Pantalla y alertas</span></div>
+        <div class="field-row">
+          <div class="field-lbl">Tema de la app</div>
+          <div class="seg-inline">
+            <button class="seg-in-btn ${(s.themeMode||'dark')==='dark'?'active':''}" onclick="setThemeMode('dark')">Oscuro</button>
+            <button class="seg-in-btn ${s.themeMode==='light'?'active':''}" onclick="setThemeMode('light')">Claro</button>
+            <button class="seg-in-btn ${s.themeMode==='auto'?'active':''}" onclick="setThemeMode('auto')">Auto</button>
           </div>
         </div>
-
-        <div class="card">
-          <div class="card-title"><span class="card-title-l">${svgIcon('display', 16)} Pantalla y alertas</span></div>
-          <div class="field-row">
-            <div>
-              <div class="field-lbl">Tema de la app</div>
-              <div class="field-help">Modo entrenamiento se mantiene en negro OLED</div>
-            </div>
-            <div class="seg-inline">
-              <button class="seg-in-btn ${(s.themeMode||'dark')==='dark'?'active':''}" onclick="setThemeMode('dark')">Oscuro</button>
-              <button class="seg-in-btn ${s.themeMode==='light'?'active':''}" onclick="setThemeMode('light')">Claro</button>
-              <button class="seg-in-btn ${s.themeMode==='auto'?'active':''}" onclick="setThemeMode('auto')">Auto</button>
-            </div>
+        <div class="field-row">
+          <div class="field-lbl">Contraste de texto</div>
+          <div class="seg-inline">
+            <button class="seg-in-btn ${s.contrastLevel==='soft'?'active':''}" onclick="setContrastLevel('soft')">Suave</button>
+            <button class="seg-in-btn ${(s.contrastLevel||'normal')==='normal'?'active':''}" onclick="setContrastLevel('normal')">Normal</button>
+            <button class="seg-in-btn ${s.contrastLevel==='high'?'active':''}" onclick="setContrastLevel('high')">Alto</button>
           </div>
-          <div class="field-row">
-            <div>
-              <div class="field-lbl">Contraste de texto</div>
-              <div class="field-help">Suavizá o intensificá la lectura en ambos temas</div>
-            </div>
-            <div class="seg-inline">
-              <button class="seg-in-btn ${s.contrastLevel==='soft'?'active':''}" onclick="setContrastLevel('soft')">Suave</button>
-              <button class="seg-in-btn ${(s.contrastLevel||'normal')==='normal'?'active':''}" onclick="setContrastLevel('normal')">Normal</button>
-              <button class="seg-in-btn ${s.contrastLevel==='high'?'active':''}" onclick="setContrastLevel('high')">Alto</button>
-            </div>
-          </div>
-          <div class="field-row">
-            <div class="field-lbl">Mantener pantalla encendida</div>
-            <button class="switch ${s.wakeLockEnabled?'on':''}" onclick="toggleWakeLock();renderSettingsView();"></button>
-          </div>
-          <div class="field-row">
-            <div class="field-lbl">Atenuación de pantalla (<span id="dimPctVal">${Math.round(s.oledDimOpacity*100)}%</span>)</div>
-            <input type="range" min="0" max="0.72" step="0.01" value="${s.oledDimOpacity}" style="width:128px"
-              oninput="state.settings.oledDimOpacity=+this.value;const lbl=document.getElementById('dimPctVal');if(lbl)lbl.textContent=Math.round(this.value*100)+'%';applyWakeLock();persistState(false);" />
-          </div>
-          <div class="field-row">
-            <div class="field-lbl">Sonido y vibración</div>
-            <button class="switch ${s.soundEnabled?'on':''}" onclick="state.settings.soundEnabled=!state.settings.soundEnabled;state.settings.vibrateEnabled=state.settings.soundEnabled;persistState(false);renderSettingsView();"></button>
-          </div>
-          <div class="field-row">
-            <div>
-              <div class="field-lbl">Aviso de descanso en otra app</div>
-              <div class="field-help">Notificación al llegar a 0:00 si cambiás de pantalla</div>
-            </div>
-            <button class="switch ${s.restNotifyEnabled?'on':''}" onclick="toggleRestBackgroundNotify();renderSettingsView();"></button>
-          </div>
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Mantener pantalla encendida</div>
+          <button class="switch ${s.wakeLockEnabled?'on':''}" onclick="toggleWakeLock();renderSettingsView();"></button>
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Atenuación de pantalla (<span id="dimPctVal">${Math.round(s.oledDimOpacity*100)}%</span>)</div>
+          <input type="range" min="0" max="0.72" step="0.01" value="${s.oledDimOpacity}" style="width:128px"
+            oninput="state.settings.oledDimOpacity=+this.value;const lbl=document.getElementById('dimPctVal');if(lbl)lbl.textContent=Math.round(this.value*100)+'%';applyWakeLock();persistState(false);" />
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Sonido y vibración</div>
+          <button class="switch ${s.soundEnabled?'on':''}" onclick="state.settings.soundEnabled=!state.settings.soundEnabled;state.settings.vibrateEnabled=state.settings.soundEnabled;persistState(false);renderSettingsView();"></button>
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Aviso de descanso en otra app</div>
+          <button class="switch ${s.restNotifyEnabled?'on':''}" onclick="toggleRestBackgroundNotify();renderSettingsView();"></button>
         </div>
       </div>
     `;
@@ -149,15 +141,16 @@ function renderSettingsView() {
         </div>
       </div>
       <div class="version-foot">
-        FitNotes+ v2.20.1 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+        FitNotes+ v2.21.0 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
       </div>
     `;
   }
 
   el.innerHTML = `
-    <div class="seg-tabs" style="grid-template-columns:1fr 1fr">
-      <button class="seg-btn ${settingsSub==='prefs'?'active':''}" onclick="setSettingsSub('prefs')">Preferencias</button>
-      <button class="seg-btn ${settingsSub==='data'?'active':''}" onclick="setSettingsSub('data')">Datos y Drive</button>
+    <div class="seg-tabs">
+      <button class="seg-btn ${settingsSub==='training'?'active':''}" onclick="setSettingsSub('training')">Entrenamiento</button>
+      <button class="seg-btn ${settingsSub==='device'?'active':''}" onclick="setSettingsSub('device')">Dispositivo</button>
+      <button class="seg-btn ${settingsSub==='data'?'active':''}" onclick="setSettingsSub('data')">Datos</button>
     </div>
     ${body}
   `;
@@ -171,6 +164,17 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.21.0',
+      items: [
+        'Sesión minimalista y controles inline: cabecera siempre fija arriba, bloque superior sin íconos internos con candado en la fila superior y faltantes agrupados por color, superseries sin contar series de aproximación (W), barra inferior reordenada (Rutinas · Copiar día · + Ejercicio · Pendientes · Nota) y tiras inline en tarjeta para descanso de hoy y motivo pendiente.',
+        'Calendario simplificado: vista previa en 3 líneas (fecha + Ir al día ›, rutina o Sesión libre y actividades) con círculos llenos (●) para ejercicios completos y vacíos (○) para pendientes.',
+        'Rutinas, Ejercicios y Categorías unificadas: tocar fila abre edición directa, arrastre (≡) en Rutinas y Categorías, archivado de rutinas (Archivadas) para conservar ciclos previos sin renombrar ni generar conflictos, bloques separados de Grupos musculares vs. Actividades, formulario de ejercicios en 3 bloques (con Temporizador automático y Descanso 0 s = continuo / EMOM) y corrección de bugs al renombrar/fusionar ejercicios o reasignar categorías.',
+        'Importación y exportación con IA unificada (solo texto plano): un único modal accesible desde Rutinas y Ejercicios para copiar prompt + catálogo + historial condensado (Solo catálogo · 1M · 2M · 3M · 6M) y pegar en 1 toque rutinas y/o ejercicios nuevos con músculos secundarios (sec:), métricas y archivado automático opcional de rutinas anteriores.',
+        'Análisis renovado: Músculos anclado a hoy con promedio móvil de 28 días desde el último día completo ÷ 4; Progreso con tope Epley en 1RM, tiempos I/D formateados en m:ss / h:mm y KPIs adaptados; Corporal en un solo gráfico con chips, deltas por período y edición táctil; Diagnóstico sin tarjeta duplicada de Alertas accionables, ventana en meses y 5 correcciones de cálculo.',
+        'Ajustes en 3 subpestañas (Entrenamiento · Dispositivo · Datos), limpieza de microcopy redundante, guardado incremental por día en IndexedDB, PRs realistas en ejercicios con peso corporal y limpieza de código muerto.'
+      ]
+    },
     {
       v: 'v2.20.1',
       items: [
@@ -556,7 +560,7 @@ async function checkAppUpdateNow() {
       await Promise.all(keys.map(k => caches.delete(k)));
     }
     const url = new URL(location.href);
-    url.searchParams.set('v', '2.20.1_' + Date.now());
+    url.searchParams.set('v', '2.21.0_' + Date.now());
     location.replace(url.toString());
   } catch (e) {
     location.reload();

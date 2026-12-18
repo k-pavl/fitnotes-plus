@@ -1,4 +1,4 @@
-/* FitNotes+ v2.20.1 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.21.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -33,6 +33,7 @@ function checkAutoCollapsePhase(iso, pKey) {
 }
 
 function resetDayTransientViewState(iso) {
+  _inlineCardPanel = null;
   if (!iso) return;
   resetPhaseOverrideForDate(iso);
   const blocks = state?.workouts?.[iso];
@@ -118,9 +119,9 @@ function renderWorkoutView() {
               <span>Sin actividad registrada</span>
             </div>
             <div class="ds-actions" style="margin-top:0">
+              <button class="chip-btn green" onclick="openLoadRoutineModal()">${svgIcon('routines', 14)} Rutinas</button>
               <button class="chip-btn" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar día</button>
               <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
-              <button class="chip-btn green" onclick="openLoadRoutineModal()">${svgIcon('routines', 14)} Rutinas</button>
               <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
             </div>
           </div>
@@ -165,9 +166,10 @@ function renderWorkoutView() {
           ${recentDates.length > 6 ? `<button class="chip-btn" style="width:100%;justify-content:center;margin-top:6px" onclick="openCopyDayModal()">Otra fecha / ver más (${recentDates.length})</button>` : `<button class="chip-btn" style="width:100%;justify-content:center;margin-top:6px" onclick="openCopyDayModal()">Elegir otra fecha</button>`}
         ` : ''}
         <div class="ds-actions" style="margin-top:10px">
-          <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
           <button class="chip-btn green" onclick="openLoadRoutineModal()">${svgIcon('routines', 14)} Rutinas</button>
-          ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()">${svgIcon('pending_pull', 14)} Pendientes a Extras</button>` : ''}
+          <button class="chip-btn" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar día</button>
+          <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
+          ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()">${svgIcon('pending_pull', 14)} Pendientes</button>` : ''}
           <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
         </div>
       </div>
@@ -197,10 +199,10 @@ function renderWorkoutView() {
     html += `
       <div class="day-summary bottom-summary bottom-actions-only lock-guard">
         <div class="ds-actions" style="margin-top:0">
-          <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
           <button class="chip-btn green" onclick="openSessionRoutinesMenu()">${svgIcon('routines', 14)} Rutinas</button>
           <button class="chip-btn" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar día</button>
-          ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()" title="Elegir ejercicios pendientes de días anteriores y mandarlos a Extras">${svgIcon('pending_pull', 14)} Pendientes a Extras</button>` : ''}
+          <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
+          ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()" title="Elegir ejercicios pendientes de días anteriores y mandarlos a Extras">${svgIcon('pending_pull', 14)} Pendientes</button>` : ''}
           <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
         </div>
       </div>
@@ -543,7 +545,6 @@ function openExerciseNoteModal(exName) {
   if (!cfg) return;
   openModal(`Ajuste · ${exName}`, `
     <form onsubmit="event.preventDefault();saveExerciseNote(${jsArg(exName)}, document.getElementById('exQuickNoteIn').value);">
-      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Se guarda fija en el ejercicio (asiento, altura de polea, agarre, etc.) para todas tus sesiones.</div>
       <input type="text" id="exQuickNoteIn" enterkeyhint="done" style="width:100%" value="${esc(cfg.note || '')}" placeholder="Ej: Banco 30°, asiento en 5, polea altura 13" />
       <div id="exQuickNoteActions" style="display:flex;gap:8px;margin-top:12px">
         ${cfg.note ? `<button type="button" class="chip-btn red" onclick="saveExerciseNote(${jsArg(exName)}, '')">Borrar</button>` : ''}
@@ -1013,12 +1014,68 @@ function renderExHistoryFooterHtml(exName, cfg, blockPhase = 'main') {
   `;
 }
 
+
+function toggleInlineCardPanel(kind, bIdx) {
+  if (_inlineCardPanel && _inlineCardPanel.kind === kind && _inlineCardPanel.bIdx === bIdx) {
+    _inlineCardPanel = null;
+  } else {
+    _inlineCardPanel = { kind, bIdx };
+  }
+  renderWorkoutView();
+}
+
+function renderInlineCardPanelHtml(bIdx) {
+  if (!_inlineCardPanel || _inlineCardPanel.bIdx !== bIdx) return '';
+  const block = (state.workouts[currentDate] || [])[bIdx];
+  if (!block) return '';
+  if (_inlineCardPanel.kind === 'rest') {
+    const curRest = getBlockRestSec(block);
+    const presets = [0, 15, 30, 45, 60, 75, 90, 120, 150, 180];
+    return `
+      <div class="inline-pop-strip lock-guard" onclick="event.stopPropagation()">
+        <div class="inline-pop-head">
+          <span>Descanso de hoy</span>
+          <div style="display:flex;align-items:center;gap:5px">
+            <input type="number" min="0" class="num-in xs" style="width:54px;height:26px" value="${curRest}" onchange="setDayBlockRest(${bIdx}, this.value)" />
+            <span class="unit-lbl">s</span>
+            <button class="ex-tbtn" style="width:24px;height:24px;font-size:11px" onclick="toggleInlineCardPanel('rest',${bIdx})">✕</button>
+          </div>
+        </div>
+        <div class="inline-pop-chips">
+          ${presets.map(s => `<button class="chip-btn ${curRest===s?'green':''}" onclick="setDayBlockRest(${bIdx},${s})">${s===0?'0 s':formatSec(s)}</button>`).join('')}
+        </div>
+      </div>
+    `;
+  }
+  if (_inlineCardPanel.kind === 'skip') {
+    const cur = block.skipReason || '';
+    return `
+      <div class="inline-pop-strip lock-guard" onclick="event.stopPropagation()">
+        <div class="inline-pop-head">
+          <span>Motivo pendiente</span>
+          <button class="ex-tbtn" style="width:24px;height:24px;font-size:11px" onclick="toggleInlineCardPanel('skip',${bIdx})">✕</button>
+        </div>
+        <div class="inline-pop-chips">
+          ${SKIP_REASONS.map(r => `<button class="chip-btn" style="${cur===r.key?`border-color:${r.bd};background:${r.bg};color:${r.color}`:''}" onclick="setBlockSkipReason(${bIdx},'${r.key}')">${svgIcon(r.icon, 12, r.iconCol)}<span>${esc(r.label)}</span></button>`).join('')}
+          ${cur ? `<button class="chip-btn red" onclick="setBlockSkipReason(${bIdx},'')">✕ Quitar</button>` : ''}
+        </div>
+      </div>
+    `;
+  }
+  return '';
+}
+
 function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
   const col = getSupersetColor(ssKey);
   const members = groupIdxs.map(i => ({ bIdx: i, block: dayBlocks[i], cfg: state.exercises[dayBlocks[i].ex] || { name: dayBlocks[i].ex, cat: 'Espalda', type: 'wr' } }));
-  let tot = 0, dn = 0;
-  members.forEach(m => m.block.sets.forEach(s => { tot++; if (s.done) dn++; }));
-  const allDone = tot > 0 && dn === tot;
+  let allTot = 0, allDn = 0, tot = 0, dn = 0;
+  members.forEach(m => {
+    const eff = m.block.sets.filter(s => (s.st || 'E') !== 'W');
+    const cntList = eff.length ? eff : m.block.sets;
+    cntList.forEach(s => { tot++; if (s.done) dn++; });
+    m.block.sets.forEach(s => { allTot++; if (s.done) allDn++; });
+  });
+  const allDone = allTot > 0 && allDn === allTot;
   const isCollapsed = allDone ? members.every(m => !m.block._expanded) : members.every(m => !!m.block._collapsed);
   const firstIdx = groupIdxs[0];
   const lastIdx = groupIdxs[groupIdxs.length - 1];
@@ -1060,22 +1117,26 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
   });
 
   const membersHeaderHtml = members.map(m => {
-    const mDone = m.block.sets.filter(s => s.done).length;
-    const mAllDone = m.block.sets.length > 0 && mDone === m.block.sets.length;
+    const eff = m.block.sets.filter(s => (s.st || 'E') !== 'W');
+    const cntList = eff.length ? eff : m.block.sets;
+    const mDone = cntList.filter(s => s.done).length;
+    const mAllDone = m.block.sets.length > 0 && m.block.sets.every(s => s.done);
     const mHf = isExerciseHandsFree(m.cfg);
     const mSkip = (!mAllDone && m.block.skipReason) ? getSkipReasonMeta(m.block.skipReason) : null;
+    const mSkipPanel = (_inlineCardPanel && _inlineCardPanel.kind === 'skip' && _inlineCardPanel.bIdx === m.bIdx) ? renderInlineCardPanelHtml(m.bIdx) : '';
     return `
       <div class="ss-member-item">
         <div class="ss-member-row">
           <span class="cat-dot" style="background:${getCatColor(m.cfg.cat)}"></span>
           <span class="ss-member-name">${esc(m.block.ex)}</span>
           ${(mHf && blockPhase !== 'cooldown') ? `<span class="mini-tag auto-tag" style="padding:1px 5px;font-size:9.5px">${svgIcon('bolt', 11)} Temporizador</span>` : ''}
-          <span class="ss-member-cnt">${mDone}/${m.block.sets.length}</span>
-          ${(!mAllDone && !mSkip) ? `<button class="ss-member-menu-btn lock-guard" onclick="openSkipReasonModal(${m.bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
+          <span class="ss-member-cnt">${mDone}/${cntList.length}</span>
+          ${(!mAllDone && !mSkip) ? `<button class="ss-member-menu-btn lock-guard" onclick="toggleInlineCardPanel('skip',${m.bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
           <button class="ss-member-menu-btn lock-guard" onclick="openCardActionsModal(${m.bIdx})" title="Opciones de ${esc(m.block.ex)}">⋮</button>
         </div>
         ${m.cfg.note ? `<button class="ex-note-bar ex-note-btn ss-member-note lock-guard" onclick="openExerciseNoteModal(${jsArg(m.block.ex)})" title="Tocá para editar ajuste">${svgIcon('pin', 12)}<span>${esc(m.cfg.note)}</span></button>` : ''}
-        ${mSkip ? `<div class="ss-member-skip-row">${renderSkipTagHtml(mSkip, { compact: true, size: 12, onclick: `openSkipReasonModal(${m.bIdx})` })}</div>` : ''}
+        ${mSkip ? `<div class="ss-member-skip-row">${renderSkipTagHtml(mSkip, { compact: true, size: 12, onclick: `toggleInlineCardPanel('skip',${m.bIdx})` })}</div>` : ''}
+        ${mSkipPanel}
       </div>
     `;
   }).join('');
@@ -1117,7 +1178,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
                 <span class="mini-tag ss-tag" style="--ss-color:${col}">${svgIcon('link', 12, col)} Superserie ${esc(ssKey)}</span>
                 <span class="ex-chev">▾</span>
                 <span class="mini-tag">${dn}/${tot} ✓</span>
-                <span class="mini-tag rest-tag lock-guard" onclick="event.stopPropagation();openRestEditModal(${lastIdx})" title="Descanso al final de cada ronda">${svgIcon('stopwatch', 12)} ${formatSec(restSec)}</span>
+                <span class="mini-tag rest-tag lock-guard" onclick="event.stopPropagation();toggleInlineCardPanel('rest',${lastIdx})" title="Descanso al final de cada ronda">${svgIcon('stopwatch', 12)} ${formatSec(restSec)}</span>
               </div>
             </button>
           </div>
@@ -1126,6 +1187,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
             <button class="drag-handle" onpointerdown="startCardDrag(event, ${firstIdx})" title="Arrastrar para reordenar">≡</button>
           </div>
         </div>
+        ${(_inlineCardPanel && _inlineCardPanel.kind === 'rest' && _inlineCardPanel.bIdx === lastIdx) ? renderInlineCardPanelHtml(lastIdx) : ''}
         <div class="ss-members-list">${membersHeaderHtml}</div>
       </div>
       <div class="sets-wrap lock-guard">${roundsHtml}</div>
@@ -1250,13 +1312,13 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
             <div class="ex-badges">
               ${ssMeta ? `<button class="mini-tag ss-tag lock-guard" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">${svgIcon('link', 11, ssMeta.color)} ${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>` : ''}
               <span class="mini-tag">${esc(cfg.cat)}</span>
-              ${!hideRestInSS ? `<button class="mini-tag rest-tag lock-guard" onclick="openRestEditModal(${bIdx})" title="Descanso solo hoy">${svgIcon('stopwatch', 11)} ${formatSec(blockRest)}</button>` : ''}
+              ${!hideRestInSS ? `<button class="mini-tag rest-tag lock-guard" onclick="toggleInlineCardPanel('rest',${bIdx})" title="Descanso solo hoy">${svgIcon('stopwatch', 11)} ${formatSec(blockRest)}</button>` : ''}
               ${(isAuto && blockPhase !== 'cooldown') ? `<span class="mini-tag auto-tag" title="Encadena series y descansos solos en Modo entrenamiento">${svgIcon('bolt', 11)} Temporizador</span>` : ''}
               ${bwMode === 'weighted' ? `<span class="mini-tag bw">Lastre · ${fmtDec(bwKg)}kg</span>` : ''}
               ${bwMode === 'assisted' ? `<span class="mini-tag bw">Asistido · ${fmtDec(bwKg)}kg</span>` : ''}
               ${cfg.uni ? `<span class="mini-tag uni">I/D</span>` : ''}
               ${cfg.repRange ? `<span class="mini-tag">Meta ${esc(cfg.repRange)}</span>` : ''}
-              ${!allDone && skipMeta ? renderSkipTagHtml(skipMeta, { onclick: `openSkipReasonModal(${bIdx})` }) : ''}
+              ${!allDone && skipMeta ? renderSkipTagHtml(skipMeta, { onclick: `toggleInlineCardPanel('skip',${bIdx})` }) : ''}
             </div>
           </div>
           <div class="ex-tools lock-guard">
@@ -1265,6 +1327,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
           </div>
         </div>
         ${sportTurnHtml}
+        ${renderInlineCardPanelHtml(bIdx)}
         ${cfg.note ? `<button class="ex-note-bar ex-note-btn lock-guard" onclick="openExerciseNoteModal(${jsArg(block.ex)})" title="Tocá para editar ajuste">${svgIcon('pin', 13)}<span>${esc(cfg.note)}</span></button>` : ''}
       </div>
       <div class="sets-wrap lock-guard">${setsHtml}</div>
@@ -1273,7 +1336,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
           <button class="add-set-btn" onclick="addSetToBlock(${bIdx})">+ Serie</button>
         </div>
         <div class="ex-foot-right">
-          ${!allDone && !skipMeta ? `<button class="sm-link lock-guard" onclick="openSkipReasonModal(${bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
+          ${!allDone && !skipMeta ? `<button class="sm-link lock-guard" onclick="toggleInlineCardPanel('skip',${bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
           ${(m.t && blockPhase !== 'cooldown') ? `<button class="chip-btn green lock-guard" style="padding:5px 8px;font-size:11px" onclick="startExerciseTimer(${bIdx}, {openTrainingMode: ${isAuto ? 'true' : 'false'}})">▶ Temporizador</button>` : ''}
           ${(!hideRestInSS && blockRest > 0) ? `<button class="sm-link lock-guard" onclick="startRestTimer(${blockRest},${jsArg(block.ex)},${bIdx},false)">${svgIcon('stopwatch', 13)} Descanso</button>` : ''}
         </div>
@@ -1308,9 +1371,9 @@ function setBlockSkipReason(bIdx, reasonKey) {
   const block = (state.workouts[currentDate] || [])[bIdx];
   if (!block) return;
   block.skipReason = reasonKey || undefined;
-  markDayUpdated(currentDate);
+  _inlineCardPanel = null;
+  markDayUpdated(currentDate, bIdx);
   persistState();
-  closeModal();
   renderWorkoutView();
   const meta = getSkipReasonMeta(reasonKey);
   showToast(meta ? `Motivo: ${meta.label}` : 'Motivo quitado');
@@ -1766,19 +1829,7 @@ function cycleSetType(bIdx, sIdx) {
 }
 function findNextPendingCardTarget(dayBlocks, completedSet, currentPhase) {
   const ssGroups = getDaySupersetMeta(dayBlocks).groups;
-  const orderedIndices = [];
-  if (state.settings.groupWarmupStretch) {
-    const byPhase = { warmup: [], main: [], extras: [], cardio: [], cooldown: [], sport: [] };
-    dayBlocks.forEach((b, idx) => {
-      const p = getBlockPhase(b);
-      (byPhase[p] || byPhase.main).push(idx);
-    });
-    PHASE_LIST.forEach(pKey => {
-      byPhase[pKey].forEach(i => orderedIndices.push(i));
-    });
-  } else {
-    dayBlocks.forEach((_, idx) => orderedIndices.push(idx));
-  }
+  const orderedIndices = getOrderedDayBlocks(dayBlocks).map(x => x.idx);
 
   const cards = [];
   const seenSS = new Set();
