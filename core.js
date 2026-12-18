@@ -1,4 +1,4 @@
-/* FitNotes+ v2.20.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.20.1 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -1225,15 +1225,43 @@ function getDayActivityTotals(iso) {
   const gymMin = (dm.sessionStartTs && dm.sessionEndTs && dm.sessionEndTs > dm.sessionStartTs)
     ? Math.max(1, Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000))
     : 0;
-  let swimMin = 0, climbMin = 0;
+  let swimMin = 0, swimDistM = 0, swimDistKm = 0, climbMin = 0;
   (state?.workouts?.[iso] || []).forEach(b => {
     const cfg = state.exercises?.[b.ex] || {};
-    const mins = getBlockActivityMinutes(b, cfg);
-    if (mins <= 0) return;
-    if (isSwimmingEx(cfg, b)) swimMin += mins;
-    else if (isClimbingEx(cfg, b)) climbMin += mins;
+    const isSwim = isSwimmingEx(cfg, b);
+    const isClimb = isClimbingEx(cfg, b);
+    if (!isSwim && !isClimb) return;
+    let mins = getBlockActivityMinutes(b, cfg);
+    if (mins <= 0) {
+      let sumSec = 0;
+      (b.sets || []).forEach(s => { if (s.done) sumSec += parseTimeToSec(s.t); });
+      if (sumSec > 0) mins = Math.max(1, Math.round(sumSec / 60));
+    }
+    if (isSwim) {
+      swimMin += mins;
+      const du = getExDistUnit(cfg);
+      (b.sets || []).forEach(s => {
+        if (!s.done) return;
+        const dv = Number(s.d) || 0;
+        if (dv > 0) {
+          if (du === 'km') swimDistKm += dv;
+          else swimDistM += dv;
+        }
+      });
+    } else if (isClimb) {
+      climbMin += mins;
+    }
   });
-  return { gymMin, swimMin, climbMin };
+  return { gymMin, swimMin, swimDistM, swimDistKm, climbMin };
+}
+function formatSwimDistance(act) {
+  if (!act) return '';
+  const m = Number(act.swimDistM) || 0;
+  const km = Number(act.swimDistKm) || 0;
+  if (m <= 0 && km <= 0) return '';
+  if (m <= 0 && km > 0) return `${fmtDec(Math.round(km * 100) / 100)} km`;
+  const totM = Math.round((m + km * 1000) * 10) / 10;
+  return `${totM.toLocaleString('es-AR', { maximumFractionDigits: 1 })} m`;
 }
 function formatDurationReadable(mins) {
   const mTot = Math.max(0, Math.round(Number(mins) || 0));
@@ -1244,7 +1272,9 @@ function formatDurationReadable(mins) {
   return `${m}m`;
 }
 function buildDayDurationSummary(iso, opts = {}) {
-  const { gymMin, swimMin, climbMin } = getDayActivityTotals(iso);
+  const act = getDayActivityTotals(iso);
+  const { gymMin, swimMin, climbMin } = act;
+  const swimDistTxt = formatSwimDistance(act);
   const dm = state?.dayMeta?.[iso] || {};
   const parts = [];
   if (gymMin > 0) {
@@ -1253,9 +1283,72 @@ function buildDayDurationSummary(iso, opts = {}) {
       : '';
     parts.push(`Gym ${formatDurationReadable(gymMin)}${rangeStr}`);
   }
-  if (swimMin > 0) parts.push(`Natación ${formatDurationReadable(swimMin)}`);
+  if (swimDistTxt || swimMin > 0) {
+    const sParts = [swimDistTxt, swimMin > 0 ? formatDurationReadable(swimMin) : ''].filter(Boolean);
+    parts.push(`Natación ${sParts.join(' · ')}`);
+  }
   if (climbMin > 0) parts.push(`Escalada ${formatDurationReadable(climbMin)}`);
   return parts.join(' · ');
+}
+function getOrderedDayBlocks(blocks, st = state) {
+  if (!Array.isArray(blocks) || !blocks.length) return [];
+  const groupByPhase = !!(st?.settings?.groupWarmupStretch ?? true);
+  const ssGroups = {};
+  blocks.forEach((b, idx) => {
+    if (b && b.ss) {
+      if (!ssGroups[b.ss]) ssGroups[b.ss] = [];
+      ssGroups[b.ss].push(idx);
+    }
+  });
+  const orderedIdxList = [];
+  if (groupByPhase) {
+    const byPhase = { warmup: [], main: [], extras: [], cardio: [], cooldown: [], sport: [] };
+    blocks.forEach((b, idx) => {
+      const ph = getBlockPhase(b, st);
+      (byPhase[ph] || byPhase.main).push(idx);
+    });
+    PHASE_LIST.forEach(pKey => {
+      const phIdxs = byPhase[pKey];
+      const seenSS = new Set();
+      phIdxs.forEach(idx => {
+        const b = blocks[idx];
+        if (b && b.ss && ssGroups[b.ss] && ssGroups[b.ss].length >= 2) {
+          if (seenSS.has(b.ss)) return;
+          seenSS.add(b.ss);
+          ssGroups[b.ss].filter(i => phIdxs.includes(i)).forEach(i => orderedIdxList.push(i));
+        } else {
+          orderedIdxList.push(idx);
+        }
+      });
+    });
+  } else {
+    const seenSS = new Set();
+    blocks.forEach((b, idx) => {
+      if (b && b.ss && ssGroups[b.ss] && ssGroups[b.ss].length >= 2) {
+        if (seenSS.has(b.ss)) return;
+        seenSS.add(b.ss);
+        ssGroups[b.ss].forEach(i => orderedIdxList.push(i));
+      } else {
+        orderedIdxList.push(idx);
+      }
+    });
+  }
+  return orderedIdxList.map(idx => ({ block: blocks[idx], idx }));
+}
+function getOrderedRoutineItems(items, st = state) {
+  if (!Array.isArray(items) || !items.length) return [];
+  const groupByPhase = !!(st?.settings?.groupWarmupStretch ?? true);
+  if (!groupByPhase) return items.map((item, idx) => ({ item, idx }));
+  const byPhase = { warmup: [], main: [], extras: [], cardio: [], cooldown: [], sport: [] };
+  items.forEach((it, idx) => {
+    const ph = getBlockPhase(it, st);
+    (byPhase[ph] || byPhase.main).push(idx);
+  });
+  const out = [];
+  PHASE_LIST.forEach(pKey => {
+    byPhase[pKey].forEach(idx => out.push({ item: items[idx], idx }));
+  });
+  return out;
 }
 
 
@@ -1352,6 +1445,9 @@ function scrollToTopInstant() {
 function switchTab(tab) {
   hideQuickStepper();
   if (!['workout','calendar','analytics','library','settings'].includes(tab)) tab = 'workout';
+  if (currentTab === 'workout' && tab !== 'workout') {
+    unlockedPastDates = {};
+  }
   currentTab = tab;
   document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
   document.getElementById('view-' + tab).classList.add('active');
@@ -1383,12 +1479,41 @@ function _renderModalTitle(title, icon = null, iconColor = null) {
   el.innerHTML = `${icon ? svgIcon(icon, 16, iconColor) : ''}<span>${esc(title)}</span>`;
 }
 
+function _collectModalScrollState(sheet, bodyEl) {
+  const byId = {};
+  const byIdx = [];
+  if (bodyEl) {
+    const nodes = bodyEl.querySelectorAll('[data-keep-scroll], [style*="overflow-y"]');
+    nodes.forEach((el, idx) => {
+      const top = el.scrollTop || 0;
+      if (el.id) byId[el.id] = top;
+      byIdx.push(top);
+    });
+  }
+  return { sheetTop: sheet ? (sheet.scrollTop || 0) : 0, byId, byIdx };
+}
+function _restoreModalScrollState(sheet, bodyEl, saved) {
+  if (!saved) return;
+  if (sheet) sheet.scrollTop = saved.sheetTop || 0;
+  if (bodyEl) {
+    const nodes = bodyEl.querySelectorAll('[data-keep-scroll], [style*="overflow-y"]');
+    nodes.forEach((el, idx) => {
+      if (el.id && saved.byId[el.id] !== undefined) el.scrollTop = saved.byId[el.id];
+      else if (saved.byIdx[idx] !== undefined) el.scrollTop = saved.byIdx[idx];
+    });
+  }
+}
+
 function openModal(title, html, opts = {}) {
   const bg = document.getElementById('modalBg');
+  const sheet = bg?.querySelector('.modal-sheet');
+  const bodyEl = document.getElementById('modalBody');
   const isOpen = bg.classList.contains('open');
   const key = opts.key || title;
+  const sameModal = isOpen && _currentModalEntry && _currentModalEntry.key === key;
+  const savedScroll = (sameModal && !opts.resetScroll) ? _collectModalScrollState(sheet, bodyEl) : null;
+
   if (!_modalNavBack && isOpen && _currentModalEntry && !opts.replace) {
-    const sameModal = _currentModalEntry.key === key;
     if (!sameModal && opts.push !== false) {
       _modalStack.push(_currentModalEntry);
     }
@@ -1396,10 +1521,15 @@ function openModal(title, html, opts = {}) {
   _modalNavBack = false;
   _currentModalEntry = { title, html, key, icon: opts.icon || null, iconColor: opts.iconColor || null, reopen: opts.reopen || null };
   _renderModalTitle(title, opts.icon || null, opts.iconColor || null);
-  document.getElementById('modalBody').innerHTML = html;
+  bodyEl.innerHTML = html;
   bg.classList.add('open');
   _updateModalBackBtn();
   positionModalForViewport();
+  if (savedScroll) {
+    _restoreModalScrollState(sheet, bodyEl, savedScroll);
+  } else if (sheet) {
+    sheet.scrollTop = 0;
+  }
 }
 
 function modalGoBack() {

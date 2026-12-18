@@ -1,4 +1,4 @@
-/* FitNotes+ v2.20.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.20.1 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -123,9 +123,6 @@ function renderSettingsView() {
             <input type="text" style="width:100%;font-size:12px" value="${esc(s.driveClientId||'')}" placeholder="xxxxx.apps.googleusercontent.com"
               onchange="state.settings.driveClientId=this.value.trim();persistState(false);updateSyncBadge();" />
           </div>
-          <div class="field-help" style="margin-top:8px">
-            Respaldo semanal rotativo (4 sem): <strong>${s.lastWeeklyBackupWeek ? `${esc(s.lastWeeklyBackupWeek)} · ${formatDateTimeAR(s.lastWeeklyBackupTs)}` : 'se crea al subir'}</strong>
-          </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
             <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">${svgIcon('cloud', 14)} Subir ahora</button>
             <button class="chip-btn" onclick="connectAndSyncDrive('pull')">${svgIcon('download', 14)} Traer</button>
@@ -152,7 +149,7 @@ function renderSettingsView() {
         </div>
       </div>
       <div class="version-foot">
-        FitNotes+ v2.20.0 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+        FitNotes+ v2.20.1 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
       </div>
     `;
   }
@@ -174,6 +171,18 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.20.1',
+      items: [
+        'Cabecera única en Sesión (orden lógico: Rutina → Actividades y tiempo con distancia/tiempo en Natación y tiempo en Escalada → Series y porcentaje → Faltaron con motivo → PRs por línea → Nota): se eliminan la segunda tarjeta «Resumen del día» y el conteo/rutina repetidos al pie, y en sesiones finalizadas o pasadas el resumen scrollea con las tarjetas.',
+        'Días vacíos rediseñados: los días pasados sin actividad muestran solo el aviso limpio (sin lista de rutinas), y hoy o días futuros vacíos arrancan con Copiar un día anterior en 1 toque; el menú Rutinas al pie queda simplificado en 3 opciones (Actualizar · Guardar como nueva · Cargar otra).',
+        'Pendientes a Extras ahora incluye arriba una barra horizontal deslizable para recorrer únicamente fechas anteriores con ejercicios pendientes (y sale de adentro de Copiar día).',
+        'Terminología y Modo entrenamiento: se reemplaza «Manos libres» por «Temporizador» en toda la app y «TRABAJO» en OLED por el nombre directo del ejercicio («En curso» en la barra superior).',
+        'Orden visual real (secciones + drag & drop) unificado en Copiar día, Guardar/Actualizar rutina, Cargar rutina, Pendientes a Extras, vista previa de Calendario y fusión de Google Drive.',
+        'Navegación y scroll sin fricción: preservación global de scroll en modales, tildes sin redibujar al copiar día o cargar rutina, preservación de búsqueda al cambiar sección en + Agregar ejercicio, reset simétrico (terminados colapsados / pendientes expandidos) al cambiar de fecha y re-bloqueo automático de días pasados al cambiar de fecha o salir de Sesión.',
+        'Limpieza de duplicaciones: se quita + Serie del pie de superseries (queda solo + Ronda), se unifica el modal viejo de superserie con 🔗, se depuran Actualizar rutina, Horarios de la sesión, Ajustes de Drive, alertas de Diagnóstico y el ítem de ajuste repetido en ⋮.'
+      ]
+    },
     {
       v: 'v2.20.0',
       items: [
@@ -547,7 +556,7 @@ async function checkAppUpdateNow() {
       await Promise.all(keys.map(k => caches.delete(k)));
     }
     const url = new URL(location.href);
-    url.searchParams.set('v', '2.20.0_' + Date.now());
+    url.searchParams.set('v', '2.20.1_' + Date.now());
     location.replace(url.toString());
   } catch (e) {
     location.reload();
@@ -1236,9 +1245,14 @@ function mergeStates(localSt, remoteRaw) {
 
     const locMap = new Map();
     const remMap = new Map();
+    lbArr.forEach(b => { if (b?.id) locMap.set(b.id, b); });
+    rbArr.forEach(b => { if (b?.id) remMap.set(b.id, b); });
     const orderedIds = [];
-    lbArr.forEach(b => { if (b?.id) { locMap.set(b.id, b); orderedIds.push(b.id); } });
-    rbArr.forEach(b => { if (b?.id) { remMap.set(b.id, b); if (!locMap.has(b.id)) orderedIds.push(b.id); } });
+    const seenIds = new Set();
+    const primaryArr = rDayTs > lDayTs ? rbArr : lbArr;
+    const secondaryArr = rDayTs > lDayTs ? lbArr : rbArr;
+    primaryArr.forEach(b => { if (b?.id && !seenIds.has(b.id)) { seenIds.add(b.id); orderedIds.push(b.id); } });
+    secondaryArr.forEach(b => { if (b?.id && !seenIds.has(b.id)) { seenIds.add(b.id); orderedIds.push(b.id); } });
 
     const outBlocks = [];
     orderedIds.forEach(id => {

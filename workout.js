@@ -1,4 +1,4 @@
-/* FitNotes+ v2.20.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.20.1 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -32,10 +32,27 @@ function checkAutoCollapsePhase(iso, pKey) {
   }
 }
 
+function resetDayTransientViewState(iso) {
+  if (!iso) return;
+  resetPhaseOverrideForDate(iso);
+  const blocks = state?.workouts?.[iso];
+  if (Array.isArray(blocks)) {
+    blocks.forEach(b => {
+      if (b) {
+        delete b._expanded;
+        delete b._collapsed;
+      }
+    });
+  }
+}
+
 function shiftDate(delta) {
   hideQuickStepper();
+  const prevDate = currentDate;
+  unlockedPastDates = {};
+  resetDayTransientViewState(prevDate);
   currentDate = addDaysISO(currentDate, delta);
-  resetPhaseOverrideForDate(currentDate);
+  resetDayTransientViewState(currentDate);
   const d = parseISO(currentDate);
   calYear = d.getFullYear(); calMonth = d.getMonth();
   renderAll();
@@ -43,8 +60,13 @@ function shiftDate(delta) {
 
 function selectDate(iso) {
   hideQuickStepper();
+  const prevDate = currentDate;
+  if (iso !== prevDate) {
+    unlockedPastDates = {};
+    resetDayTransientViewState(prevDate);
+    resetDayTransientViewState(iso);
+  }
   currentDate = iso;
-  resetPhaseOverrideForDate(currentDate);
   const d = parseISO(iso);
   calYear = d.getFullYear(); calMonth = d.getMonth();
   if (currentTab !== 'workout') switchTab('workout');
@@ -62,11 +84,9 @@ function renderWeekStrip() {
 function renderWorkoutView() {
   const container = document.getElementById('view-workout');
   const locked = isCurrentDateLocked();
+  const isPast = currentDate < todayISO();
   container.classList.toggle('workout-locked', locked);
   const blocks = state.workouts[currentDate] || [];
-  let totalSets = 0, doneSets = 0;
-  blocks.forEach(b => b.sets.forEach(s => { totalSets++; if (s.done) doneSets++; }));
-  const pct = totalSets ? Math.round((doneSets / totalSets) * 100) : 0;
 
   let html = '';
 
@@ -85,91 +105,75 @@ function renderWorkoutView() {
     `;
   }
 
-function renderClosedDaySummaryCard(iso, blocks, doneSets, totalSets) {
-  const dm = state.dayMeta?.[iso] || {};
-  const isClosed = !!dm.sessionEndTs || (iso < todayISO() && blocks.length > 0);
-  if (!isClosed || !blocks.length) return '';
-
-  const locked = isCurrentDateLocked();
-  const pct = totalSets ? Math.round((doneSets / totalSets) * 100) : 0;
-
-  const prs = [];
-  const actMetrics = [];
-  blocks.forEach(b => {
-    const cfg = state.exercises?.[b.ex] || {};
-    b.sets.forEach(s => {
-      if (s.done && s.pr) prs.push(`${b.ex} (${s.pr})`);
-    });
-    if (isActivityTotalTimeBlock(cfg, b)) {
-      const mTot = b.sets.reduce((acc, s) => acc + (s.done ? (Number(s.d) || 0) : 0), 0);
-      const rTot = b.sets.reduce((acc, s) => acc + (s.done ? (Number(s.routes) || 0) : 0), 0);
-      if (mTot > 0) actMetrics.push(`${b.ex} ${fmtDec(mTot)} ${getExDistUnit(cfg)}`);
-      else if (rTot > 0) actMetrics.push(`${b.ex} ${rTot} bloques`);
-    }
-  });
-  const uniquePrs = [...new Set(prs)];
-  const noteTxt = String(dm.note || '').trim();
-  const noteHtml = noteTxt
-    ? (locked
-      ? `<div class="closed-day-line note">${svgIcon('note', 13)} <span>${esc(noteTxt)}</span></div>`
-      : `<button class="closed-day-note-btn" onclick="openDayNoteModal('${iso}')" title="Tocá para editar nota">${svgIcon('note', 13)} <span>${esc(noteTxt)}</span><span style="flex:0;color:var(--muted);display:inline-flex">${svgIcon('edit', 12)}</span></button>`)
-    : '';
-
-  return `
-    <div class="card closed-day-summary">
-      <div class="closed-day-head">
-        <span class="closed-day-title">Resumen del día</span>
-      </div>
-      <div class="closed-day-main-row">
-        <span style="color:var(--green)">✓</span>
-        <span>${doneSets}/${totalSets} series${totalSets ? ` (${pct}%)` : ''}</span>
-        ${actMetrics.length ? `<span class="closed-day-act">· ${esc(actMetrics.join(' · '))}</span>` : ''}
-      </div>
-      ${uniquePrs.length ? `<div class="closed-day-line pr">${svgIcon('trophy', 13)} <strong>PRs:</strong> ${esc(uniquePrs.join(' · '))}</div>` : ''}
-      ${noteHtml}
-    </div>
-  `;
-}
-
-  const closedSummaryHtml = renderClosedDaySummaryCard(currentDate, blocks, doneSets, totalSets);
-  const dayNote = state.dayMeta?.[currentDate]?.note || '';
-  if (dayNote && !closedSummaryHtml) {
-    html += `<button class="day-note-banner" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)}<span>${esc(dayNote)}</span><span style="flex:0;color:var(--muted);display:inline-flex">${svgIcon('edit', 13)}</span></button>`;
-  }
-
-  html += closedSummaryHtml;
+  html += `<div id="dayTopSummarySlot">${renderDayTopSummaryHtml(currentDate)}</div>`;
 
   if (!blocks.length) {
-    const rts = state.routines || [];
+    if (isPast) {
+      if (locked) {
+        html += `<div class="empty-state" style="padding:28px 16px">Sin actividad registrada</div>`;
+      } else {
+        html += `
+          <div class="card" style="padding:14px">
+            <div class="card-title" style="margin-bottom:8px">
+              <span>Sin actividad registrada</span>
+            </div>
+            <div class="ds-actions" style="margin-top:0">
+              <button class="chip-btn" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar día</button>
+              <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
+              <button class="chip-btn green" onclick="openLoadRoutineModal()">${svgIcon('routines', 14)} Rutinas</button>
+              <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
+            </div>
+          </div>
+        `;
+      }
+      container.innerHTML = html;
+      syncTopbarTimerClass();
+      if (timer.mode !== 'idle') tickTimer();
+      return;
+    }
+
+    const recentDates = Object.keys(state.workouts)
+      .filter(d => d !== currentDate && (state.workouts[d] || []).length > 0)
+      .sort()
+      .reverse();
+    const quickDates = recentDates.slice(0, 6);
+
     html += `
       <div class="card lock-guard" style="padding:14px">
         <div class="card-title" style="margin-bottom:6px">
           <span>Día libre · Empezar sesión</span>
         </div>
-        ${rts.length ? `
-          <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px">Cargar una de tus rutinas en 1 toque:</div>
+        ${quickDates.length ? `
+          <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px">Copiar un día anterior en 1 toque:</div>
           <div class="quick-rt-list">
-            ${rts.slice(0, 8).map(r => `
-              <button class="list-item" style="width:100%;margin-bottom:0;text-align:left" onclick="openRoutineSelectModal(${jsArg(r.id)}, true)">
-                <div style="min-width:0;flex:1">
-                  <div style="font-weight:700;font-size:13px">${esc(r.name)}</div>
-                  <div style="font-size:11px;color:var(--muted)">${r.items.length} ejercicios · ${r.items.reduce((a,x)=>a+(x.sets?x.sets.length:(x.count||3)),0)} series</div>
-                </div>
-                <span class="chip-btn green" style="padding:5px 9px;font-size:11.5px">Cargar ›</span>
-              </button>
-            `).join('')}
+            ${quickDates.map(dt => {
+              const ordBlks = getOrderedDayBlocks(state.workouts[dt] || []);
+              const srcRtId = state.dayMeta?.[dt]?.routineId || '';
+              const srcRt = srcRtId ? state.routines.find(r => r.id === srcRtId) : null;
+              const names = ordBlks.slice(0, 3).map(x => x.block.ex).join(', ') + (ordBlks.length > 3 ? ` +${ordBlks.length - 3}` : '');
+              return `
+                <button class="list-item" style="width:100%;margin-bottom:0;text-align:left" onclick="openCopyDaySelectModal('${dt}')">
+                  <div style="min-width:0;flex:1">
+                    <div style="font-weight:700;font-size:13px">${formatDateLong(dt)}${srcRt ? ` <span class="mini-tag" style="margin-left:4px;color:var(--ink-blue)">${esc(srcRt.name)}</span>` : ''}</div>
+                    <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ordBlks.length} ${ordBlks.length===1?'ejercicio':'ejercicios'}: ${esc(names)}</div>
+                  </div>
+                  <span class="chip-btn green" style="padding:5px 9px;font-size:11.5px">Copiar ›</span>
+                </button>
+              `;
+            }).join('')}
           </div>
-          ${rts.length > 8 ? `<button class="chip-btn" style="width:100%;justify-content:center;margin-top:6px" onclick="openLoadRoutineModal()">Ver todas las rutinas (${rts.length})</button>` : ''}
+          ${recentDates.length > 6 ? `<button class="chip-btn" style="width:100%;justify-content:center;margin-top:6px" onclick="openCopyDayModal()">Otra fecha / ver más (${recentDates.length})</button>` : `<button class="chip-btn" style="width:100%;justify-content:center;margin-top:6px" onclick="openCopyDayModal()">Elegir otra fecha</button>`}
         ` : ''}
         <div class="ds-actions" style="margin-top:10px">
           <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
-          <button class="chip-btn" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar día</button>
+          <button class="chip-btn green" onclick="openLoadRoutineModal()">${svgIcon('routines', 14)} Rutinas</button>
           ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()">${svgIcon('pending_pull', 14)} Pendientes a Extras</button>` : ''}
           <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
         </div>
       </div>
     `;
     container.innerHTML = html;
+    syncTopbarTimerClass();
     if (timer.mode !== 'idle') tickTimer();
     return;
   }
@@ -189,30 +193,19 @@ function renderClosedDaySummaryCard(iso, blocks, doneSets, totalSets) {
     html += '<div class="phase-cards-grid">' + renderBlocksWithUnifiedSupersets(blocks.map((_, i) => i), blocks) + '</div>';
   }
 
-  const dayRtId = state.dayMeta?.[currentDate]?.routineId || '';
-  const dayRt = dayRtId ? state.routines.find(r => r.id === dayRtId) : null;
-
-  html += `
-    <div class="day-summary bottom-summary">
-      <div class="ds-row">
-        <div>
-          <div class="ds-title">${doneSets} / ${totalSets} series (${pct}%)</div>
-          <div class="ds-sub">${doneSets === totalSets ? 'Sesión completa ✓' : `${totalSets - doneSets} pendientes`}</div>
+  if (!locked) {
+    html += `
+      <div class="day-summary bottom-summary bottom-actions-only lock-guard">
+        <div class="ds-actions" style="margin-top:0">
+          <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
+          <button class="chip-btn green" onclick="openSessionRoutinesMenu()">${svgIcon('routines', 14)} Rutinas</button>
+          <button class="chip-btn" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar día</button>
+          ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()" title="Elegir ejercicios pendientes de días anteriores y mandarlos a Extras">${svgIcon('pending_pull', 14)} Pendientes a Extras</button>` : ''}
+          <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
         </div>
-        <button class="chip-btn ${dayRt ? 'blue' : ''}" style="padding:5px 9px;font-size:11px;max-width:56%;overflow:hidden" onclick="openAssignRoutineModal('${currentDate}')" title="Vincular o cambiar rutina de este día">
-          ${svgIcon('link', 12)} <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${dayRt ? esc(dayRt.name) : 'Vincular rutina'}</span>
-        </button>
       </div>
-      <div class="ds-prog"><div class="ds-prog-fill" style="width:${pct}%"></div></div>
-      <div class="ds-actions lock-guard">
-        <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
-        <button class="chip-btn green" onclick="openSessionRoutinesMenu()">${svgIcon('routines', 14)} Rutinas</button>
-        <button class="chip-btn" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar día</button>
-        ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()" title="Elegir ejercicios pendientes de tu última sesión y mandarlos a Extras">${svgIcon('pending_pull', 14)} Pendientes a Extras</button>` : ''}
-        <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
-      </div>
-    </div>
-  `;
+    `;
+  }
 
   container.innerHTML = html;
   syncTopbarTimerClass();
@@ -248,16 +241,6 @@ function openSessionRoutinesMenu() {
   const linkedRtId = state.dayMeta?.[currentDate]?.routineId;
   const linkedRt = linkedRtId ? state.routines.find(r => r.id === linkedRtId) : null;
   openModal('Rutinas de la sesión', `
-    <button class="menu-sheet-btn" style="border-color:rgba(16,185,129,.45);color:var(--ink-green)" onclick="closeModal();openLoadRoutineModal();">
-      <span>${svgIcon('routines', 15)} Cargar rutina en este día</span>
-      <span>›</span>
-    </button>
-    ${state.routines.length ? `
-      <button class="menu-sheet-btn" onclick="closeModal();openAssignRoutineModal('${currentDate}');">
-        <span>${svgIcon('link', 15)} ${linkedRt ? `Cambiar / desvincular rutina (${esc(linkedRt.name)})` : 'Vincular este día a una rutina'}</span>
-        <span style="color:var(--muted)">›</span>
-      </button>
-    ` : ''}
     ${totalSets && state.routines.length ? `
       <button class="menu-sheet-btn" style="border-color:rgba(59,130,246,.45);color:var(--ink-blue)" onclick="closeModal();openUpdateTemplateModal();">
         <span>↻ Actualizar rutina${linkedRt ? ` (${esc(linkedRt.name)})` : ' existente'}</span>
@@ -270,9 +253,9 @@ function openSessionRoutinesMenu() {
         <span>›</span>
       </button>
     ` : ''}
-    <button class="menu-sheet-btn" onclick="closeModal();openImportRoutineModal();">
-      <span>${svgIcon('download', 15)} Importar rutina nueva (Gemini / archivo)</span>
-      <span style="color:var(--muted)">›</span>
+    <button class="menu-sheet-btn" style="border-color:rgba(16,185,129,.45);color:var(--ink-green)" onclick="closeModal();openLoadRoutineModal();">
+      <span>${svgIcon('routines', 15)} Cargar otra rutina en este día</span>
+      <span>›</span>
     </button>
   `, { icon: 'routines' });
 }
@@ -302,7 +285,7 @@ function renderPhaseSection(pKey, indices, blocks) {
         </button>
         ${hasPendingHandsFree ? `
           <div style="display:flex;gap:5px;align-items:center" class="lock-guard">
-            <button class="phase-add-btn" style="color:var(--ink-green);border-color:rgba(16,185,129,.45)" onclick="startPhaseHandsFreeSequence('${pKey}', true)" title="Correr ejercicios manos libres pendientes de esta sección">▶ Manos libres</button>
+            <button class="phase-add-btn" style="color:var(--ink-green);border-color:rgba(16,185,129,.45)" onclick="startPhaseHandsFreeSequence('${pKey}', true)" title="Correr ejercicios con temporizador pendientes de esta sección">▶ Temporizador</button>
           </div>
         ` : ''}
       </div>
@@ -533,10 +516,12 @@ function openCardActionsModal(bIdx) {
         <span style="color:var(--amber)">+</span>
       </button>
     ` : ''}
-    <button class="menu-sheet-btn" onclick="openExerciseNoteModal(${jsArg(block.ex)})">
-      <span>${svgIcon('pin', 15)} ${cfg.note ? 'Editar ajuste de máquina / nota' : 'Agregar ajuste de máquina / nota'}</span>
-      <span style="color:var(--muted)">›</span>
-    </button>
+    ${(!cfg.note || isBlockCollapsed(block)) ? `
+      <button class="menu-sheet-btn" onclick="openExerciseNoteModal(${jsArg(block.ex)})">
+        <span>${svgIcon('pin', 15)} ${cfg.note ? 'Editar ajuste de máquina / nota' : 'Agregar ajuste de máquina / nota'}</span>
+        <span style="color:var(--muted)">›</span>
+      </button>
+    ` : ''}
     <button class="menu-sheet-btn" onclick="openSmartSwapModal(${bIdx})">
       <span>⇄ Reemplazar ejercicio</span>
       <span style="color:var(--muted)">›</span>
@@ -1084,7 +1069,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
         <div class="ss-member-row">
           <span class="cat-dot" style="background:${getCatColor(m.cfg.cat)}"></span>
           <span class="ss-member-name">${esc(m.block.ex)}</span>
-          ${(mHf && blockPhase !== 'cooldown') ? `<span class="mini-tag auto-tag" style="padding:1px 5px;font-size:9.5px">${svgIcon('bolt', 11)} Manos libres</span>` : ''}
+          ${(mHf && blockPhase !== 'cooldown') ? `<span class="mini-tag auto-tag" style="padding:1px 5px;font-size:9.5px">${svgIcon('bolt', 11)} Temporizador</span>` : ''}
           <span class="ss-member-cnt">${mDone}/${m.block.sets.length}</span>
           ${(!mAllDone && !mSkip) ? `<button class="ss-member-menu-btn lock-guard" onclick="openSkipReasonModal(${m.bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
           <button class="ss-member-menu-btn lock-guard" onclick="openCardActionsModal(${m.bIdx})" title="Opciones de ${esc(m.block.ex)}">⋮</button>
@@ -1147,7 +1132,6 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
       <div class="ex-foot">
         <div style="display:flex;gap:5px;align-items:center" class="lock-guard">
           <button class="add-set-btn" onclick="addRoundToSuperset(${jsArg(ssKey)})">+ Ronda</button>
-          <button class="sm-link" onclick="openSupersetGroupMenu(${jsArg(ssKey)})">+ Serie</button>
         </div>
         <div class="ex-foot-right">
           ${restSec > 0 ? `<button class="sm-link lock-guard" onclick="startRestTimer(${restSec},${jsArg(dayBlocks[lastIdx].ex)},${lastIdx},false)">${svgIcon('stopwatch', 13)} Descanso</button>` : ''}
@@ -1267,7 +1251,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
               ${ssMeta ? `<button class="mini-tag ss-tag lock-guard" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">${svgIcon('link', 11, ssMeta.color)} ${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>` : ''}
               <span class="mini-tag">${esc(cfg.cat)}</span>
               ${!hideRestInSS ? `<button class="mini-tag rest-tag lock-guard" onclick="openRestEditModal(${bIdx})" title="Descanso solo hoy">${svgIcon('stopwatch', 11)} ${formatSec(blockRest)}</button>` : ''}
-              ${(isAuto && blockPhase !== 'cooldown') ? `<span class="mini-tag auto-tag" title="Corre trabajo y descanso solos en Modo entrenamiento">${svgIcon('bolt', 11)} Manos libres</span>` : ''}
+              ${(isAuto && blockPhase !== 'cooldown') ? `<span class="mini-tag auto-tag" title="Encadena series y descansos solos en Modo entrenamiento">${svgIcon('bolt', 11)} Temporizador</span>` : ''}
               ${bwMode === 'weighted' ? `<span class="mini-tag bw">Lastre · ${fmtDec(bwKg)}kg</span>` : ''}
               ${bwMode === 'assisted' ? `<span class="mini-tag bw">Asistido · ${fmtDec(bwKg)}kg</span>` : ''}
               ${cfg.uni ? `<span class="mini-tag uni">I/D</span>` : ''}
@@ -1290,7 +1274,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
         </div>
         <div class="ex-foot-right">
           ${!allDone && !skipMeta ? `<button class="sm-link lock-guard" onclick="openSkipReasonModal(${bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
-          ${(m.t && blockPhase !== 'cooldown') ? `<button class="chip-btn green lock-guard" style="padding:5px 8px;font-size:11px" onclick="startExerciseTimer(${bIdx}, {openTrainingMode: ${isAuto ? 'true' : 'false'}})">▶ ${isAuto ? 'Manos libres' : 'Temporizador'}</button>` : ''}
+          ${(m.t && blockPhase !== 'cooldown') ? `<button class="chip-btn green lock-guard" style="padding:5px 8px;font-size:11px" onclick="startExerciseTimer(${bIdx}, {openTrainingMode: ${isAuto ? 'true' : 'false'}})">▶ Temporizador</button>` : ''}
           ${(!hideRestInSS && blockRest > 0) ? `<button class="sm-link lock-guard" onclick="startRestTimer(${blockRest},${jsArg(block.ex)},${bIdx},false)">${svgIcon('stopwatch', 13)} Descanso</button>` : ''}
         </div>
       </div>

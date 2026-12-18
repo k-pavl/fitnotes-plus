@@ -1,4 +1,4 @@
-/* FitNotes+ v2.20.0 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.20.1 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -197,8 +197,8 @@ function renderExerciseFormModal() {
     ${m.t ? `
       <div class="field-row">
         <div>
-          <div class="field-lbl" style="display:flex;align-items:center;gap:5px">${svgIcon('bolt', 14)} Modo manos libres</div>
-          <div class="field-help">Corre trabajo y descanso solos en Modo entrenamiento (descanso 0 s = continuo / EMOM)</div>
+          <div class="field-lbl" style="display:flex;align-items:center;gap:5px">${svgIcon('bolt', 14)} Temporizador automático</div>
+          <div class="field-help">Encadena series y descansos solos en Modo entrenamiento (descanso 0 s = continuo / EMOM)</div>
         </div>
         <button class="switch ${d.autoSeq?'on':''}" onclick="_exFormDraft.autoSeq=!_exFormDraft.autoSeq;renderExerciseFormModal();"></button>
       </div>
@@ -357,37 +357,7 @@ function openSupersetModal(bIdx) {
   const existingLetters = Object.keys(groups).sort();
 
   if (cur) {
-    const others = blocks.map((b, i) => ({ b, i })).filter(x => x.b.ss !== cur.ss);
-    openModal(`${cur.label} ${cur.ss} (${cur.size})`, `
-      <div style="margin-bottom:10px">
-        ${cur.idxs.map((idx, pos) => `
-          <div class="list-item" style="border-left:3px solid ${cur.color}">
-            <div style="min-width:0">
-              <div style="font-weight:700;font-size:13px">${cur.ss}${pos + 1} · ${esc(blocks[idx].ex)}</div>
-              <div style="font-size:11px;color:var(--muted)">${blocks[idx].sets.length} series</div>
-            </div>
-            <button class="chip-btn red" style="padding:5px 8px;font-size:11px" onclick="unlinkFromSuperset(${idx})">Quitar</button>
-          </div>
-        `).join('')}
-      </div>
-      ${others.length ? `
-        <div class="card" style="padding:10px;background:var(--surface2)">
-          <div style="font-weight:700;font-size:12px;margin-bottom:6px">+ Agregar otro ejercicio del día a ${cur.ss} (superserie)</div>
-          <div style="max-height:170px;overflow-y:auto">
-            ${others.map(({ b, i }) => `
-              <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 2px;border-bottom:1px solid var(--line-hair)">
-                <span style="font-size:12px">${esc(b.ex)} ${b.ss ? `<span class="mini-tag">SS-${esc(b.ss)}</span>` : ''}</span>
-                <button class="chip-btn blue" style="padding:4px 8px;font-size:11px" onclick="addIdxToSuperset(${i},${jsArg(cur.ss)})">+ Agregar</button>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      ` : ''}
-      <div style="display:flex;gap:8px;margin-top:10px">
-        <button class="chip-btn red" style="flex:1;justify-content:center;padding:9px" onclick="dissolveSuperset(${jsArg(cur.ss)})">Desarmar ${cur.ss}</button>
-        <button class="chip-btn blue" style="flex:1;justify-content:center;padding:9px" onclick="closeModal()">Listo</button>
-      </div>
-    `, { icon: 'link', iconColor: cur.color });
+    openSupersetGroupMenu(cur.ss);
     return;
   }
 
@@ -543,6 +513,29 @@ function applySmartSwap(bIdx, newExName) {
 }
 
 /* -------------------- Add Exercise, Routines & Copy Day -------------------- */
+function setAddExPhase(p) {
+  _addExPhase = (p === 'auto' || PHASE_META[p]) ? p : 'auto';
+  document.querySelectorAll('#addExPhaseTabs button[data-ph]').forEach(btn => {
+    const isAct = btn.dataset.ph === _addExPhase;
+    const col = btn.dataset.col || '#06b6d4';
+    btn.style.borderColor = isAct ? col : '';
+    btn.style.color = isAct ? col : '';
+    btn.style.background = isAct ? 'var(--surface3)' : '';
+  });
+  const listEl = document.getElementById('addExList');
+  const prevTop = listEl ? listEl.scrollTop : 0;
+  renderAddExList();
+  if (listEl) listEl.scrollTop = prevTop;
+}
+
+function setAddExCat(cat) {
+  _addExCat = cat || 'Todas';
+  document.querySelectorAll('#addExCatStrip .chip-btn').forEach(b => {
+    b.classList.toggle('blue', b.dataset.acat === _addExCat);
+  });
+  renderAddExList();
+}
+
 function openAddExerciseModal(targetPhase = 'auto') {
   _addExPhase = (targetPhase === 'auto' || PHASE_META[targetPhase]) ? targetPhase : 'auto';
   _addExCat = 'Todas';
@@ -553,7 +546,7 @@ function openAddExerciseModal(targetPhase = 'auto') {
       <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px" id="addExPhaseTabs">
         ${phaseChoices.map(([p, icKey, sh, col]) => {
           const active = _addExPhase === p;
-          return `<button class="chip-btn" style="justify-content:center;flex-direction:column;gap:2px;padding:5px 1px;font-size:9.5px;${active?`border-color:${col};color:${col};background:var(--surface3)`:''}" onclick="_addExPhase='${p}';openAddExerciseModal('${p}')">${svgIcon(icKey, 13, col)}<span>${sh}</span></button>`;
+          return `<button class="chip-btn" data-ph="${p}" data-col="${col}" style="justify-content:center;flex-direction:column;gap:2px;padding:5px 1px;font-size:9.5px;${active?`border-color:${col};color:${col};background:var(--surface3)`:''}" onclick="setAddExPhase('${p}')">${svgIcon(icKey, 13, col)}<span>${sh}</span></button>`;
         }).join('')}
       </div>
     </div>
@@ -561,8 +554,8 @@ function openAddExerciseModal(targetPhase = 'auto') {
       + Crear ejercicio nuevo
     </button>
     <input type="text" id="addExSearch" style="width:100%;margin-bottom:8px" placeholder="Buscar entre tus ${Object.keys(state.exercises).length} ejercicios..." oninput="debounceFn('addEx', renderAddExList, 260)" />
-    <div style="display:flex;gap:5px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px">
-      ${cats.map(c => `<button class="chip-btn" onclick="_addExCat='${c}';renderAddExList()">${c}</button>`).join('')}
+    <div id="addExCatStrip" style="display:flex;gap:5px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px">
+      ${cats.map(c => `<button class="chip-btn ${c==='Todas'?'blue':''}" data-acat="${esc(c)}" onclick="setAddExCat(${jsArg(c)})">${esc(c)}</button>`).join('')}
     </div>
     <div id="addExList" style="max-height:40dvh;overflow-y:auto"></div>
   `, { key: 'addExModal', reopen: () => openAddExerciseModal(_addExPhase || 'auto') });
@@ -596,7 +589,7 @@ function renderAddExList() {
       <div class="list-item">
         <div style="min-width:0">
           <div style="font-weight:700;font-size:13px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
-          <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ${phaseIcon(autoPhKey, 11)} ${autoPh.short} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}${isExerciseHandsFree(e)?` · ${svgIcon('bolt', 11)} Manos libres`:''}</div>
+          <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ${phaseIcon(autoPhKey, 11)} ${autoPh.short} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}${isExerciseHandsFree(e)?` · ${svgIcon('bolt', 11)} Temporizador`:''}</div>
         </div>
         <button class="chip-btn blue" onclick="addExerciseToDay(${jsArg(e.name)}, _addExPhase==='auto'?null:_addExPhase)">+ Agregar</button>
       </div>
@@ -667,34 +660,37 @@ function getLatestBlockInSameRoutine(rtId, exName, targetDate) {
   return searchIn(allDates.filter(d => d < targetDate)) || searchIn(allDates.filter(d => d !== targetDate));
 }
 
-function findLastSessionWithPending(beforeDate) {
+function findSessionsWithPending(beforeDate) {
   const dates = Object.keys(state.workouts).filter(d => d < beforeDate).sort().reverse();
+  const out = [];
   for (const dt of dates) {
-    const blocks = state.workouts[dt] || [];
+    const ordered = getOrderedDayBlocks(state.workouts[dt] || []);
     const pend = [];
-    blocks.forEach((b, idx) => {
+    ordered.forEach(({ block: b, idx }) => {
       if (getBlockPhase(b) === 'sport') return;
       const doneN = b.sets.filter(s => s.done).length;
       if (doneN < b.sets.length) {
         pend.push({ idx, block: b, doneN, totalN: b.sets.length });
       }
     });
-    if (pend.length) return { date: dt, items: pend };
+    if (pend.length) out.push({ date: dt, items: pend });
   }
-  return null;
+  return out;
 }
 
-function openPendingToExtrasModal() {
-  const found = findLastSessionWithPending(currentDate);
-  if (!found || !found.items.length) {
-    showToast('No hay ejercicios pendientes en sesiones anteriores');
-    return;
-  }
-  _selImportCtx = {
+function findLastSessionWithPending(beforeDate) {
+  const all = findSessionsWithPending(beforeDate);
+  return all.length ? all[0] : null;
+}
+
+function _buildPendingExtrasCtx(sessions, targetDate = null) {
+  const chosen = (targetDate ? sessions.find(s => s.date === targetDate) : null) || sessions[0];
+  return {
     kind: 'pending_extras',
-    srcDate: found.date,
-    name: `Pendientes (${formatDateLong(found.date)}) → Extras`,
-    items: found.items.map(it => ({
+    srcDate: chosen.date,
+    pendingDates: sessions.map(s => ({ date: s.date, count: s.items.length })),
+    name: 'Pendientes → Extras',
+    items: chosen.items.map(it => ({
       idx: it.idx,
       ex: it.block.ex,
       phase: 'extras',
@@ -705,7 +701,33 @@ function openPendingToExtrasModal() {
       checked: true
     }))
   };
-  renderSelectiveImportModal();
+}
+
+function openPendingToExtrasModal(targetDate = null) {
+  const sessions = findSessionsWithPending(currentDate);
+  if (!sessions.length) {
+    showToast('No hay ejercicios pendientes en sesiones anteriores');
+    return;
+  }
+  _selImportCtx = _buildPendingExtrasCtx(sessions, targetDate);
+  renderSelectiveImportModal({ resetListScroll: true });
+}
+
+function selectPendingExtrasDate(dt) {
+  const sessions = findSessionsWithPending(currentDate);
+  if (!sessions.length) return;
+  const strip = document.getElementById('pendDateStrip');
+  const prevStripLeft = strip ? strip.scrollLeft : 0;
+  _selImportCtx = _buildPendingExtrasCtx(sessions, dt);
+  renderSelectiveImportModal({ resetListScroll: true });
+  const nextStrip = document.getElementById('pendDateStrip');
+  if (nextStrip) {
+    nextStrip.scrollLeft = prevStripLeft;
+    const actBtn = nextStrip.querySelector('.pend-date-chip.active');
+    if (actBtn && actBtn.scrollIntoView) {
+      actBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }
 }
 
 function openLoadRoutineModal() {
@@ -728,19 +750,20 @@ function openLoadRoutineModal() {
         <button class="chip-btn blue" onclick="closeModal();openRoutineEditorModal(null);">+ Crear primera rutina</button>
       </div>
     `}
-  `, { icon: 'routines' });
+  `, { key: 'loadRoutineModal', icon: 'routines' });
 }
 
 function openRoutineSelectModal(rtId, forceLatest) {
   const r = state.routines.find(x => x.id === rtId);
   if (!r) return;
   const useLatest = (forceLatest !== undefined) ? forceLatest : routineUseLatest;
+  const ordered = getOrderedRoutineItems(r.items || []);
   _selImportCtx = {
     kind: 'routine',
     rtId,
     name: r.name,
     useLatest,
-    items: r.items.map((it, idx) => ({
+    items: ordered.map(({ item: it, idx }) => ({
       idx,
       ex: it.ex,
       phase: getBlockPhase(it),
@@ -749,17 +772,18 @@ function openRoutineSelectModal(rtId, forceLatest) {
       checked: true
     }))
   };
-  renderSelectiveImportModal();
+  renderSelectiveImportModal({ resetListScroll: true });
 }
 
 function openCopyDaySelectModal(srcDate) {
   const src = state.workouts[srcDate] || [];
   if (!src.length) { showToast(`No hay ejercicios cargados el ${formatDateDMY4(srcDate)}`); return; }
+  const ordered = getOrderedDayBlocks(src);
   _selImportCtx = {
     kind: 'day',
     srcDate,
     name: formatDateLong(srcDate),
-    items: src.map((b, idx) => ({
+    items: ordered.map(({ block: b, idx }) => ({
       idx,
       ex: b.ex,
       phase: getBlockPhase(b),
@@ -768,10 +792,43 @@ function openCopyDaySelectModal(srcDate) {
       checked: true
     }))
   };
-  renderSelectiveImportModal();
+  renderSelectiveImportModal({ resetListScroll: true });
 }
 
-function renderSelectiveImportModal() {
+function _syncSelectiveImportUi() {
+  const ctx = _selImportCtx;
+  if (!ctx) return;
+  const selCount = ctx.items.filter(x => x.checked).length;
+  const allChecked = selCount === ctx.items.length;
+  const toggleBtn = document.getElementById('selImportToggleAllBtn');
+  if (toggleBtn) toggleBtn.textContent = allChecked ? 'Deseleccionar todo' : 'Seleccionar todo';
+  const commitBtn = document.getElementById('selImportCommitBtn');
+  if (commitBtn) {
+    commitBtn.disabled = selCount === 0;
+    commitBtn.textContent = ctx.kind === 'pending_extras'
+      ? `Mandar a Extras (${selCount}/${ctx.items.length}) ✓`
+      : `Cargar (${selCount}/${ctx.items.length}) ✓`;
+  }
+}
+
+function onSelectiveImportToggle(i, checked) {
+  if (!_selImportCtx || !_selImportCtx.items[i]) return;
+  _selImportCtx.items[i].checked = !!checked;
+  _syncSelectiveImportUi();
+}
+
+function toggleAllSelectiveImport() {
+  if (!_selImportCtx) return;
+  const allChecked = _selImportCtx.items.every(x => x.checked);
+  const nextVal = !allChecked;
+  _selImportCtx.items.forEach(x => { x.checked = nextVal; });
+  document.querySelectorAll('#selImportList input[type="checkbox"]').forEach(cb => {
+    cb.checked = nextVal;
+  });
+  _syncSelectiveImportUi();
+}
+
+function renderSelectiveImportModal(opts = {}) {
   const ctx = _selImportCtx;
   if (!ctx) return;
   const selCount = ctx.items.filter(x => x.checked).length;
@@ -780,14 +837,27 @@ function renderSelectiveImportModal() {
     ? ctx.name
     : (ctx.kind === 'pending_extras' ? ctx.name : `Copiar · ${ctx.name}`);
   const titleIcon = ctx.kind === 'routine' ? 'routines' : (ctx.kind === 'pending_extras' ? 'pending_pull' : 'copy');
+  const dowsShort = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+  const pendStripHtml = (ctx.kind === 'pending_extras' && Array.isArray(ctx.pendingDates) && ctx.pendingDates.length) ? `
+    <div id="pendDateStrip" class="pend-date-strip">
+      ${ctx.pendingDates.map(pd => {
+        const dObj = parseISO(pd.date);
+        const lbl = `${dowsShort[dObj.getDay()]} ${formatDateSmartYear(pd.date)} (${pd.count})`;
+        const isAct = pd.date === ctx.srcDate;
+        return `<button class="pend-date-chip ${isAct ? 'active' : ''}" onclick="selectPendingExtrasDate('${pd.date}')">${esc(lbl)}</button>`;
+      }).join('')}
+    </div>
+  ` : '';
+
   openModal(titleTxt, `
+    ${pendStripHtml}
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-      <span style="font-size:12px;color:var(--muted)">${ctx.kind === 'pending_extras' ? 'Elegí cuáles cargar en Extras:' : 'Elegí qué ejercicios incluir:'}</span>
-      <button class="chip-btn" style="padding:4px 8px;font-size:11px" onclick="_selImportCtx.items.forEach(x=>x.checked=${!allChecked});renderSelectiveImportModal();">
+      <span style="font-size:12px;color:var(--muted)">${ctx.kind === 'pending_extras' ? `Pendientes del ${formatDateDMY4(ctx.srcDate)} → Extras:` : 'Elegí qué ejercicios incluir:'}</span>
+      <button id="selImportToggleAllBtn" class="chip-btn" style="padding:4px 8px;font-size:11px" onclick="toggleAllSelectiveImport()">
         ${allChecked ? 'Deseleccionar todo' : 'Seleccionar todo'}
       </button>
     </div>
-    <div style="max-height:48dvh;overflow-y:auto;margin-bottom:12px">
+    <div id="selImportList" style="max-height:48dvh;overflow-y:auto;margin-bottom:12px">
       ${ctx.items.map((it, i) => {
         const pm = PHASE_META[it.phase] || PHASE_META.main;
         const subMeta = ctx.kind === 'pending_extras'
@@ -797,7 +867,7 @@ function renderSelectiveImportModal() {
           <label class="list-item" style="cursor:pointer;${it.ss ? `border-left:3px solid ${getSupersetColor(it.ss)}` : ''}">
             <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1">
               <input type="checkbox" ${it.checked?'checked':''} style="width:18px;height:18px;accent-color:var(--green);flex-shrink:0"
-                onchange="_selImportCtx.items[${i}].checked=this.checked;renderSelectiveImportModal();" />
+                onchange="onSelectiveImportToggle(${i}, this.checked)" />
               <div style="min-width:0">
                 <div style="font-weight:700;font-size:13px">${esc(it.ex)}</div>
                 <div style="font-size:11px;color:var(--muted)">${subMeta}</div>
@@ -809,11 +879,11 @@ function renderSelectiveImportModal() {
     </div>
     <div style="display:flex;gap:8px">
       <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
-      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="commitSelectiveImport()" ${selCount===0?'disabled':''}>
+      <button id="selImportCommitBtn" class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="commitSelectiveImport()" ${selCount===0?'disabled':''}>
         ${ctx.kind === 'pending_extras' ? `Mandar a Extras (${selCount}/${ctx.items.length}) ✓` : `Cargar (${selCount}/${ctx.items.length}) ✓`}
       </button>
     </div>
-  `, { key: 'selImportModal', icon: titleIcon, replace: true });
+  `, { key: 'selImportModal', icon: titleIcon, replace: true, resetScroll: !!opts.resetListScroll });
 }
 
 function commitSelectiveImport() {
@@ -850,7 +920,7 @@ function buildSupersetRemap(items, destBlocks) {
 
 function pullPendingIntoExtras(srcDate, chosenIdxs) {
   const rawSrc = state.workouts[srcDate] || [];
-  const selected = rawSrc.filter((_, idx) => chosenIdxs.has(idx));
+  const selected = getOrderedDayBlocks(rawSrc).filter(x => chosenIdxs.has(x.idx)).map(x => x.block);
   if (!selected.length) return;
   saveUndoSnapshot('Pendientes a Extras');
   const dest = ensureDay(currentDate);
@@ -882,7 +952,8 @@ function loadRoutineToDate(rtId, forceLatest, chosenIdxs = null) {
   if (!r) return;
   const useLatest = (forceLatest !== undefined) ? forceLatest : routineUseLatest;
   const arr = ensureDay(currentDate);
-  const filteredItems = chosenIdxs ? r.items.filter((_, idx) => chosenIdxs.has(idx)) : r.items;
+  const orderedRt = getOrderedRoutineItems(r.items || []);
+  const filteredItems = (chosenIdxs ? orderedRt.filter(x => chosenIdxs.has(x.idx)) : orderedRt).map(x => x.item);
   if (!filteredItems.length) return;
   saveUndoSnapshot(`Rutina ${r.name}`);
 
@@ -946,7 +1017,7 @@ function loadRoutineToDate(rtId, forceLatest, chosenIdxs = null) {
 }
 
 function buildRoutineItemsFromDay(blocks) {
-  return blocks.map(b => ({
+  return getOrderedDayBlocks(blocks).map(({ block: b }) => ({
     ex: b.ex,
     phase: getBlockPhase(b),
     rest: getBlockRestSec(b),
@@ -1059,25 +1130,25 @@ function openUpdateTemplateModal() {
   const linkedId = state.dayMeta?.[currentDate]?.routineId || null;
   const linkedRt = linkedId ? state.routines.find(r => r.id === linkedId) : null;
 
+  const otherRts = linkedRt ? state.routines.filter(r => r.id !== linkedRt.id) : state.routines;
   openModal('↻ Actualizar rutina', `
     ${linkedRt ? `
-      <button class="chip-btn green" style="width:100%;justify-content:center;padding:11px;margin-bottom:12px" onclick="executeUpdateTemplate(${jsArg(linkedRt.id)})">
+      <button class="chip-btn green" style="width:100%;justify-content:center;padding:11px;margin-bottom:${otherRts.length ? '12px' : '2px'}" onclick="executeUpdateTemplate(${jsArg(linkedRt.id)})">
         ↻ Sobrescribir "${esc(linkedRt.name)}" (rutina activa hoy)
       </button>
     ` : ''}
-    <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px">${linkedRt ? 'O elegí otra rutina para actualizar:' : 'Elegí qué rutina sobrescribir:'}</div>
-    ${state.routines.map(r => `
-      <div class="list-item">
-        <div style="min-width:0;flex:1">
-          <div style="font-weight:700">${esc(r.name)}</div>
-          <div style="font-size:11px;color:var(--muted)">${r.items.length} ejercicios</div>
+    ${otherRts.length ? `
+      <div style="font-size:11px;font-weight:700;color:var(--muted);margin-bottom:6px">${linkedRt ? 'O elegí otra rutina para actualizar:' : 'Elegí qué rutina sobrescribir:'}</div>
+      ${otherRts.map(r => `
+        <div class="list-item">
+          <div style="min-width:0;flex:1">
+            <div style="font-weight:700">${esc(r.name)}</div>
+            <div style="font-size:11px;color:var(--muted)">${r.items.length} ejercicios</div>
+          </div>
+          <button class="chip-btn blue" onclick="executeUpdateTemplate(${jsArg(r.id)})">Actualizar</button>
         </div>
-        <button class="chip-btn blue" onclick="executeUpdateTemplate(${jsArg(r.id)})">Actualizar</button>
-      </div>
-    `).join('')}
-    <div style="margin-top:10px">
-      <button class="chip-btn amber" style="width:100%;justify-content:center;padding:9px" onclick="closeModal();saveDayAsRoutine();">${svgIcon('star', 14)} Guardar como rutina nueva</button>
-    </div>
+      `).join('')}
+    ` : ''}
   `);
 }
 
@@ -1266,19 +1337,11 @@ function openCopyDayModal() {
     .slice(0, 15);
   const defaultSrc = recentDates[0] || addDaysISO(currentDate, -7);
 
-  const pendFound = findLastSessionWithPending(currentDate);
   openModal('Copiar un día anterior a hoy', `
-    ${pendFound ? `
-      <div style="margin-bottom:10px">
-        <button class="chip-btn blue" style="width:100%;justify-content:center;padding:10px" onclick="openPendingToExtrasModal()">
-          ${svgIcon('pending_pull', 14)} Traer pendientes del ${formatDateDM(pendFound.date)} a Extras (${pendFound.items.length} ${pendFound.items.length===1?'ejercicio':'ejercicios'})
-        </button>
-      </div>
-    ` : ''}
     ${recentDates.length ? `
-      <div style="max-height:42dvh;overflow-y:auto;margin-bottom:12px">
+      <div style="max-height:46dvh;overflow-y:auto;margin-bottom:12px">
         ${recentDates.map(dt => {
-          const blks = state.workouts[dt] || [];
+          const blks = getOrderedDayBlocks(state.workouts[dt] || []).map(x => x.block);
           const srcRtId = state.dayMeta?.[dt]?.routineId || '';
           const srcRt = srcRtId ? state.routines.find(r => r.id === srcRtId) : null;
           const names = blks.slice(0, 3).map(b => b.ex).join(', ') + (blks.length > 3 ? ` +${blks.length - 3}` : '');
@@ -1312,7 +1375,8 @@ function executeCopyDay() {
 
 function pullDayIntoCurrent(srcDate, chosenIdxs = null) {
   const rawSrc = state.workouts[srcDate] || [];
-  const src = chosenIdxs ? rawSrc.filter((_, idx) => chosenIdxs.has(idx)) : rawSrc;
+  const ordSrc = getOrderedDayBlocks(rawSrc);
+  const src = (chosenIdxs ? ordSrc.filter(x => chosenIdxs.has(x.idx)) : ordSrc).map(x => x.block);
   if (!src.length) { showToast(`No hay ejercicios seleccionados del ${formatDateDMY4(srcDate)}`); return; }
   saveUndoSnapshot(`Copiar ${formatDateDMY4(srcDate)}`);
   const dest = ensureDay(currentDate);
@@ -1418,7 +1482,7 @@ function openExerciseHistoryModal(exName, showAll = false) {
       <button class="chip-btn blue" onclick="selectedChartEx=${jsArg(exName)};progressShowAllHist=false;analyticsSub='progress';closeModal();switchTab('analytics');">Ver gráfico completo en Análisis</button>
     </div>
     ${renderExerciseHistoryListHtml(exName, histModalShowAll, `openExerciseHistoryModal(${jsArg(exName)}, true)`)}
-  `, { icon: 'trend' });
+  `, { key: 'exHist_' + exName, icon: 'trend' });
 }
 
 /* -------------------- VIEW 4: LIBRARY (ROUTINES + EXERCISES) -------------------- */
@@ -1542,7 +1606,7 @@ function renderLibraryExerciseList() {
     <div class="list-item">
       <div style="min-width:0">
         <div style="font-weight:700;font-size:13px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
-        <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}${isExerciseHandsFree(e)?` · ${svgIcon('bolt', 11)} Manos libres`:''} ${getExBwMode(e)==='weighted'?'· Lastre':(getExBwMode(e)==='assisted'?'· Asistido':'')} ${e.uni?'· I/D':''}</div>
+        <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}${isExerciseHandsFree(e)?` · ${svgIcon('bolt', 11)} Temporizador`:''} ${getExBwMode(e)==='weighted'?'· Lastre':(getExBwMode(e)==='assisted'?'· Asistido':'')} ${e.uni?'· I/D':''}</div>
       </div>
       <div style="display:flex;gap:5px">
         <button class="ex-tbtn" onclick="openExerciseFormModal(${jsArg(e.name)})" title="Editar ejercicio">${svgIcon('settings', 14)}</button>
@@ -1600,7 +1664,7 @@ function buildGeminiRoutinePrompt() {
     '5. Series y repeticiones o tiempo: usá "4x8", "3x8-12" (meta de rango), "3x45s" o "2x1m".',
     '6. Descanso: en segundos o minutos (ej: "120s", "90s", "1m30s", "5s").',
     '7. Superseries: poné los ejercicios de la misma superserie en líneas consecutivas y agregá "| SS-A", "| SS-B", etc. en cada uno.',
-    '8. Opcionales separados por "|": I/D (unilateral), Lastre, Asistido, Manos libres, nota: indicación breve.',
+    '8. Opcionales separados por "|": I/D (unilateral), Lastre, Asistido, Temporizador, nota: indicación breve.',
     '',
     'Ejemplo exacto:',
     'Rutina: Día 1 · Empuje + Tirón',
@@ -1608,8 +1672,8 @@ function buildGeminiRoutinePrompt() {
     '[Sesión] Dominadas (Espalda) | 4x6-8 | 150s | SS-A | Lastre',
     '[Sesión] Press Inclinado con Mancuernas (Pecho) | 4x8-10 | 120s | SS-A',
     '[Sesión] Remo a 1 Brazo (Espalda) | 3x10-12 | 90s | I/D | nota: pausa 1s arriba',
-    '[Sesión] Plancha Isométrica (Abdominales) | 3x45s | 45s | Manos libres',
-    '[Elongación] Estiramiento de Pectoral (Estiramiento) | 2x40s | 5s | Manos libres',
+    '[Sesión] Plancha Isométrica (Abdominales) | 3x45s | 45s | Temporizador',
+    '[Elongación] Estiramiento de Pectoral (Estiramiento) | 2x40s | 5s | Temporizador',
     '',
     'Devolveme ÚNICAMENTE el bloque de texto listo para copiar y pegar, sin texto introductorio ni explicaciones.'
   ].join('\n');
@@ -1820,7 +1884,7 @@ function parseRoutineImportText(rawText) {
         bwMode = 'weighted';
       } else if (/^(?:asistido|asistencia)$/.test(pLow)) {
         bwMode = 'assisted';
-      } else if (/^(?:manos\s*libres|auto|autoseq)$/.test(pLow)) {
+      } else if (/^(?:temporizador|manos\s*libres|auto|autoseq)$/.test(pLow)) {
         isAutoSeq = true;
       }
     });

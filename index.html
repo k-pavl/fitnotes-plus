@@ -13,13 +13,13 @@
 <link rel="apple-touch-icon" href="./icon-192.png" />
 
 <script>(function(){try{var a=JSON.parse(localStorage.getItem('fitnotes_plus_appearance_v1')||'{}');var m=a.themeMode||'dark';var t=m==='auto'?(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):(m==='light'?'light':'dark');var c=['soft','normal','high'].indexOf(a.contrastLevel)>=0?a.contrastLevel:'normal';document.documentElement.dataset.theme=t;document.documentElement.dataset.contrast=c;var mc=document.getElementById('metaThemeColor');if(mc)mc.setAttribute('content',t==='light'?'#f1f5f9':'#0c0f14');}catch(e){}})();</script>
-<link rel="stylesheet" href="./styles.css?v=2.20.0" />
+<link rel="stylesheet" href="./styles.css?v=2.20.1" />
 
 </head>
 <body>
 <div id="oledDimmer"></div>
 
-<!-- Modo entrenamiento unificado (OLED + Manos libres) -->
+<!-- Modo entrenamiento unificado (OLED + Temporizador) -->
 <div id="oledSleep" onclick="wakeFromOledSleep(event)">
   <div class="sleep-time" id="sleepClock">00:00</div>
   <div class="sleep-status" id="sleepStatus">Modo entrenamiento · Pantalla en ahorro</div>
@@ -46,7 +46,7 @@
     <div class="topbar-row">
       <div class="brand">
         <span>FitNotes+</span>
-        <span class="brand-badge">v2.20.0</span>
+        <span class="brand-badge">v2.20.1</span>
         <button class="sync-pill" id="syncPillBtn" onclick="onSyncPillClick()" title="Sincronizar con Google Drive">
           <span class="sync-dot" id="syncDot"></span>
           <span id="syncText">Local</span>
@@ -126,12 +126,12 @@
 <!-- Clean starter catalog (no personal data; everything is stored locally on each device) -->
 <script id="embedded-seed" type="application/json">{"v":2,"clean":true,"exercises":[{"id":"Press Plano","c":"Pecho","t":"wr","bw":0,"u":0,"s":["Tríceps","Hombros"],"r":150},{"id":"Press Inclinado con Mancuernas","c":"Pecho","t":"wr","bw":0,"u":0,"s":["Tríceps","Hombros"],"r":120},{"id":"Flexiones de Brazos","c":"Pecho","t":"r","bw":1,"u":0,"s":["Tríceps","Hombros"],"r":90},{"id":"Dominadas","c":"Espalda","t":"wr","bw":1,"u":0,"s":["Bíceps","Antebrazos"],"r":150},{"id":"Remo con Mancuerna a 1 Brazo","c":"Espalda","t":"wr","bw":0,"u":1,"s":["Bíceps","Hombros"],"r":90},{"id":"Jalón al Pecho","c":"Espalda","t":"wr","bw":0,"u":0,"s":["Bíceps"],"r":90},{"id":"Face Pull en Polea","c":"Espalda","t":"wr","bw":0,"u":0,"s":["Hombros"],"r":75},{"id":"Press Militar","c":"Hombros","t":"wr","bw":0,"u":0,"s":["Tríceps"],"r":120},{"id":"Vuelos Laterales","c":"Hombros","t":"wr","bw":0,"u":0,"s":[],"r":75},{"id":"Curl de Bíceps con Mancuernas","c":"Bíceps","t":"wr","bw":0,"u":0,"s":[],"r":75},{"id":"Fondos en Paralelas","c":"Tríceps","t":"wr","bw":1,"u":0,"s":["Pecho","Hombros"],"r":120},{"id":"Extensión de Tríceps en Polea","c":"Tríceps","t":"wr","bw":0,"u":0,"s":[],"r":75},{"id":"Curl de Muñeca / Agarre","c":"Antebrazos","t":"wr","bw":0,"u":0,"s":[],"r":60},{"id":"Plancha Isométrica","c":"Abdominales","t":"t","bw":0,"u":0,"s":[],"r":60},{"id":"Sentadilla con Barra","c":"Cuádriceps","t":"wr","bw":0,"u":0,"s":["Glúteos","Abdominales"],"r":150},{"id":"Sentadilla Búlgara","c":"Cuádriceps","t":"wr","bw":0,"u":1,"s":["Glúteos"],"r":120},{"id":"Prensa de Piernas","c":"Cuádriceps","t":"wr","bw":0,"u":0,"s":["Glúteos"],"r":120},{"id":"Peso Muerto Rumano","c":"Isquiotibiales","t":"wr","bw":0,"u":0,"s":["Glúteos","Espalda"],"r":150},{"id":"Hip Thrust","c":"Glúteos","t":"wr","bw":0,"u":0,"s":["Isquiotibiales"],"r":120},{"id":"Elevación de Talones","c":"Gemelos","t":"wr","bw":0,"u":0,"s":[],"r":60},{"id":"Movilidad Articular","c":"Movilidad","t":"r","bw":0,"u":0,"s":[],"r":30,"ph":"warmup"},{"id":"Estiramiento General","c":"Estiramiento","t":"t","bw":0,"u":0,"s":[],"r":5,"ph":"cooldown"}],"days":[],"routines":[]}</script>
 
-<script src="./core.js?v=2.20.0"></script>
-<script src="./timers.js?v=2.20.0"></script>
-<script src="./workout.js?v=2.20.0"></script>
-<script src="./library.js?v=2.20.0"></script>
-<script src="./analytics.js?v=2.20.0"></script>
-<script src="./sync.js?v=2.20.0"></script>
+<script src="./core.js?v=2.20.1"></script>
+<script src="./timers.js?v=2.20.1"></script>
+<script src="./workout.js?v=2.20.1"></script>
+<script src="./library.js?v=2.20.1"></script>
+<script src="./analytics.js?v=2.20.1"></script>
+<script src="./sync.js?v=2.20.1"></script>
 <script>boot();</script>
 </body>
 </html>

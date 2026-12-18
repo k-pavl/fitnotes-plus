@@ -1,4 +1,4 @@
-/* FitNotes+ v2.20.0 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.20.1 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;
@@ -105,7 +105,7 @@ function renderCalendarView() {
       ${pvMeta.note ? `<div class="ex-note-bar" style="margin-bottom:6px">${svgIcon('note', 13)}<span>${esc(pvMeta.note)}</span></div>` : ''}
       ${pvBlocks.length ? `
         <div style="display:flex;flex-direction:column;gap:4px">
-          ${pvBlocks.map(b => {
+          ${getOrderedDayBlocks(pvBlocks).map(({ block: b }) => {
             const c = (state.exercises[b.ex] || {}).cat;
             const dCnt = b.sets.filter(s => s.done).length;
             return `<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid var(--line-subtle)">
@@ -1596,10 +1596,7 @@ function renderAnalyticsDiagnosticsTab() {
       sev: 'sev-up',
       title: `Listo para subir carga · ${x.ex}`,
       sub: `Último registro: ${x.lastBrief} (${x.effTxt}). Podés probar +1,25–2,5 kg o +1–2 reps en la próxima sesión.`,
-      actions: `
-        <button class="chip-btn green" onclick="openAnalyticsForEx(${jsArg(x.ex)})">${svgIcon('trend', 12)} Progreso</button>
-        <button class="chip-btn" onclick="openExerciseHistoryModal(${jsArg(x.ex)})">Historial</button>
-      `
+      actions: `<button class="chip-btn green" onclick="openAnalyticsForEx(${jsArg(x.ex)})">${svgIcon('trend', 12)} Progreso</button>`
     });
   });
   diag.stagnant.slice(0, 3).forEach(x => {

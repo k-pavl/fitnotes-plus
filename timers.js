@@ -1,4 +1,4 @@
-/* FitNotes+ v2.20.0 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.20.1 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -491,8 +491,8 @@ function updateOledSleepDisplay() {
     } else {
       el.classList.add('hf-work');
       const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'IZQ · ' : 'DER · ') : '';
-      st.textContent = `${sideLbl}TRABAJO${pauseTag}`;
-      let nextHint = `${timer.exerciseName || ''} · Ronda ${setNum}/${totalSetsInEx}${seqBadge}`;
+      st.textContent = `${sideLbl}${timer.exerciseName || 'En curso'}${pauseTag}`;
+      let nextHint = `Ronda ${setNum}/${totalSetsInEx}${seqBadge}`;
       if (timer.seqActive && timer.seqPos + 1 < timer.seqQueue.length) {
         const nxtItem = timer.seqQueue[timer.seqPos + 1];
         const nxtBlk = (state.workouts[timer.date || currentDate] || [])[nxtItem.bIdx];
@@ -536,7 +536,7 @@ function updateOledSleepDisplay() {
     if (btn) {
       btn.style.display = 'inline-block';
       btn.className = 'sleep-btn';
-      btn.textContent = isAuto ? '▶ Iniciar manos libres' : '▶ Empezar serie';
+      btn.textContent = isAuto ? '▶ Iniciar temporizador' : '▶ Empezar serie';
     }
   } else {
     clearEditRow();
@@ -635,13 +635,13 @@ function startHandsFreeSequence(startBIdx, opts = {}) {
   timer.seqQueue = queue;
   timer.seqPos = 0;
   startExerciseTimer(queue[0].bIdx, { sIdx: queue[0].sIdx, date: dt, keepSequence: true, openTrainingMode: opts.openTrainingMode !== false });
-  showToast(`Manos libres iniciado (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
+  showToast(`Temporizador iniciado (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
 }
 
 function startPhaseHandsFreeSequence(pKey, openTrainingMode = true) {
   const queue = buildHandsFreeQueue(currentDate, null, null, pKey);
   if (!queue.length) {
-    showToast(`No hay series manos libres pendientes en ${PHASE_META[pKey]?.label || pKey}`);
+    showToast(`No hay series con temporizador pendientes en ${PHASE_META[pKey]?.label || pKey}`);
     return;
   }
   unlockAudioCtx();
@@ -650,7 +650,7 @@ function startPhaseHandsFreeSequence(pKey, openTrainingMode = true) {
   timer.seqQueue = queue;
   timer.seqPos = 0;
   startExerciseTimer(queue[0].bIdx, { sIdx: queue[0].sIdx, date: currentDate, keepSequence: true, openTrainingMode });
-  showToast(`Manos libres · ${PHASE_META[pKey]?.label || pKey} (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
+  showToast(`Temporizador · ${PHASE_META[pKey]?.label || pKey} (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
 }
 
 function startExerciseTimer(bIdx, opts = {}) {
@@ -777,7 +777,8 @@ function finishTimedExerciseSet() {
     stObj.done = true;
     isW = (stObj.st || 'E') === 'W';
     const ph = getBlockPhase(blk);
-    if (ph === 'sport' && !isActivityTotalTimeBlock(cfg, blk)) startSportTurnIfNeeded(blk, dt);
+    const _blkCfg = state.exercises[blk.ex] || {};
+    if (ph === 'sport') { if (!isActivityTotalTimeBlock(_blkCfg, blk)) startSportTurnIfNeeded(blk, dt); }
     else startSessionClockIfNeeded(dt);
     if (!isMainLikePhase(ph)) shouldChainRest = false;
     if (isMainLikePhase(ph) && !isW) {
@@ -824,7 +825,7 @@ function finishTimedExerciseSet() {
     vibrate([220, 90, 220, 90, 380]);
     stopTimer();
     renderAll();
-    showToast('✓ Manos libres completado');
+    showToast('✓ Temporizador completado');
     return;
   }
 
@@ -972,7 +973,7 @@ function tickTimer() {
     const ceilRem = Math.ceil(rem);
     barCard.classList.add('exercise-mode');
     clk.textContent = formatSec(ceilRem);
-    const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'Lado izquierdo' : 'Lado derecho') : 'Trabajo';
+    const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'Lado izquierdo' : 'Lado derecho') : 'En curso';
     const seqTxt = timer.seqActive ? ` (${timer.seqPos + 1}/${timer.seqQueue.length})` : '';
     title.innerHTML = `${svgIcon('stopwatch', 13, 'var(--green)')} ${esc(sideLbl + seqTxt + pauseTag)}`;
     sub.textContent = timer.exerciseName;
@@ -1143,8 +1144,9 @@ function reopenSession(iso = currentDate) {
   const dm = ensureDayMeta(iso);
   delete dm.sessionEndTs;
   if (!dm.sessionStartTs) dm.sessionStartTs = Date.now();
+  dm.updatedAt = Date.now();
   persistState();
-  renderSessionBar();
+  renderAll();
   showToast('Sesión reabierta ▶');
 }
 
@@ -1243,7 +1245,6 @@ function openEditSessionTimesModal(iso = currentDate) {
   const dm = state.dayMeta?.[iso] || {};
   const sVal = dm.sessionStartTs ? formatClockHHMM(dm.sessionStartTs) : '';
   const eVal = dm.sessionEndTs ? formatClockHHMM(dm.sessionEndTs) : '';
-  const lim = Number(state.settings.sessionLimitMin) || 0;
   openModal('Horarios de la sesión', `
     <div class="field-row">
       <div class="field-lbl">Hora de inicio</div>
@@ -1252,10 +1253,6 @@ function openEditSessionTimesModal(iso = currentDate) {
     <div class="field-row">
       <div class="field-lbl">Hora de fin</div>
       <input type="time" id="sessEndIn" value="${eVal}" />
-    </div>
-    <div class="field-row">
-      <div class="field-lbl">Tope horario (min · aviso 10m antes)</div>
-      <input type="number" class="num-in" value="${lim}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';persistState(false);renderSessionBar();" />
     </div>
     <div style="display:flex;gap:8px;margin-top:12px">
       ${dm.sessionStartTs ? `<button class="chip-btn red" onclick="clearSessionTimes('${iso}')">Reiniciar</button>` : ''}
@@ -1465,6 +1462,169 @@ function finalizeSessionNow(iso) {
   renderAll();
 }
 
+function isDayClosedSummary(iso = currentDate) {
+  const blocks = state?.workouts?.[iso] || [];
+  if (!blocks.length) return false;
+  const dm = state?.dayMeta?.[iso] || {};
+  return !!dm.sessionEndTs || iso < todayISO();
+}
+
+function buildActivityExtraLinesHtml(iso, extraCls = '') {
+  const act = getDayActivityTotals(iso);
+  const swimDistTxt = formatSwimDistance(act);
+  const rows = [];
+  if (swimDistTxt || act.swimMin > 0) {
+    const parts = [swimDistTxt, act.swimMin > 0 ? formatDurationReadable(act.swimMin) : ''].filter(Boolean);
+    rows.push(`<div class="dh-act-row ${extraCls}">${svgIcon('sport', 13, 'var(--cyan)')} <span><strong>Natación</strong>${parts.length ? ` · ${esc(parts.join(' · '))}` : ''}</span></div>`);
+  }
+  if (act.climbMin > 0) {
+    rows.push(`<div class="dh-act-row ${extraCls}">${svgIcon('sport', 13, 'var(--blue)')} <span><strong>Escalada</strong> · ${esc(formatDurationReadable(act.climbMin))}</span></div>`);
+  }
+  return rows.join('');
+}
+
+function renderDayTopSummaryHtml(iso = currentDate) {
+  if (!state || !isDayClosedSummary(iso)) return '';
+  const blocks = state.workouts[iso] || [];
+  const dm = state.dayMeta?.[iso] || {};
+  const isPast = iso < todayISO();
+  const isLocked = isPast && !unlockedPastDates[iso];
+  let totSets = 0, doneSets = 0;
+  blocks.forEach(b => b.sets.forEach(s => { totSets++; if (s.done) doneSets++; }));
+  const pct = totSets ? Math.round((doneSets / totSets) * 100) : 0;
+
+  const dayRtId = dm.routineId || '';
+  const dayRt = dayRtId ? state.routines.find(r => r.id === dayRtId) : null;
+  const rtBtnHtml = `
+    <div class="dh-rt-row">
+      <button class="chip-btn ${dayRt ? 'blue' : ''} dh-rt-btn" onclick="openAssignRoutineModal('${iso}')" title="Vincular o cambiar rutina de este día">
+        ${svgIcon('link', 12)} <span>${dayRt ? esc(dayRt.name) : 'Vincular rutina'}</span>
+      </button>
+    </div>
+  `;
+
+  const act = getDayActivityTotals(iso);
+  const swimDistTxt = formatSwimDistance(act);
+  const hasNonSport = blocks.some(b => getBlockPhase(b) !== 'sport');
+
+  const actionBtnHtml = isPast
+    ? (isLocked
+        ? `<button class="sb-btn lock-icon-btn" onclick="togglePastDateUnlock()" title="Bloqueado · Tocá para editar" aria-label="Desbloquear día">${svgIcon('lock', 15)}</button>`
+        : `<button class="sb-btn unlock lock-icon-btn" onclick="togglePastDateUnlock()" title="Abierto para editar · Tocá para bloquear" aria-label="Bloquear día">${svgIcon('unlock', 15)}</button>`)
+    : `<button class="sb-btn" onclick="reopenSession('${iso}')" title="Reabrir sesión">↻</button>`;
+
+  const actRows = [];
+  if (act.gymMin > 0 || dm.sessionStartTs || hasNonSport) {
+    let gymTxt = '';
+    if (act.gymMin > 0) {
+      const rangeStr = (dm.sessionStartTs && dm.sessionEndTs) ? ` (${formatClockHHMM(dm.sessionStartTs)}–${formatClockHHMM(dm.sessionEndTs)})` : '';
+      gymTxt = `Gym ${formatDurationReadable(act.gymMin)}${rangeStr}`;
+    } else if (dm.sessionStartTs) {
+      gymTxt = `Gym · Inicio ${formatClockHHMM(dm.sessionStartTs)}`;
+    } else {
+      gymTxt = isLocked ? 'Gym · Sin horario' : 'Cargar horario de Gym';
+    }
+    const prefix = act.gymMin > 0 ? '<span style="color:var(--green);font-weight:900">✓</span>' : svgIcon('clock', 13);
+    const leftHtml = isLocked
+      ? `<span class="dh-gym-val">${prefix} <span>${esc(gymTxt)}</span></span>`
+      : `<button class="dh-gym-btn" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar horarios">${prefix} <span>${esc(gymTxt)}</span> ${svgIcon('edit', 12)}</button>`;
+    actRows.push(leftHtml);
+  }
+  if (swimDistTxt || act.swimMin > 0) {
+    const parts = [swimDistTxt, act.swimMin > 0 ? formatDurationReadable(act.swimMin) : ''].filter(Boolean);
+    actRows.push(`<span class="dh-act-val">${svgIcon('sport', 13, 'var(--cyan)')} <span><strong>Natación</strong>${parts.length ? ` · ${esc(parts.join(' · '))}` : ''}</span></span>`);
+  }
+  if (act.climbMin > 0) {
+    actRows.push(`<span class="dh-act-val">${svgIcon('sport', 13, 'var(--blue)')} <span><strong>Escalada</strong> · ${esc(formatDurationReadable(act.climbMin))}</span></span>`);
+  }
+  if (!actRows.length) {
+    actRows.push(`<span class="dh-gym-val">${svgIcon('clock', 13)} <span>Sin horario</span></span>`);
+  }
+
+  const actsHtml = `
+    <div class="dh-act-list">
+      ${actRows.map((rowHtml, idx) => `
+        <div class="dh-act-line">
+          <div class="dh-act-left">${rowHtml}</div>
+          ${idx === 0 ? `<div class="sb-actions">${actionBtnHtml}</div>` : ''}
+        </div>
+      `).join('')}
+    </div>
+  `;
+
+  const progHtml = `
+    <div class="sb-prog-wrap dh-prog">
+      <div class="sb-prog-track"><div class="sb-prog-fill" style="width:${pct}%"></div></div>
+      <span class="sb-prog-txt" style="color:${doneSets===totSets?'var(--green)':'var(--muted)'}">${doneSets}/${totSets} series · ${pct}%</span>
+    </div>
+  `;
+
+  const ordered = getOrderedDayBlocks(blocks);
+  const missing = [];
+  const prs = [];
+  const prSeen = new Set();
+  ordered.forEach(({ block: b }) => {
+    const dCnt = b.sets.filter(s => s.done).length;
+    const tCnt = b.sets.length;
+    if (tCnt > 0 && dCnt < tCnt) {
+      const sm = b.skipReason ? getSkipReasonMeta(b.skipReason) : null;
+      missing.push({ ex: b.ex, doneN: dCnt, totalN: tCnt, sm });
+    }
+    b.sets.forEach(s => {
+      if (s.done && s.pr) {
+        const prKey = `${b.ex}|${s.pr}`;
+        if (!prSeen.has(prKey)) {
+          prSeen.add(prKey);
+          prs.push({ ex: b.ex, pr: s.pr });
+        }
+      }
+    });
+  });
+
+  const missingHtml = missing.length ? `
+    <div class="dh-sub-block">
+      <div class="dh-sec-lbl">Faltaron (${missing.length})</div>
+      <div class="dh-miss-list">
+        ${missing.map(it => `
+          <div class="dh-miss-row">
+            <span class="dh-miss-dot">•</span>
+            <span class="dh-miss-txt"><strong>${esc(it.ex)}</strong> (${it.doneN}/${it.totalN}) · <span style="color:${it.sm ? it.sm.color : 'var(--dim)'}">${esc(it.sm ? it.sm.label : 'Sin motivo')}</span></span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  const prsHtml = prs.length ? `
+    <div class="dh-sub-block">
+      <div class="dh-sec-lbl">PRs</div>
+      <div class="dh-pr-list">
+        ${prs.map(p => `
+          <div class="dh-pr-row">${svgIcon('trophy', 12)} <span><strong>${esc(p.ex)}</strong> — ${esc(p.pr)}</span></div>
+        `).join('')}
+      </div>
+    </div>
+  ` : '';
+
+  const noteTxt = String(dm.note || '').trim();
+  const noteHtml = noteTxt
+    ? (isLocked
+        ? `<div class="dh-note-line">${svgIcon('note', 13)} <span>${esc(noteTxt)}</span></div>`
+        : `<button class="dh-note-btn" onclick="openDayNoteModal('${iso}')" title="Tocá para editar nota">${svgIcon('note', 13)} <span>${esc(noteTxt)}</span><span class="dh-note-ed">${svgIcon('edit', 12)}</span></button>`)
+    : '';
+
+  return `
+    <div class="card day-top-card ${isPast && isLocked ? 'locked' : 'done'}">
+      ${rtBtnHtml}
+      ${actsHtml}
+      ${progHtml}
+      ${missingHtml}
+      ${prsHtml}
+      ${noteHtml}
+    </div>
+  `;
+}
+
 function renderSessionBar() {
   const slot = document.getElementById('sessionBarSlot');
   if (!slot || !state) return;
@@ -1476,53 +1636,76 @@ function renderSessionBar() {
   let totSets = 0, doneSets = 0;
   blocks.forEach(b => b.sets.forEach(s => { totSets++; if (s.done) doneSets++; }));
   const pct = totSets ? Math.round((doneSets / totSets) * 100) : 0;
+
+  const topSlot = document.getElementById('dayTopSummarySlot');
+  if (topSlot) topSlot.innerHTML = renderDayTopSummaryHtml(iso);
+
+  // Case 1: Closed session (finalized today) or past day WITH exercises
+  // Full unified block lives at top of #view-workout (scrolls with cards);
+  // topbar only shows a compact 1-line strip when scrolled down.
+  if (isDayClosedSummary(iso)) {
+    const compactSum = buildDayDurationSummary(iso, { includeRange: false })
+      || (dm.sessionStartTs ? `Inicio ${formatClockHHMM(dm.sessionStartTs)}` : 'Sesión');
+    const actionBtn = isPast
+      ? (isLocked
+          ? `<button class="sb-btn lock-icon-btn" onclick="togglePastDateUnlock()" title="Bloqueado · Tocá para editar" aria-label="Desbloquear día">${svgIcon('lock', 15)}</button>`
+          : `<button class="sb-btn unlock lock-icon-btn" onclick="togglePastDateUnlock()" title="Abierto para editar · Tocá para bloquear" aria-label="Bloquear día">${svgIcon('unlock', 15)}</button>`)
+      : `<button class="sb-btn" onclick="reopenSession('${iso}')" title="Reabrir sesión">↻</button>`;
+    slot.innerHTML = `
+      <div class="session-bar ${isPast && isLocked ? 'locked' : 'done'} compact-only">
+        <div class="sb-left">
+          <span class="sb-clock" style="color:${isPast && isLocked ? 'var(--text)' : 'var(--green)'};overflow:hidden;text-overflow:ellipsis">${isPast && isLocked ? '' : '✓ '}${esc(compactSum)}</span>
+          <span class="sb-meta" style="flex-shrink:0">· ${doneSets}/${totSets} (${pct}%)</span>
+        </div>
+        <div class="sb-actions">${actionBtn}</div>
+      </div>
+    `;
+    return;
+  }
+
+  // Case 2: Past empty day (no activity) -> compact padlock bar
+  if (isPast) {
+    slot.innerHTML = `
+      <div class="session-bar ${isLocked ? 'locked' : 'done'}">
+        <div class="sb-left">
+          <span class="sb-meta">${isLocked ? 'Día pasado bloqueado' : 'Día pasado abierto para editar'}</span>
+        </div>
+        <div class="sb-actions">
+          <button class="sb-btn ${isLocked ? '' : 'unlock'} lock-icon-btn" onclick="togglePastDateUnlock()" title="${isLocked ? 'Bloqueado · Tocá para editar' : 'Abierto · Tocá para bloquear'}" aria-label="${isLocked ? 'Desbloquear día' : 'Bloquear día'}">${svgIcon(isLocked ? 'lock' : 'unlock', 15)}</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  // Case 3: Today or future — Antes / Durante (single unified top block in topbar)
+  const dayRtId = dm.routineId || '';
+  const dayRt = dayRtId ? state.routines.find(r => r.id === dayRtId) : null;
+  const rtRowHtml = blocks.length ? `
+    <div class="sb-rt-row sb-hide-compact">
+      <button class="chip-btn ${dayRt ? 'blue' : ''} dh-rt-btn" onclick="openAssignRoutineModal('${iso}')" title="Vincular o cambiar rutina de este día">
+        ${svgIcon('link', 12)} <span>${dayRt ? esc(dayRt.name) : 'Vincular rutina'}</span>
+      </button>
+    </div>
+  ` : '';
+  const extraActHtml = blocks.length ? buildActivityExtraLinesHtml(iso, 'sb-hide-compact') : '';
   const progHtml = totSets ? `
     <div class="sb-prog-wrap">
       <div class="sb-prog-track"><div class="sb-prog-fill" style="width:${pct}%"></div></div>
-      <span class="sb-prog-txt" style="color:${doneSets===totSets?'var(--green)':'var(--muted)'}">${doneSets}/${totSets} · ${pct}%</span>
+      <span class="sb-prog-txt" style="color:${doneSets===totSets?'var(--green)':'var(--muted)'}">${doneSets}/${totSets} series · ${pct}%</span>
     </div>
   ` : '';
-
-  const durSummary = buildDayDurationSummary(iso);
-  if (isPast && isLocked) {
-    const fallbackTxt = dm.sessionStartTs ? `Inicio ${formatClockHHMM(dm.sessionStartTs)}` : 'Sin tiempo';
-    slot.innerHTML = `
-      <div class="session-bar locked" style="flex-direction:column;align-items:stretch">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-          <div class="sb-left">
-            <span class="sb-clock" style="display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis">${svgIcon('clock', 13)} <span>${esc(durSummary || fallbackTxt)}</span></span>
-          </div>
-          <div class="sb-actions">
-            <button class="sb-btn lock-icon-btn" onclick="togglePastDateUnlock()" title="Bloqueado · Tocá para editar" aria-label="Desbloquear día">${svgIcon('lock', 15)}</button>
-          </div>
-        </div>
-        ${progHtml}
-      </div>
-    `;
-    return;
-  }
-
-  if (isPast && !isLocked) {
-    const fallbackTxt = dm.sessionStartTs ? `Inicio ${formatClockHHMM(dm.sessionStartTs)}` : 'Cargar horario';
-    slot.innerHTML = `
-      <div class="session-bar done" style="flex-direction:column;align-items:stretch">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-          <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar horario de entrenamiento">
-            <span class="sb-clock" style="color:var(--ink-blue);display:inline-flex;align-items:center;gap:5px;min-width:0;overflow:hidden;text-overflow:ellipsis">${svgIcon('clock', 13)} <span>${esc(durSummary || fallbackTxt)}</span> ${svgIcon('edit', 12)}</span>
-          </button>
-          <div class="sb-actions">
-            <button class="sb-btn unlock lock-icon-btn" onclick="togglePastDateUnlock()" title="Abierto para editar · Tocá para bloquear" aria-label="Bloquear día">${svgIcon('unlock', 15)}</button>
-          </div>
-        </div>
-        ${progHtml}
-      </div>
-    `;
-    return;
-  }
+  const noteTxt = String(dm.note || '').trim();
+  const noteRowHtml = noteTxt ? `
+    <button class="dh-note-btn sb-note-row sb-hide-compact" onclick="openDayNoteModal('${iso}')" title="Tocá para editar nota">
+      ${svgIcon('note', 13)} <span>${esc(noteTxt)}</span><span class="dh-note-ed">${svgIcon('edit', 12)}</span>
+    </button>
+  ` : '';
 
   if (!dm.sessionStartTs) {
     slot.innerHTML = `
       <div class="session-bar" style="flex-direction:column;align-items:stretch">
+        ${rtRowHtml}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
           <div class="sb-left">
             <span class="sb-meta">Sesión sin iniciar</span>
@@ -1531,10 +1714,12 @@ function renderSessionBar() {
             <button class="sb-btn start" onclick="startSessionExplicit('${iso}')">▶ Empezar sesión</button>
           </div>
         </div>
+        ${extraActHtml}
         ${progHtml}
+        ${noteRowHtml}
       </div>
     `;
-  } else if (!dm.sessionEndTs) {
+  } else {
     const sec = Math.max(0, Math.floor((Date.now() - dm.sessionStartTs) / 1000));
     const elTxt = formatElapsedClock(sec);
     const limitMin = Number(state.settings.sessionLimitMin) || 0;
@@ -1546,8 +1731,9 @@ function renderSessionBar() {
     }
     slot.innerHTML = `
       <div class="session-bar ${cls}" id="activeSessionBar" style="flex-direction:column;align-items:stretch">
+        ${rtRowHtml}
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-          <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar hora de inicio o tope">
+          <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar hora de inicio">
             <span class="sb-clock" style="display:inline-flex;align-items:center;gap:4px">${svgIcon('stopwatch', 13, 'var(--green)')}<span id="liveSessionClock">${elTxt}</span></span>
             <span class="sb-meta">Inicio ${formatClockHHMM(dm.sessionStartTs)}${limitMin ? ` · Tope ${limitMin}m` : ''}</span>
           </button>
@@ -1556,23 +1742,9 @@ function renderSessionBar() {
             <button class="sb-btn finish" onclick="openFinishSessionModal('${iso}')">⏹ Finalizar</button>
           </div>
         </div>
+        ${extraActHtml}
         ${progHtml}
-      </div>
-    `;
-  } else {
-    const finMin = Math.max(1, Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000));
-    const finSummary = buildDayDurationSummary(iso) || `Gym ${formatDurationReadable(finMin)} (${formatClockHHMM(dm.sessionStartTs)}–${formatClockHHMM(dm.sessionEndTs)})`;
-    slot.innerHTML = `
-      <div class="session-bar done" style="flex-direction:column;align-items:stretch">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-          <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar horarios">
-            <span class="sb-clock" style="color:var(--green)">✓ ${esc(finSummary)}</span>
-          </button>
-          <div class="sb-actions">
-            <button class="sb-btn" onclick="reopenSession('${iso}')" title="Reabrir sesión">↻</button>
-          </div>
-        </div>
-        ${progHtml}
+        ${noteRowHtml}
       </div>
     `;
   }
