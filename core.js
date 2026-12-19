@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.21.1 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -51,9 +51,10 @@ function defaultCategories() {
 function getCategories() {
   return (state && Array.isArray(state.categories) && state.categories.length) ? state.categories : defaultCategories();
 }
-function getCatObj(name) {
+function getCatObj(name, st = state) {
   if (!name) return null;
-  return getCategories().find(c => c.name === name) || null;
+  const list = (st && Array.isArray(st.categories) && st.categories.length) ? st.categories : getCategories();
+  return list.find(c => c.name === name) || null;
 }
 function getCatColor(name) {
   const c = getCatObj(name);
@@ -66,8 +67,8 @@ function getCategoryNames() {
 function getVolumeMuscles() {
   return getCategories().filter(c => c.countVolume).map(c => c.name);
 }
-function isVolumeCategory(name) {
-  const c = getCatObj(name);
+function isVolumeCategory(name, st = state) {
+  const c = getCatObj(name, st);
   return c ? !!c.countVolume : false;
 }
 const SET_TYPES = ['W','E','D','M','F'];
@@ -196,6 +197,7 @@ let libraryShowArchived = false;
 let _importHistMonths = 3;
 let _inlineCardPanel = null;
 let _progShowAll = false;
+let _addExShowAll = false;
 const _nowInit = new Date();
 let currentDate = `${_nowInit.getFullYear()}-${String(_nowInit.getMonth()+1).padStart(2,'0')}-${String(_nowInit.getDate()).padStart(2,'0')}`;
 let calYear = _nowInit.getFullYear(), calMonth = _nowInit.getMonth();
@@ -220,6 +222,15 @@ function phaseIcon(ph, size = 14) {
   return svgIcon(pm.iconKey, size, pm.color);
 }
 function isMainLikePhase(ph) { return ph === 'main' || ph === 'extras'; }
+function isEffectiveWorkBlock(block, cfg = null, st = state) {
+  const ph = getBlockPhase(block, st);
+  if (ph === 'main' || ph === 'extras') return true;
+  if (ph === 'warmup') {
+    const exCfg = cfg || st?.exercises?.[block?.ex];
+    return isVolumeCategory(exCfg?.cat, st);
+  }
+  return false;
+}
 const METRIC_DEFS = [
   ['w',     'Peso (kg)'],
   ['r',     'Repeticiones'],
@@ -1111,7 +1122,7 @@ function getBodyweightForDate(iso, st = state) {
   return Number(st?.settings?.bodyweightKg) || 70;
 }
 function shouldShowRir(block, cfg) {
-  if (!isMainLikePhase(getBlockPhase(block))) return false;
+  if (!isEffectiveWorkBlock(block, cfg)) return false;
   return isVolumeCategory(cfg?.cat);
 }
 function formatClockHHMM(ts) {
@@ -1214,13 +1225,15 @@ function recalculateExercisePRs(exName, st = state) {
     if (!Array.isArray(blocks)) return;
     const hadPriorDay = priorDays >= 1;
     let dayHasEffective = false;
+    let dtChanged = false;
 
     blocks.forEach(b => {
       if (b.ex !== exName || !Array.isArray(b.sets)) return;
-      const isMain = isMainLikePhase(getBlockPhase(b, st));
+      const isMain = isEffectiveWorkBlock(b, cfg, st);
       b.sets.forEach(s => {
+        const prevPr = s.pr || '';
         if (!s.done || (s.st || 'E') === 'W') {
-          if (s.pr) delete s.pr;
+          if (s.pr) { delete s.pr; dtChanged = true; }
           return;
         }
         dayHasEffective = true;
@@ -1249,6 +1262,7 @@ function recalculateExercisePRs(exName, st = state) {
         }
         if (prTag) s.pr = prTag;
         else delete s.pr;
+        if (prevPr !== (s.pr || '')) dtChanged = true;
 
         if (m.w) {
           const pl = getPrLoad(s);
@@ -1269,6 +1283,7 @@ function recalculateExercisePRs(exName, st = state) {
       });
     });
 
+    if (dtChanged && st === state) markWorkoutDateDirty(dt);
     if (dayHasEffective) priorDays++;
   });
 }
@@ -1891,10 +1906,11 @@ async function boot() {
         }
       } catch (bkErr) {}
       let needBootSave = _fullWorkoutsDirty;
-      if (!state.settings._v218PrCleaned || !state.settings._v221PrCleaned) {
+      if (!state.settings._v218PrCleaned || !state.settings._v221PrCleaned || !state.settings._v2211PrCleaned) {
         recalculateAllExercisePRs(state);
         state.settings._v218PrCleaned = true;
         state.settings._v221PrCleaned = true;
+        state.settings._v2211PrCleaned = true;
         needBootSave = true;
       }
       if (needBootSave) {

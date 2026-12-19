@@ -1,7 +1,8 @@
-/* FitNotes+ v2.21.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.21.1 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
+  const prevScrollY = window.scrollY || 0;
   const s = state.settings;
   if (!['training', 'device', 'data'].includes(settingsSub)) settingsSub = 'training';
   const totalDays = Object.keys(state.workouts).length;
@@ -24,23 +25,23 @@ function renderSettingsView() {
           </select>
         </div>
         <div class="field-row">
-          <div class="field-lbl">Tope de sesión (min · 0 = sin tope)</div>
+          <div class="field-lbl">Tope de sesión (minutos · 0 = sin tope)</div>
           <input type="number" class="num-in" value="${s.sessionLimitMin || 0}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';markSettingsUpdated();persistState();tickSessionClock();" />
         </div>
         <div class="field-row">
-          <div class="field-lbl">Descanso por defecto (seg)</div>
+          <div class="field-lbl">Descanso por defecto (segundos)</div>
           <input type="number" class="num-in" value="${s.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);markSettingsUpdated();persistState();" />
         </div>
         <div class="field-row">
-          <div class="field-lbl">Aviso extra al pasarse (seg)</div>
+          <div class="field-lbl">Aviso extra al pasarse (segundos)</div>
           <input type="number" class="num-in" value="${s.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);markSettingsUpdated();persistState();" />
         </div>
         <div class="field-row">
-          <div class="field-lbl">Preparación temporizador (seg)</div>
+          <div class="field-lbl">Preparación temporizador (segundos)</div>
           <input type="number" class="num-in" value="${s.exPrepSec ?? 5}" onchange="state.settings.exPrepSec=Math.max(0,+this.value||0);markSettingsUpdated();persistState();" />
         </div>
         <div class="field-row">
-          <div class="field-lbl">Cambio de lado unilateral (seg)</div>
+          <div class="field-lbl">Cambio de lado unilateral (segundos)</div>
           <input type="number" class="num-in" value="${s.uniSwitchSec ?? 5}" onchange="state.settings.uniSwitchSec=Math.max(0,+this.value||0);markSettingsUpdated();persistState();" />
         </div>
         <div class="field-row">
@@ -121,7 +122,7 @@ function renderSettingsView() {
             <button class="chip-btn" onclick="openDriveSnapshotsModal()">${svgIcon('backup', 14)} Backups</button>
             <button class="chip-btn red" onclick="resetDriveSyncLock()">↻ Destrabar</button>
           </div>
-          ${lastDriveLog ? `<div id="driveStatusBox" style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:11px;color:var(--muted)">${esc(lastDriveLog)}</div>` : '<div id="driveStatusBox" style="display:none"></div>'}
+          ${lastDriveLog ? `<div id="driveStatusBox" style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:11.5px;color:var(--muted)">${esc(lastDriveLog)}</div>` : '<div id="driveStatusBox" style="display:none"></div>'}
         </div>
 
         <div class="card">
@@ -131,7 +132,6 @@ function renderSettingsView() {
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="chip-btn green" onclick="exportCSV(false)">${svgIcon('download', 14)} Exportar CSV</button>
-            <button class="chip-btn" onclick="checkAppUpdateNow()">${svgIcon('cloud', 14)} Buscar actualización</button>
             <button class="chip-btn blue" onclick="exportBackupJSON()">${svgIcon('download', 14)} Respaldo JSON</button>
             <label class="chip-btn" style="cursor:pointer">
               ${svgIcon('upload', 14)} Restaurar JSON
@@ -139,9 +139,17 @@ function renderSettingsView() {
             </label>
           </div>
         </div>
-      </div>
-      <div class="version-foot">
-        FitNotes+ v2.21.0 · <button onclick="openChangelogModal()">Ver historial de versiones</button>
+
+        <div class="card span-2">
+          <div class="card-title">
+            <span class="card-title-l">${svgIcon('settings', 16)} Aplicación</span>
+            <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.21.1</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="chip-btn blue" onclick="checkAppUpdateNow()">${svgIcon('cloud', 14)} Buscar actualización</button>
+            <button class="chip-btn" onclick="openChangelogModal()">${svgIcon('note', 14)} Ver historial de versiones</button>
+          </div>
+        </div>
       </div>
     `;
   }
@@ -154,6 +162,7 @@ function renderSettingsView() {
     </div>
     ${body}
   `;
+  if (prevScrollY > 0 && Math.abs((window.scrollY || 0) - prevScrollY) > 2) window.scrollTo(0, prevScrollY);
 }
 
 function setSettingsSub(sub) {
@@ -164,6 +173,16 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.21.1',
+      items: [
+        'Precarga fiel de rutinas y día vacío: en hoy o días futuros vacíos aparecen directo tus rutinas activas en 1 toque; al cargar una rutina se respeta la cantidad de series efectivas de la plantilla (completando o recortando según corresponda y conservando aproximaciones W aparte); Copiar día sale de la barra inferior y pasa al menú Rutinas.',
+        'Regla unificada de series: en Sesión (barra superior, secciones, tarjetas y superseries) cuentan todas las series del checklist del día incluyendo W; en Análisis (Músculos, Diagnóstico, Progreso), PRs y RIR/RPE las series W, Movilidad y Elongación quedan excluidas, mientras que los ejercicios de grupos musculares en Entrada en calor (series E/D/M/F) pasan a contar igual que Entrenamiento.',
+        'Scroll y buscadores: cambiar de fecha (‹, › o Hoy) vuelve siempre arriba de todo, interactuar en la misma pantalla preserva el scroll vertical, y los buscadores de + Agregar ejercicio, Reemplazar ejercicio y Editor de rutina suman botón ✕ en vivo, botón fijo + Crear ejercicio y Mostrar todos.',
+        'Ajustes → Datos y catálogo: nueva tarjeta Aplicación (versión, Buscar actualización y Ver historial de versiones), rutinas sin círculos de colores, sección por defecto en Ejercicios, separación de archivadas en Vincular rutina, limpieza general de abreviaturas y piso de tipografía secundaria en 11,5 px.',
+        'Persistencia y sincronización: guardado incremental reforzado en IndexedDB (PRs en fechas previas, cargar rutina, deportes, temporizador y superseries), orden de Rutinas y Categorías sincronizado en Google Drive, CSV en orden visual real y limpieza de código muerto.'
+      ]
+    },
     {
       v: 'v2.21.0',
       items: [
@@ -451,7 +470,7 @@ function buildCSVString() {
     const mainEnd = dm.sessionEndTs ? formatClockHHMM(dm.sessionEndTs) : '';
     const dayBlocks = state.workouts[dt] || [];
     const ssByIdx = getDaySupersetMeta(dayBlocks).byIdx;
-    dayBlocks.forEach((b, bIdx) => {
+    getOrderedDayBlocks(dayBlocks).forEach(({ block: b, idx: bIdx }) => {
       const cfg = state.exercises[b.ex] || { cat: '', type: 'wr', bw: false };
       const m = getExMetrics(cfg);
       const ssMeta = ssByIdx[bIdx] || null;
@@ -560,7 +579,7 @@ async function checkAppUpdateNow() {
       await Promise.all(keys.map(k => caches.delete(k)));
     }
     const url = new URL(location.href);
-    url.searchParams.set('v', '2.21.0_' + Date.now());
+    url.searchParams.set('v', '2.21.1_' + Date.now());
     location.replace(url.toString());
   } catch (e) {
     location.reload();
@@ -655,7 +674,7 @@ function updateSyncBadge(status, text) {
   dot.className = 'sync-dot';
   if (pill) pill.classList.remove('pending');
   if (status === 'ok') { dot.classList.add('ok'); lbl.textContent = text || 'Drive OK'; }
-  else if (status === 'busy') { dot.classList.add('busy'); lbl.textContent = text || 'Sync...'; }
+  else if (status === 'busy') { dot.classList.add('busy'); lbl.textContent = text || 'Sincronizando...'; }
   else if (status === 'err') { dot.classList.add('err'); lbl.textContent = text || 'Error'; }
   else if (state?.settings?.driveClientId && hasDrivePendingChanges) {
     dot.classList.add('pending');
@@ -1104,7 +1123,7 @@ async function openDriveSnapshotsModal() {
     openModal('Backups en Drive', bodyHtml, { icon: 'backup' });
     updateSyncBadge('ok', 'Drive OK');
   } catch (e) {
-    updateSyncBadge('err', 'Sin sync');
+    updateSyncBadge('err', 'Sin conexión');
     showToast(e?.message || 'Error consultando backups');
   } finally {
     driveSyncBusy = false;
@@ -1142,7 +1161,7 @@ async function restoreDriveSnapshot(fileId, label) {
     `, { icon: 'backup' });
     updateSyncBadge('ok', 'Drive OK');
   } catch (e) {
-    updateSyncBadge('err', 'Sin sync');
+    updateSyncBadge('err', 'Sin conexión');
     showToast(e?.message || 'Error abriendo backup');
   } finally {
     driveSyncBusy = false;
@@ -1187,7 +1206,7 @@ async function syncPushToDrive(interactive = false) {
     setDriveLog(`✓ Guardado en Drive/${DRIVE_FOLDER_NAME}${weeklyNote} en ${secs}s (${totalKB} KB) · ${formatTimeAR(Date.now())}`);
     if (interactive) showToast(`Guardado en Drive/${DRIVE_FOLDER_NAME}${weeklyNote} en ${secs}s ✓`);
   } catch (e) {
-    updateSyncBadge('err', 'Sin sync');
+    updateSyncBadge('err', 'Sin conexión');
     const msg = e?.message || 'Error al sincronizar con Drive';
     setDriveLog('Error: ' + msg, true);
     if (interactive) showToast(msg);
@@ -1207,7 +1226,8 @@ function mergeStates(localSt, remoteRaw) {
   const rSetTs = Number(rem.settings?.settingsUpdatedAt) || 0;
   const syncedPrefKeys = [
     'bodyweightKg', 'defaultRestSec', 'overtimeGraceSec', 'exPrepSec',
-    'uniSwitchSec', 'effortMode', 'sessionLimitMin', 'chainRestAfterExTimer', 'groupWarmupStretch'
+    'uniSwitchSec', 'effortMode', 'sessionLimitMin', 'chainRestAfterExTimer', 'groupWarmupStretch',
+    'routinesOrderUpdatedAt', 'categoriesOrderUpdatedAt'
   ];
   if (rSetTs > lSetTs) {
     syncedPrefKeys.forEach(k => {
@@ -1310,12 +1330,16 @@ function mergeStates(localSt, remoteRaw) {
     else if (re) merged.exercises[name] = re;
   });
 
-  // Merge routines (tombstone-aware, newest updatedAt wins)
+  // Merge routines (tombstone-aware, newest updatedAt wins, preserving latest drag order)
   const rtById = {};
   const locRts = new Map((loc.routines || []).filter(r => r && r.id).map(r => [r.id, r]));
   const remRts = new Map((rem.routines || []).filter(r => r && r.id).map(r => [r.id, r]));
-  const allRtIds = new Set([...locRts.keys(), ...remRts.keys()]);
-  allRtIds.forEach(id => {
+  const lRtOrdTs = Number(loc.settings?.routinesOrderUpdatedAt) || 0;
+  const rRtOrdTs = Number(rem.settings?.routinesOrderUpdatedAt) || 0;
+  const rtIdOrder = rRtOrdTs > lRtOrdTs
+    ? new Set([...remRts.keys(), ...locRts.keys()])
+    : new Set([...locRts.keys(), ...remRts.keys()]);
+  rtIdOrder.forEach(id => {
     const lr = locRts.get(id), rr = remRts.get(id);
     const delTs = mergedDel.routines[id] || 0;
     const lTs = lr?.updatedAt || 0, rTs = rr?.updatedAt || 0;
@@ -1323,13 +1347,18 @@ function mergeStates(localSt, remoteRaw) {
     rtById[id] = (lr && rr) ? (rTs > lTs ? rr : lr) : (lr || rr);
   });
   merged.routines = Object.values(rtById);
+  mergedSettings.routinesOrderUpdatedAt = Math.max(lRtOrdTs, rRtOrdTs);
 
-  // Merge categories (tombstone-aware, newest updatedAt wins)
+  // Merge categories (tombstone-aware, newest updatedAt wins, preserving latest drag order)
   const catByName = {};
   const locCats = new Map((loc.categories || []).filter(c => c && c.name).map(c => [c.name, c]));
   const remCats = new Map((rem.categories || []).filter(c => c && c.name).map(c => [c.name, c]));
-  const allCatNames = new Set([...locCats.keys(), ...remCats.keys()]);
-  allCatNames.forEach(name => {
+  const lCatOrdTs = Number(loc.settings?.categoriesOrderUpdatedAt) || 0;
+  const rCatOrdTs = Number(rem.settings?.categoriesOrderUpdatedAt) || 0;
+  const catNameOrder = rCatOrdTs > lCatOrdTs
+    ? new Set([...remCats.keys(), ...locCats.keys()])
+    : new Set([...locCats.keys(), ...remCats.keys()]);
+  catNameOrder.forEach(name => {
     const lc = locCats.get(name), rc = remCats.get(name);
     const delTs = mergedDel.categories[name] || 0;
     const lTs = lc?.updatedAt || 0, rTs = rc?.updatedAt || 0;
@@ -1338,6 +1367,7 @@ function mergeStates(localSt, remoteRaw) {
   });
   merged.categories = Object.values(catByName);
   if (!merged.categories.length) merged.categories = defaultCategories();
+  mergedSettings.categoriesOrderUpdatedAt = Math.max(lCatOrdTs, rCatOrdTs);
 
   // Merge bodyMetrics (tombstone-aware)
   const bmByDate = {};
@@ -1446,7 +1476,7 @@ async function syncPullFromDrive(interactive = false) {
       // Silent open check failed (normal when token expired) -> stay quietly ready without error badge
       updateSyncBadge();
     } else {
-      updateSyncBadge('err', 'Sin sync');
+      updateSyncBadge('err', 'Sin conexión');
       const msg = e?.message || 'Error al leer Drive';
       setDriveLog('Error: ' + msg, true);
       showToast(msg);

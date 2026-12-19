@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.0 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.21.1 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;
@@ -15,6 +15,7 @@ function selectCalPreviewDate(iso) {
 
 function renderCalendarView() {
   const el = document.getElementById('view-calendar');
+  const prevScrollY = window.scrollY || 0;
   const mons = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
   const firstDow = (new Date(calYear, calMonth, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
@@ -80,7 +81,7 @@ function renderCalendarView() {
         <button class="date-nav-btn" onclick="shiftCalMonth(-1)">‹</button>
         <div style="text-align:center">
           <div style="font-weight:800;font-size:15px">${mons[calMonth]} ${calYear}</div>
-          <div style="font-size:11px;color:var(--muted)">${monthSessions} días</div>
+          <div style="font-size:11.5px;color:var(--muted)">${monthSessions} días</div>
         </div>
         <button class="date-nav-btn" onclick="shiftCalMonth(1)">›</button>
       </div>
@@ -109,7 +110,7 @@ function renderCalendarView() {
               : `<span class="cat-dot empty" style="--dot-col:${col};margin-right:6px"></span>`;
             return `<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid var(--line-subtle)">
               <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${dotHtml}${esc(b.ex)}</span>
-              <span style="font-size:11px;color:${isComp?'var(--green)':'var(--muted)'};font-weight:700;margin-left:8px">${dCnt}/${b.sets.length}</span>
+              <span style="font-size:11.5px;color:${isComp?'var(--green)':'var(--muted)'};font-weight:700;margin-left:8px">${dCnt}/${b.sets.length}</span>
             </div>`;
           }).join('')}
         </div>
@@ -122,12 +123,12 @@ function renderCalendarView() {
       </button>
       ${calLegendOpen ? `
         <div style="margin-top:8px">
-          <div style="font-size:10.5px;color:var(--dim);margin-bottom:4px;font-weight:700">Grupos musculares</div>
+          <div style="font-size:11.5px;color:var(--dim);margin-bottom:4px;font-weight:700">Grupos musculares</div>
           <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px">
             ${muscLegend.map(c => `<span class="mini-tag"><span class="cat-dot" style="background:${c.color};margin-right:4px"></span>${esc(c.name)}</span>`).join('')}
           </div>
           ${actLegend.length ? `
-            <div style="font-size:10.5px;color:var(--dim);margin-bottom:4px;font-weight:700">Actividades</div>
+            <div style="font-size:11.5px;color:var(--dim);margin-bottom:4px;font-weight:700">Actividades</div>
             <div style="display:flex;flex-wrap:wrap;gap:5px">
               ${actLegend.map(c => `<span class="mini-tag"><span class="cat-dot" style="background:${c.color};margin-right:4px"></span>${esc(c.name)}</span>`).join('')}
             </div>
@@ -136,6 +137,7 @@ function renderCalendarView() {
       ` : ''}
     </div>
   `;
+  if (prevScrollY > 0 && Math.abs((window.scrollY || 0) - prevScrollY) > 2) window.scrollTo(0, prevScrollY);
 }
 function shiftCalMonth(delta) {
   calMonth += delta;
@@ -507,7 +509,7 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
       const cfg = state.exercises[b.ex] || { cat: 'Espalda', type: 'wr' };
       const ph = getBlockPhase(b);
       const isImprevisto = b.skipReason === 'imprevisto';
-      const countForAdh = ph !== 'warmup' && ph !== 'cooldown';
+      const countForAdh = ph !== 'cooldown' && (ph !== 'warmup' || isVolumeCategory(cfg.cat));
       if (countForAdh && !exAdh[b.ex]) exAdh[b.ex] = { planned: 0, done: 0, skipped: 0, dowSkip: [0,0,0,0,0,0,0], reasons: {} };
 
       let workDoneSets = [];
@@ -520,7 +522,7 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
           dowStats[dow].planned++;
           if (ph !== 'sport') dayMainPlan++;
         }
-        if (isMainLikePhase(ph)) {
+        if (isEffectiveWorkBlock(b, cfg)) {
           if (hasSwimToday) swimDayPlanSets++; else gymOnlyPlanSets++;
           if (['Espalda','Bíceps','Antebrazos'].includes(cfg.cat)) {
             if (afterClimb) pullAfterClimbPlan++; else pullNormalPlan++;
@@ -535,8 +537,8 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
             if (ph !== 'sport') dayMainDone++;
           }
           workDoneSets.push(s);
-          if (ph === 'main') dayMainWorkSets++;
-          if (isMainLikePhase(ph) && ['Espalda','Bíceps','Antebrazos'].includes(cfg.cat)) {
+          if (ph === 'main' || (ph === 'warmup' && isVolumeCategory(cfg.cat))) dayMainWorkSets++;
+          if (isEffectiveWorkBlock(b, cfg) && ['Espalda','Bíceps','Antebrazos'].includes(cfg.cat)) {
             if (afterClimb) pullAfterClimbDone++; else pullNormalDone++;
           }
         } else {
@@ -550,7 +552,7 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
               exAdh[b.ex].dowSkip[dow]++;
             }
           }
-          if (isMainLikePhase(ph) && !isImprevisto) {
+          if (isEffectiveWorkBlock(b, cfg) && !isImprevisto) {
             if (hasSwimToday) swimDaySkipSets++; else gymOnlySkipSets++;
           }
         }
@@ -565,7 +567,7 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
         }
       }
 
-      if (workDoneSets.length && isMainLikePhase(ph)) {
+      if (workDoneSets.length && isEffectiveWorkBlock(b, cfg)) {
         if (!exSessions[b.ex]) exSessions[b.ex] = [];
         let maxE1rm = 0, maxHighScore = 0, topSet = workDoneSets[0], topScore = -1, overCap = false;
         workDoneSets.forEach(s => {
@@ -612,7 +614,7 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
         totalTimedWorkSets += dayMainWorkSets;
         const rtObj = dm.routineId ? state.routines.find(r => r.id === dm.routineId) : null;
         const rtKey = rtObj ? rtObj.id : '__free__';
-        const rtName = rtObj ? (rtObj.name + (rtObj.archived ? ' (arch.)' : '')) : 'Sesión libre';
+        const rtName = rtObj ? (rtObj.name + (rtObj.archived ? ' (archivada)' : '')) : 'Sesión libre';
         if (!rtDurMap[rtKey]) rtDurMap[rtKey] = { id: rtKey, name: rtName, sumMin: 0, count: 0, workSets: 0 };
         rtDurMap[rtKey].sumMin += durMin;
         rtDurMap[rtKey].count++;
@@ -701,7 +703,7 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
               else sUnt++;
             }
           }
-        } else if (isMainLikePhase(ph)) {
+        } else if (isEffectiveWorkBlock(b, cfg)) {
           const workN = doneS.filter(s => (s.st || 'E') !== 'W').length;
           if (['Espalda','Bíceps','Antebrazos'].includes(cfg.cat)) pSets += workN;
           if (['Pecho','Hombros','Tríceps'].includes(cfg.cat)) psSets += workN;
@@ -820,16 +822,16 @@ function copyDiagnosticSummary() {
     `• Sesiones: ${diag.activeSessionDays} · Adherencia efectiva: ${diag.totalDone}/${diag.totalPlanned} (${diag.adhPct}%)`,
     `• Frecuencia L–D: ${diag.dowStats.map(d => `${d.label}:${d.sessions}`).join(' | ')}`,
     sc.timedSessionsCount ? `• Duración promedio: ${sc.avgMin} min (${sc.timedSessionsCount} ${sc.timedSessionsCount===1?'sesión':'sesiones'} con horario)${sc.densitySetsPerHr ? ` · Densidad ${fmtDec(sc.densitySetsPerHr, 1)} series/h` : ''}` : '',
-    sc.routineDurations.length ? `• Por rutina: ${sc.routineDurations.map(r => `${r.name} ~${r.avgMin}m (n=${r.count})`).join('; ')}` : '',
+    sc.routineDurations.length ? `• Por rutina: ${sc.routineDurations.map(r => `${r.name} ~${r.avgMin} min (${r.count})`).join('; ')}` : '',
     sc.slots.length > 1 ? `• Por franja horaria: ${sc.slots.map(s => `${s.label}: ${s.sessions} ${s.sessions===1?'sesión':'sesiones'} (${s.planned?Math.round(s.done/s.planned*100):0}%)`).join(' | ')}` : '',
     lastBm ? `• Composición corporal (${formatDateDMY4(lastBm.date)}): Peso ${fmtDec(lastBm.weight, 1)} kg${lastBm.mme!=null?` · MME ${fmtDec(lastBm.mme, 1)} kg`:''}${lastBm.fatPct!=null?` · Grasa ${fmtDec(lastBm.fatPct, 1)}%`:''}` : '',
-    `• Promedio semanal 28d por músculo: ${volMuscles.map(m => `${m} ${fmtDec(vol28[m] / 4, 1)}`).join(', ')}`,
-    `• Carga 7d: Tirón/Agarre ${diag.cross.pullGripSets} series${diag.cross.baseline.calibrated?` (prom. ${fmtDec(diag.cross.baseline.avgPullGripSets,1)})`:''} + Escalada ${diag.cross.climbMin} min${diag.cross.baseline.calibrated?` (prom. ${diag.cross.baseline.avgClimbMin})`:''}${diag.cross.climbUntimed?` (+${diag.cross.climbUntimed} sin tiempo)`:''} | Empuje/Hombros ${diag.cross.pushShoulderSets} series${diag.cross.baseline.calibrated?` (prom. ${fmtDec(diag.cross.baseline.avgPushShoulderSets,1)})`:''} + Natación ${diag.cross.swimMin} min${diag.cross.baseline.calibrated?` (prom. ${diag.cross.baseline.avgSwimMin})`:''} (${diag.cross.swimM} m)${diag.cross.swimUntimed?` (+${diag.cross.swimUntimed} sin tiempo)`:''}`,
-    diag.skippedRanking.length ? `• Ejercicios más salteados (sin imprevistos): ${diag.skippedRanking.slice(0, 6).map(x => `${x.ex} (${x.skipped} pendientes · ${x.pct}% · máx ${x.topDow}${x.reasonTxt?' · '+x.reasonTxt:''})`).join('; ')}` : `• Ejercicios salteados: ninguno`,
+    `• Promedio semanal (últimas 4 semanas) por músculo: ${volMuscles.map(m => `${m} ${fmtDec(vol28[m] / 4, 1)}`).join(', ')}`,
+    `• Carga últimos 7 días · Tirón/Agarre ${diag.cross.pullGripSets} series${diag.cross.baseline.calibrated?` (promedio ${fmtDec(diag.cross.baseline.avgPullGripSets,1)})`:''} + Escalada ${diag.cross.climbMin} min${diag.cross.baseline.calibrated?` (promedio ${diag.cross.baseline.avgClimbMin})`:''}${diag.cross.climbUntimed?` (+${diag.cross.climbUntimed} sin tiempo)`:''} | Empuje/Hombros ${diag.cross.pushShoulderSets} series${diag.cross.baseline.calibrated?` (promedio ${fmtDec(diag.cross.baseline.avgPushShoulderSets,1)})`:''} + Natación ${diag.cross.swimMin} min${diag.cross.baseline.calibrated?` (promedio ${diag.cross.baseline.avgSwimMin})`:''} (${diag.cross.swimM} m)${diag.cross.swimUntimed?` (+${diag.cross.swimUntimed} sin tiempo)`:''}`,
+    diag.skippedRanking.length ? `• Ejercicios más salteados (sin imprevistos): ${diag.skippedRanking.slice(0, 6).map(x => `${x.ex} (${x.skipped} pendientes · ${x.pct}% · máximo ${x.topDow}${x.reasonTxt?' · '+x.reasonTxt:''})`).join('; ')}` : `• Ejercicios salteados: ninguno`,
     diag.imprevisto.blocks ? `• Interrupciones por imprevisto (aparte): ${diag.imprevisto.days} día(s), ${diag.imprevisto.blocks} ${diag.imprevisto.blocks===1?'ejercicio':'ejercicios'} (${diag.imprevisto.sets} series)` : '',
     diag.readyUp.length ? `• Listos para subir carga: ${diag.readyUp.map(x => `${x.ex} (${x.lastBrief} · ${x.effTxt})`).join('; ')}` : '',
     diag.stagnant.length ? `• Estancados (≥3 sesiones): ${diag.stagnant.map(x => `${x.ex} (${x.lastBrief})`).join('; ')}` : '',
-    diag.asymmetries.length ? `• Asimetrías I/D: ${diag.asymmetries.map(x => `${x.ex} I:${x.avgL} vs D:${x.avgR} (menor ${x.weak})`).join('; ')}` : '',
+    diag.asymmetries.length ? `• Asimetrías Izquierda / Derecha: ${diag.asymmetries.map(x => `${x.ex} I:${x.avgL} vs D:${x.avgR} (menor ${x.weak})`).join('; ')}` : '',
   ].filter(Boolean);
 
   copyTextToClipboard(lines.join('\n'), 'Resumen copiado ✓', 'Resumen para diagnóstico');
@@ -965,7 +967,7 @@ function editMuscleVolumeTarget(muscleName) {
       markSettingsUpdated();
       persistState();
       renderAnalyticsView();
-      showToast(val && val > 0 ? `Meta de ${muscleName}: ${fmtDec(val)} series/sem ✓` : `Meta de ${muscleName} quitada`);
+      showToast(val && val > 0 ? `Meta de ${muscleName}: ${fmtDec(val)} series/semana ✓` : `Meta de ${muscleName} quitada`);
     }
   });
 }
@@ -978,7 +980,7 @@ function computeRangeFractionalVolume(startIso, endIso, muscles) {
     (state.workouts[iso] || []).forEach(b => {
       const cfg = state.exercises[b.ex];
       const ph = getBlockPhase(b);
-      if (!cfg || !isMainLikePhase(ph) || !isVolumeCategory(cfg.cat)) return;
+      if (!cfg || !isEffectiveWorkBlock(b, cfg) || !isVolumeCategory(cfg.cat)) return;
       let dCnt = 0, pCnt = 0;
       b.sets.forEach(s => {
         if ((s.st || 'E') === 'W') return;
@@ -1010,7 +1012,7 @@ function computeWeekFractionalVolume(monIso, muscles) {
     blocks.forEach(b => {
       const cfg = state.exercises[b.ex];
       const ph = getBlockPhase(b);
-      if (!cfg || !isMainLikePhase(ph) || !isVolumeCategory(cfg.cat)) return;
+      if (!cfg || !isEffectiveWorkBlock(b, cfg) || !isVolumeCategory(cfg.cat)) return;
       let dCnt = 0, pCnt = 0;
       b.sets.forEach(s => {
         if ((s.st || 'E') === 'W') return;
@@ -1112,7 +1114,7 @@ function renderProgressExPickerList() {
       <button class="list-item" style="width:100%;text-align:left;${isSel?'border-color:var(--green);background:var(--green-bg)':''}" onclick="selectedChartEx=${jsArg(e.name)};progressChartMetric='auto';progressShowAllHist=false;closeModal();renderAnalyticsView();">
         <div style="min-width:0;flex:1">
           <div style="font-weight:700;font-size:13px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
-          <div style="font-size:11px;color:var(--muted)">${esc(e.cat)}${lastTxt}</div>
+          <div style="font-size:11.5px;color:var(--muted)">${esc(e.cat)}${lastTxt}</div>
         </div>
         <span class="mini-tag" style="${cnt?'color:var(--blue)':''}">${cnt} ${cnt===1?'sesión':'sesiones'}</span>
       </button>
@@ -1142,7 +1144,7 @@ function getAvailableProgressMetrics(cfg) {
       opts.push({ key: 'maxR', label: 'Reps máximas', unit: ' reps', color: '#f59e0b' });
       opts.push({ key: 'totR', label: 'Reps totales', unit: ' reps', color: '#06b6d4' });
     }
-    if (isBwEx) opts.push({ key: 'rel', label: 'Fuerza ×PC', unit: '×PC', color: '#22d3ee' });
+    if (isBwEx) opts.push({ key: 'rel', label: 'Fuerza relativa', unit: '×', color: '#22d3ee' });
   } else if (m.r) {
     opts.push({ key: 'maxR', label: 'Reps máximas', unit: ' reps', color: '#10b981' });
     opts.push({ key: 'totR', label: 'Reps totales', unit: ' reps', color: '#3b82f6' });
@@ -1215,7 +1217,7 @@ function buildWeeklyVolumeSvg(weeks, color, targetVal = 0) {
 
   return `
     <div class="chart-hdr" id="vchHdr_${cid}">
-      <span>Promedio <strong>${fmtDec(avgY, 1)}</strong> series/sem</span>
+      <span>Promedio <strong>${fmtDec(avgY, 1)}</strong> series/semana</span>
       <span>${targetVal > 0 ? `Meta <strong>${fmtDec(targetVal)}</strong>` : ''}</span>
     </div>
     <svg class="chart-svg" style="height:164px;touch-action:none" viewBox="0 0 ${W} ${H}"
@@ -1244,7 +1246,7 @@ function computeWeekTotalEffectiveSets(monIso) {
     const iso = addDaysISO(monIso, i);
     (state.workouts[iso] || []).forEach(b => {
       const cfg = state.exercises[b.ex];
-      if (!cfg || !isMainLikePhase(getBlockPhase(b)) || !isVolumeCategory(cfg.cat)) return;
+      if (!cfg || !isEffectiveWorkBlock(b, cfg) || !isVolumeCategory(cfg.cat)) return;
       b.sets.forEach(s => { if (s.done && (s.st || 'E') !== 'W') tot++; });
     });
   }
@@ -1317,12 +1319,12 @@ function renderAnalyticsVolumeTab() {
         <button class="date-nav-btn" onclick="analyticsWeekOffset--;renderAnalyticsView()">‹</button>
         <div style="text-align:center;flex:1;min-width:0">
           <div style="font-weight:800">Series por grupo muscular (L–D)</div>
-          <div style="font-size:11px;color:var(--muted)">${formatDateDMY4(mon)} al ${formatDateDMY4(sun)} · ${weekTotalEff} series efectivas</div>
+          <div style="font-size:11.5px;color:var(--muted)">${formatDateDMY4(mon)} al ${formatDateDMY4(sun)} · ${weekTotalEff} series efectivas</div>
         </div>
         ${analyticsWeekOffset !== 0 ? `<button class="today-jump-btn" style="height:32px;padding:0 8px;margin-right:4px" onclick="analyticsWeekOffset=0;renderAnalyticsView()">Hoy</button>` : ''}
         <button class="date-nav-btn" onclick="analyticsWeekOffset++;renderAnalyticsView()">›</button>
       </div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--muted);margin-bottom:10px">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-bottom:10px">
         <span><span class="cat-dot" style="background:var(--green)"></span> Hechas</span>
         <span><span class="cat-dot" style="background:rgba(245,158,11,.7)"></span> Pendientes</span>
         <span>│ Meta</span>
@@ -1341,7 +1343,7 @@ function renderAnalyticsVolumeTab() {
             <button class="vol-acc-btn" onclick="expandedVolMuscle=(expandedVolMuscle===${jsArg(m)}?null:${jsArg(m)});renderAnalyticsView();">
               <div class="vol-head">
                 <span><span style="color:var(--dim);margin-right:4px">${isOpen ? '▾' : '▸'}</span><span class="cat-dot" style="background:${getCatColor(m)};margin-right:6px"></span><strong>${esc(m)}</strong></span>
-                <span><strong style="color:var(--green)">${fmtDec(d, 1)}</strong> ${p>0?`+ <span style="color:var(--amber)">${fmtDec(p, 1)}</span> = <strong>${fmtDec(tot, 1)}</strong>`:''}${pctTgt!=null?` <span style="font-size:10.5px;color:var(--muted)">(${pctTgt}%)</span>`:''}</span>
+                <span><strong style="color:var(--green)">${fmtDec(d, 1)}</strong> ${p>0?`+ <span style="color:var(--amber)">${fmtDec(p, 1)}</span> = <strong>${fmtDec(tot, 1)}</strong>`:''}${pctTgt!=null?` <span style="font-size:11.5px;color:var(--muted)">(${pctTgt}%)</span>`:''}</span>
               </div>
               <div class="vol-track">
                 <div class="vol-track-inner">
@@ -1353,7 +1355,7 @@ function renderAnalyticsVolumeTab() {
             </button>
             ${isOpen ? `
               <div class="vol-meta-sub">
-                <span>Promedio 28d (÷4): <strong style="color:var(--text)">${fmtDec(a4, 1)}</strong>/sem</span>
+                <span>Promedio 4 semanas: <strong style="color:var(--text)">${fmtDec(a4, 1)}</strong>/semana</span>
                 <button class="vol-target-chip ${tgtCls}" onclick="editMuscleVolumeTarget(${jsArg(m)})">${tgt > 0 ? `Meta: ${fmtDec(tgt)}` : '+ Meta'}</button>
               </div>
               <div class="vol-acc-detail">
@@ -1377,7 +1379,7 @@ function renderAnalyticsVolumeTab() {
     <div class="card">
       <div class="card-title">
         <span class="card-title-l">${svgIcon('volume_bar', 16)} Tendencia semanal (8 semanas)</span>
-        <span style="font-size:11px;color:var(--muted)">${volumeChartMuscle === 'ALL' ? 'Series efectivas totales' : esc(volumeChartMuscle)}</span>
+        <span style="font-size:11.5px;color:var(--muted)">${volumeChartMuscle === 'ALL' ? 'Series efectivas totales' : esc(volumeChartMuscle)}</span>
       </div>
       <div class="vol-chart-chips" data-keep-hscroll="volChips">
         <button class="chip-btn ${volumeChartMuscle==='ALL'?'green':''}" onclick="volumeChartMuscle='ALL';renderAnalyticsView()">Total</button>
@@ -1452,7 +1454,7 @@ function renderAnalyticsProgressTab() {
   const cutoffDt = rSpec[2] > 0 ? addDaysISO(todayISO(), -rSpec[2]) : '';
   const filtered = cutoffDt ? allSessions.filter(p => p.dt >= cutoffDt) : allSessions;
   const kpiSrc = filtered.length ? filtered : allSessions;
-  const kpiTag = filtered.length && progressRange !== 'ALL' ? rSpec[1] : 'hist.';
+  const kpiTag = filtered.length && progressRange !== 'ALL' ? rSpec[1] : '';
   const pts = filtered.map(p => ({ dt: p.dt, y: p[activeMetric.key] ?? 0 }));
   const svg = buildMiniTrendSvg(pts, activeMetric.color, activeMetric.unit, allSessions.length >= 2 ? 'Menos de 2 registros en este período · probá ampliar a 6M, 1A o Todo' : 'Necesitás al menos 2 registros para graficar');
 
@@ -1460,29 +1462,29 @@ function renderAnalyticsProgressTab() {
   if (m.w) {
     const b1 = Math.max(0, ...kpiSrc.map(x => x.e1rm));
     const bW = Math.max(0, ...kpiSrc.map(x => x.maxW));
-    kpis.push({ lbl: `1RM (${kpiTag})`, val: `${fmtDec(b1, 1)} kg`, col: 'var(--green)' });
-    kpis.push({ lbl: `Carga máx`, val: `${fmtDec(bW, 1)} kg`, col: 'var(--text)' });
+    kpis.push({ lbl: kpiTag ? `1RM (${kpiTag})` : '1RM', val: `${fmtDec(b1, 1)} kg`, col: 'var(--green)' });
+    kpis.push({ lbl: 'Carga máxima', val: `${fmtDec(bW, 1)} kg`, col: 'var(--text)' });
     if (isBwEx) {
       const bRel = Math.max(0, ...kpiSrc.map(x => x.rel));
-      kpis.push({ lbl: 'Fuerza ×PC', val: `${fmtDec(bRel, 2)}×`, col: 'var(--cyan)' });
+      kpis.push({ lbl: 'Fuerza relativa', val: `${fmtDec(bRel, 2)}×`, col: 'var(--cyan)' });
     }
   } else if (m.d) {
     const bD = Math.max(0, ...kpiSrc.map(x => x.totD));
     const sD = kpiSrc.reduce((a, x) => a + x.totD, 0);
-    kpis.push({ lbl: `Máx (${kpiTag})`, val: `${fmtDec(bD, du==='km'?1:0)} ${du}`, col: 'var(--blue)' });
-    kpis.push({ lbl: `Total (${kpiTag})`, val: `${fmtDec(sD, du==='km'?1:0)} ${du}`, col: 'var(--green)' });
+    kpis.push({ lbl: kpiTag ? `Máximo (${kpiTag})` : 'Máximo', val: `${fmtDec(bD, du==='km'?1:0)} ${du}`, col: 'var(--blue)' });
+    kpis.push({ lbl: kpiTag ? `Total (${kpiTag})` : 'Total', val: `${fmtDec(sD, du==='km'?1:0)} ${du}`, col: 'var(--green)' });
   } else if (m.t) {
     const bT = Math.max(0, ...kpiSrc.map(x => x.maxT));
     const bTotT = Math.max(0, ...kpiSrc.map(x => x.totT));
-    kpis.push({ lbl: `Máx (${kpiTag})`, val: fmtChartTime(bT), col: 'var(--green)' });
-    kpis.push({ lbl: `Sesión máx`, val: fmtChartTime(bTotT), col: 'var(--text)' });
+    kpis.push({ lbl: kpiTag ? `Máximo (${kpiTag})` : 'Máximo', val: fmtChartTime(bT), col: 'var(--green)' });
+    kpis.push({ lbl: 'Sesión máxima', val: fmtChartTime(bTotT), col: 'var(--text)' });
   } else if (m.r) {
     const bR = Math.max(0, ...kpiSrc.map(x => x.maxR));
     const bTotR = Math.max(0, ...kpiSrc.map(x => x.totR));
-    kpis.push({ lbl: `Reps máx (${kpiTag})`, val: `${bR}`, col: 'var(--green)' });
-    kpis.push({ lbl: `Total máx`, val: `${bTotR}`, col: 'var(--text)' });
+    kpis.push({ lbl: kpiTag ? `Reps máximas (${kpiTag})` : 'Reps máximas', val: `${bR}`, col: 'var(--green)' });
+    kpis.push({ lbl: 'Total máximo', val: `${bTotR}`, col: 'var(--text)' });
   }
-  kpis.push({ lbl: `Sesiones (${kpiTag})`, val: `${kpiSrc.length}`, col: 'var(--blue)' });
+  kpis.push({ lbl: kpiTag ? `Sesiones (${kpiTag})` : 'Sesiones', val: `${kpiSrc.length}`, col: 'var(--blue)' });
 
   return `
     <div class="card">
@@ -1492,7 +1494,7 @@ function renderAnalyticsProgressTab() {
       <button class="list-item" style="width:100%;text-align:left;margin-bottom:10px;border-color:rgba(59,130,246,.45)" onclick="openProgressExPickerModal()">
         <div style="min-width:0;flex:1">
           <div style="font-weight:800;font-size:13.5px"><span class="cat-dot" style="background:${getCatColor(cfg.cat)};margin-right:6px"></span>${esc(selectedChartEx)}</div>
-          <div style="font-size:11px;color:var(--muted)">${esc(cfg.cat)}</div>
+          <div style="font-size:11.5px;color:var(--muted)">${esc(cfg.cat)}</div>
         </div>
         <span style="color:var(--ink-blue);font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:4px">${svgIcon('search', 13)} Cambiar</span>
       </button>
@@ -1501,7 +1503,7 @@ function renderAnalyticsProgressTab() {
         <div style="display:grid;grid-template-columns:repeat(${kpis.length},1fr);gap:6px;margin-bottom:10px;text-align:center">
           ${kpis.map(k => `
             <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
-              <div style="font-size:10px;color:var(--muted)">${esc(k.lbl)}</div>
+              <div style="font-size:11.5px;color:var(--muted)">${esc(k.lbl)}</div>
               <div style="font-weight:800;color:${k.col}">${esc(k.val)}</div>
             </div>
           `).join('')}
@@ -1513,7 +1515,7 @@ function renderAnalyticsProgressTab() {
       </div>
 
       <div class="metric-pill-bar" data-keep-hscroll="progMetrics">
-        ${metricOpts.map(o => `<button class="chip-btn ${activeMetric.key===o.key?'green':''}" style="padding:5px 9px;font-size:11px;white-space:nowrap" onclick="progressChartMetric='${o.key}';renderAnalyticsView()">${o.label}</button>`).join('')}
+        ${metricOpts.map(o => `<button class="chip-btn ${activeMetric.key===o.key?'green':''}" style="padding:5px 9px;font-size:11.5px;white-space:nowrap" onclick="progressChartMetric='${o.key}';renderAnalyticsView()">${o.label}</button>`).join('')}
       </div>
 
       ${svg}
@@ -1585,19 +1587,19 @@ function renderAnalyticsBodyTab() {
         ${latest ? `
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center">
             <div style="background:var(--surface2);padding:8px;border-radius:10px">
-              <div style="font-size:10px;color:var(--muted)">Peso (${formatDateDM(latest.date)})</div>
+              <div style="font-size:11.5px;color:var(--muted)">Peso (${formatDateDM(latest.date)})</div>
               <div style="font-weight:800;font-size:15px;color:var(--blue)">${fmtDec(latest.weight, 1)} kg</div>
-              ${dWeight != null ? `<div style="font-size:10px;color:var(--muted)">${fmtDelta(dWeight, ' kg')} (${rSpec[1]})</div>` : ''}
+              ${dWeight != null ? `<div style="font-size:11.5px;color:var(--muted)">${fmtDelta(dWeight, ' kg')} (${rSpec[1]})</div>` : ''}
             </div>
             <div style="background:var(--surface2);padding:8px;border-radius:10px">
-              <div style="font-size:10px;color:var(--muted)">MME</div>
+              <div style="font-size:11.5px;color:var(--muted)">MME</div>
               <div style="font-weight:800;font-size:15px;color:var(--green)">${latest.mme != null ? fmtDec(latest.mme, 1) + ' kg' : '—'}</div>
-              ${dMme != null ? `<div style="font-size:10px;color:var(--muted)">${fmtDelta(dMme, ' kg')} (${rSpec[1]})</div>` : ''}
+              ${dMme != null ? `<div style="font-size:11.5px;color:var(--muted)">${fmtDelta(dMme, ' kg')} (${rSpec[1]})</div>` : ''}
             </div>
             <div style="background:var(--surface2);padding:8px;border-radius:10px">
-              <div style="font-size:10px;color:var(--muted)">Grasa (%)</div>
+              <div style="font-size:11.5px;color:var(--muted)">Grasa (%)</div>
               <div style="font-weight:800;font-size:15px;color:var(--amber)">${latest.fatPct != null ? fmtDec(latest.fatPct, 1) + '%' : '—'}</div>
-              ${dFat != null ? `<div style="font-size:10px;color:var(--muted)">${fmtDelta(dFat, '%')} (${rSpec[1]})</div>` : ((latest.fatPct != null && latest.weight != null) ? `<div style="font-size:10px;color:var(--muted)">${fmtDec(latest.weight * latest.fatPct / 100, 1)} kg</div>` : '')}
+              ${dFat != null ? `<div style="font-size:11.5px;color:var(--muted)">${fmtDelta(dFat, '%')} (${rSpec[1]})</div>` : ((latest.fatPct != null && latest.weight != null) ? `<div style="font-size:11.5px;color:var(--muted)">${fmtDec(latest.weight * latest.fatPct / 100, 1)} kg</div>` : '')}
             </div>
           </div>
           ${activeChart ? `
@@ -1605,7 +1607,7 @@ function renderAnalyticsBodyTab() {
               ${ranges.map(([k, lbl]) => `<button class="range-btn ${bodyRange===k?'active':''}" onclick="bodyRange='${k}';renderAnalyticsView()">${lbl}</button>`).join('')}
             </div>
             <div class="metric-pill-bar" data-keep-hscroll="bodyMetrics">
-              ${availCharts.map(c => `<button class="chip-btn ${activeChart.key===c.key?'green':''}" style="padding:5px 9px;font-size:11px;white-space:nowrap" onclick="bodyChartMetric='${c.key}';renderAnalyticsView()">${c.label}</button>`).join('')}
+              ${availCharts.map(c => `<button class="chip-btn ${activeChart.key===c.key?'green':''}" style="padding:5px 9px;font-size:11.5px;white-space:nowrap" onclick="bodyChartMetric='${c.key}';renderAnalyticsView()">${c.label}</button>`).join('')}
             </div>
             ${buildMiniTrendSvg(activeChart.pts, activeChart.color, activeChart.unit, rangeEmptyMsg)}
           ` : ''}
@@ -1623,7 +1625,7 @@ function renderAnalyticsBodyTab() {
                   ${x.mme != null ? ` · MME ${fmtDec(x.mme, 1)}` : ''}
                   ${x.fatPct != null ? ` · ${fmtDec(x.fatPct, 1)}%${x.weight != null ? ` (${fmtDec(x.weight * x.fatPct / 100, 1)} kg)` : ''}` : ''}
                 </button>
-                <button class="ex-tbtn" style="width:26px;height:26px;font-size:11px" onclick="deleteBodyMetric('${x.date}')" title="Borrar">✕</button>
+                <button class="ex-tbtn" style="width:26px;height:26px;font-size:11.5px" onclick="deleteBodyMetric('${x.date}')" title="Borrar">✕</button>
               </div>
             `).join('')}
           </div>
@@ -1638,10 +1640,10 @@ function renderAnalyticsDiagnosticsTab() {
   const diag = computeDiagnosticsData(diagMonths);
   const { gripHigh, shoulderHigh, baseline } = diag.cross;
   const cc = diag.contextCross;
-  const basePullLbl = baseline.calibrated ? ` (prom. ${fmtDec(baseline.avgPullGripSets, 1)})` : '';
-  const baseClimbLbl = baseline.calibrated ? ` (prom. ${baseline.avgClimbMin})` : '';
-  const basePushLbl = baseline.calibrated ? ` (prom. ${fmtDec(baseline.avgPushShoulderSets, 1)})` : '';
-  const baseSwimLbl = baseline.calibrated ? ` (prom. ${baseline.avgSwimMin})` : '';
+  const basePullLbl = baseline.calibrated ? ` (promedio ${fmtDec(baseline.avgPullGripSets, 1)})` : '';
+  const baseClimbLbl = baseline.calibrated ? ` (promedio ${baseline.avgClimbMin})` : '';
+  const basePushLbl = baseline.calibrated ? ` (promedio ${fmtDec(baseline.avgPushShoulderSets, 1)})` : '';
+  const baseSwimLbl = baseline.calibrated ? ` (promedio ${baseline.avgSwimMin})` : '';
   const monthOpts = [1, 2, 3, 6];
 
   return `
@@ -1656,25 +1658,25 @@ function renderAnalyticsDiagnosticsTab() {
         </div>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;text-align:center">
           <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
-            <div style="font-size:10px;color:var(--muted)">Adherencia</div>
+            <div style="font-size:11.5px;color:var(--muted)">Adherencia</div>
             <div style="font-weight:800;color:var(--green)">${diag.adhPct}%</div>
-            <div style="font-size:10px;color:var(--dim)">${diag.totalDone}/${diag.totalPlanned}</div>
+            <div style="font-size:11.5px;color:var(--dim)">${diag.totalDone}/${diag.totalPlanned}</div>
           </div>
           <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
-            <div style="font-size:10px;color:var(--muted)">Sesiones</div>
+            <div style="font-size:11.5px;color:var(--muted)">Sesiones</div>
             <div style="font-weight:800;color:var(--blue)">${diag.activeSessionDays}</div>
-            <div style="font-size:10px;color:var(--dim)">${diag.schedule.avgMin ? `~${diag.schedule.avgMin} min` : 'sin horario'}</div>
+            <div style="font-size:11.5px;color:var(--dim)">${diag.schedule.avgMin ? `~${diag.schedule.avgMin} min` : 'sin horario'}</div>
           </div>
           <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
-            <div style="font-size:10px;color:var(--muted)">Densidad</div>
+            <div style="font-size:11.5px;color:var(--muted)">Densidad</div>
             <div style="font-weight:800;color:var(--text)">${diag.schedule.densitySetsPerHr ? fmtDec(diag.schedule.densitySetsPerHr, 1) : '—'}</div>
-            <div style="font-size:10px;color:var(--dim)">ser/h</div>
+            <div style="font-size:11.5px;color:var(--dim)">series/hora</div>
           </div>
         </div>
         <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center">
           ${diag.dowStats.map(d => `
             <div style="background:var(--surface2);padding:6px 2px;border-radius:8px">
-              <div style="font-size:10px;color:var(--muted)">${d.label}</div>
+              <div style="font-size:11.5px;color:var(--muted)">${d.label}</div>
               <div style="font-weight:800;font-size:12px;color:${d.sessions?'var(--green)':'var(--dim)'}">${d.sessions}</div>
             </div>
           `).join('')}
@@ -1684,11 +1686,11 @@ function renderAnalyticsDiagnosticsTab() {
       <div class="card">
         <div class="card-title"><span class="card-title-l">${svgIcon('cross_context', 16)} Fatiga y Cruces de Contexto</span></div>
         <div style="font-size:12px;line-height:1.55">
-          <div>• <strong>7d Tirón/Agarre:</strong> ${diag.cross.pullGripSets} series<span style="color:var(--muted)">${basePullLbl}</span> + <strong>${diag.cross.climbMin} min</strong><span style="color:var(--muted)">${baseClimbLbl}</span> escalada${diag.cross.climbUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.climbUntimed} sin tiempo)</span>` : ''} ${gripHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
-          ${gripHigh ? `<div style="margin-top:5px"><button class="chip-btn" style="padding:4px 8px;font-size:11px" onclick="jumpToVolumeMuscle('Espalda')">${svgIcon('volume_bar', 12)} Ver Músculos · Espalda</button></div>` : ''}
-          <div style="margin-top:6px">• <strong>7d Empuje/Hombros:</strong> ${diag.cross.pushShoulderSets} series<span style="color:var(--muted)">${basePushLbl}</span> + <strong>${diag.cross.swimMin} min</strong><span style="color:var(--muted)">${baseSwimLbl}</span> natación (${diag.cross.swimM} m)${diag.cross.swimUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.swimUntimed} sin tiempo)</span>` : ''} ${shoulderHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
-          ${shoulderHigh ? `<div style="margin-top:5px"><button class="chip-btn" style="padding:4px 8px;font-size:11px" onclick="jumpToVolumeMuscle('Hombros')">${svgIcon('volume_bar', 12)} Ver Músculos · Hombros</button></div>` : ''}
-          ${baseline.calibrated ? `<div style="margin-top:6px;font-size:11px;color:var(--muted)">Calibrado contra tu promedio de ${baseline.weeks} semanas.</div>` : ''}
+          <div>• <strong>Últimos 7 días · Tirón/Agarre:</strong> ${diag.cross.pullGripSets} series<span style="color:var(--muted)">${basePullLbl}</span> + <strong>${diag.cross.climbMin} min</strong><span style="color:var(--muted)">${baseClimbLbl}</span> escalada${diag.cross.climbUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.climbUntimed} sin tiempo)</span>` : ''} ${gripHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
+          ${gripHigh ? `<div style="margin-top:5px"><button class="chip-btn" style="padding:4px 8px;font-size:11.5px" onclick="jumpToVolumeMuscle('Espalda')">${svgIcon('volume_bar', 12)} Ver Músculos · Espalda</button></div>` : ''}
+          <div style="margin-top:6px">• <strong>Últimos 7 días · Empuje/Hombros:</strong> ${diag.cross.pushShoulderSets} series<span style="color:var(--muted)">${basePushLbl}</span> + <strong>${diag.cross.swimMin} min</strong><span style="color:var(--muted)">${baseSwimLbl}</span> natación (${diag.cross.swimM} m)${diag.cross.swimUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.swimUntimed} sin tiempo)</span>` : ''} ${shoulderHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
+          ${shoulderHigh ? `<div style="margin-top:5px"><button class="chip-btn" style="padding:4px 8px;font-size:11.5px" onclick="jumpToVolumeMuscle('Hombros')">${svgIcon('volume_bar', 12)} Ver Músculos · Hombros</button></div>` : ''}
+          ${baseline.calibrated ? `<div style="margin-top:6px;font-size:11.5px;color:var(--muted)">Calibrado contra tu promedio de ${baseline.weeks} semanas.</div>` : ''}
           ${cc.pullAfterClimbPlan >= 3 ? `<div style="margin-top:6px;color:var(--muted)">• <strong>Tirón al día siguiente de escalar:</strong> ${cc.pullAfterClimbPct}% cumplido vs ${cc.pullNormalPct ?? '—'}% días normales.</div>` : ''}
           ${cc.swimDayPlanSets >= 4 ? `<div style="margin-top:4px;color:var(--muted)">• <strong>Series salteadas en días con natación:</strong> ${cc.swimDaySkipPct}% vs ${cc.gymOnlySkipPct ?? '—'}% días solo gym.</div>` : ''}
         </div>
@@ -1725,7 +1727,7 @@ function renderAnalyticsDiagnosticsTab() {
           <div class="list-item" style="padding:8px 10px">
             <div style="min-width:0;flex:1">
               <div style="font-weight:700;font-size:12.5px">${idx + 1}. ${esc(x.ex)}</div>
-              <div style="font-size:11px;color:var(--muted)">
+              <div style="font-size:11.5px;color:var(--muted)">
                 ${x.skipped} series sin marcar · ${x.pct}% cumplido${x.topDow ? ` · más los ${x.topDow}` : ''}${x.reasonTxt ? ` · ${esc(x.reasonTxt)}` : ''}
               </div>
             </div>
@@ -1784,6 +1786,7 @@ function setAnalyticsSub(sub) {
 
 function renderAnalyticsView() {
   const el = document.getElementById('view-analytics');
+  const prevScrollY = window.scrollY || 0;
   const savedHScroll = captureHScrolls(el);
   Object.keys(_chartRegistry).forEach(k => delete _chartRegistry[k]);
   if (!['volume','progress','body','diagnostics'].includes(analyticsSub)) analyticsSub = 'volume';
@@ -1802,4 +1805,5 @@ function renderAnalyticsView() {
     ${body}
   `;
   restoreHScrolls(el, savedHScroll);
+  if (prevScrollY > 0 && Math.abs((window.scrollY || 0) - prevScrollY) > 2) window.scrollTo(0, prevScrollY);
 }

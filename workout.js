@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.21.1 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -56,13 +56,16 @@ function shiftDate(delta) {
   resetDayTransientViewState(currentDate);
   const d = parseISO(currentDate);
   calYear = d.getFullYear(); calMonth = d.getMonth();
+  scrollToTopInstant();
   renderAll();
+  scrollToTopInstant();
 }
 
 function selectDate(iso) {
   hideQuickStepper();
   const prevDate = currentDate;
-  if (iso !== prevDate) {
+  const dateChanged = iso !== prevDate;
+  if (dateChanged) {
     unlockedPastDates = {};
     resetDayTransientViewState(prevDate);
     resetDayTransientViewState(iso);
@@ -70,8 +73,13 @@ function selectDate(iso) {
   currentDate = iso;
   const d = parseISO(iso);
   calYear = d.getFullYear(); calMonth = d.getMonth();
-  if (currentTab !== 'workout') switchTab('workout');
-  else renderAll();
+  if (currentTab !== 'workout') {
+    switchTab('workout');
+  } else {
+    if (dateChanged) scrollToTopInstant();
+    renderAll();
+    if (dateChanged) scrollToTopInstant();
+  }
 }
 
 function renderWeekStrip() {
@@ -84,6 +92,7 @@ function renderWeekStrip() {
 
 function renderWorkoutView() {
   const container = document.getElementById('view-workout');
+  const prevScrollY = window.scrollY || 0;
   const locked = isCurrentDateLocked();
   const isPast = currentDate < todayISO();
   container.classList.toggle('workout-locked', locked);
@@ -133,41 +142,38 @@ function renderWorkoutView() {
       return;
     }
 
-    const recentDates = Object.keys(state.workouts)
-      .filter(d => d !== currentDate && (state.workouts[d] || []).length > 0)
-      .sort()
-      .reverse();
-    const quickDates = recentDates.slice(0, 6);
+    const activeRts = (state.routines || []).filter(r => !r.archived);
+    const archivedCnt = (state.routines || []).filter(r => !!r.archived).length;
+    const hasPastWorkouts = Object.keys(state.workouts).some(d => d !== currentDate && (state.workouts[d] || []).length > 0);
 
     html += `
       <div class="card lock-guard" style="padding:14px">
         <div class="card-title" style="margin-bottom:6px">
           <span>Día libre · Empezar sesión</span>
         </div>
-        ${quickDates.length ? `
-          <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px">Copiar un día anterior en 1 toque:</div>
+        ${activeRts.length ? `
+          <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px">Cargá una rutina en 1 toque:</div>
           <div class="quick-rt-list">
-            ${quickDates.map(dt => {
-              const ordBlks = getOrderedDayBlocks(state.workouts[dt] || []);
-              const srcRtId = state.dayMeta?.[dt]?.routineId || '';
-              const srcRt = srcRtId ? state.routines.find(r => r.id === srcRtId) : null;
-              const names = ordBlks.slice(0, 3).map(x => x.block.ex).join(', ') + (ordBlks.length > 3 ? ` +${ordBlks.length - 3}` : '');
+            ${activeRts.map(r => {
+              const totSets = r.items.reduce((a, x) => a + (x.sets ? x.sets.length : (x.count || 3)), 0);
+              const exCnt = r.items.length;
               return `
-                <button class="list-item" style="width:100%;margin-bottom:0;text-align:left" onclick="openCopyDaySelectModal('${dt}')">
+                <button class="list-item" style="width:100%;margin-bottom:0;text-align:left" onclick="openRoutineSelectModal(${jsArg(r.id)})">
                   <div style="min-width:0;flex:1">
-                    <div style="font-weight:700;font-size:13px">${formatDateLong(dt)}${srcRt ? ` <span class="mini-tag" style="margin-left:4px;color:var(--ink-blue)">${esc(srcRt.name)}</span>` : ''}</div>
-                    <div style="font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ordBlks.length} ${ordBlks.length===1?'ejercicio':'ejercicios'}: ${esc(names)}</div>
+                    <div style="font-weight:700;font-size:13px">${esc(r.name)}</div>
+                    <div style="font-size:11.5px;color:var(--muted)">${exCnt} ${exCnt===1?'ejercicio':'ejercicios'} · ${totSets} ${totSets===1?'serie':'series'}</div>
                   </div>
-                  <span class="chip-btn green" style="padding:5px 9px;font-size:11.5px">Copiar ›</span>
+                  <span class="chip-btn green" style="padding:5px 9px;font-size:11.5px">Cargar ›</span>
                 </button>
               `;
             }).join('')}
           </div>
-          ${recentDates.length > 6 ? `<button class="chip-btn" style="width:100%;justify-content:center;margin-top:6px" onclick="openCopyDayModal()">Otra fecha / ver más (${recentDates.length})</button>` : `<button class="chip-btn" style="width:100%;justify-content:center;margin-top:6px" onclick="openCopyDayModal()">Elegir otra fecha</button>`}
+        ` : `<div style="font-size:12px;color:var(--muted);margin-bottom:8px">No tenés rutinas activas todavía. Podés crear una en Rutinas o empezar con ejercicios sueltos.</div>`}
+        ${hasPastWorkouts ? `
+          <button class="chip-btn" style="width:100%;justify-content:center;margin-top:8px" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar un día anterior</button>
         ` : ''}
         <div class="ds-actions" style="margin-top:10px">
-          <button class="chip-btn green" onclick="openLoadRoutineModal()">${svgIcon('routines', 14)} Rutinas</button>
-          <button class="chip-btn" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar día</button>
+          ${(!activeRts.length || archivedCnt > 0) ? `<button class="chip-btn green" onclick="openLoadRoutineModal()">${svgIcon('routines', 14)} Rutinas</button>` : ''}
           <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
           ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()">${svgIcon('pending_pull', 14)} Pendientes</button>` : ''}
           <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
@@ -177,6 +183,7 @@ function renderWorkoutView() {
     container.innerHTML = html;
     syncTopbarTimerClass();
     if (timer.mode !== 'idle') tickTimer();
+    if (prevScrollY > 0) window.scrollTo(0, prevScrollY);
     return;
   }
 
@@ -200,7 +207,6 @@ function renderWorkoutView() {
       <div class="day-summary bottom-summary bottom-actions-only lock-guard">
         <div class="ds-actions" style="margin-top:0">
           <button class="chip-btn green" onclick="openSessionRoutinesMenu()">${svgIcon('routines', 14)} Rutinas</button>
-          <button class="chip-btn" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar día</button>
           <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
           ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()" title="Elegir ejercicios pendientes de días anteriores y mandarlos a Extras">${svgIcon('pending_pull', 14)} Pendientes</button>` : ''}
           <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
@@ -213,6 +219,9 @@ function renderWorkoutView() {
   syncTopbarTimerClass();
   if (timer.mode !== 'idle') tickTimer();
 
+  if (pendingScrollBlockIdx == null && prevScrollY > 0 && Math.abs((window.scrollY || 0) - prevScrollY) > 2) {
+    window.scrollTo(0, prevScrollY);
+  }
   if (pendingScrollBlockIdx != null) {
     const targetBIdx = pendingScrollBlockIdx;
     const scrollMode = pendingScrollMode || 'row';
@@ -242,8 +251,10 @@ function openSessionRoutinesMenu() {
   blocks.forEach(b => totalSets += (b.sets || []).length);
   const linkedRtId = state.dayMeta?.[currentDate]?.routineId;
   const linkedRt = linkedRtId ? state.routines.find(r => r.id === linkedRtId) : null;
+  const hasUpdatableRt = !!linkedRt || (state.routines || []).some(r => !r.archived);
+  const hasPastDays = Object.keys(state.workouts).some(d => d !== currentDate && (state.workouts[d] || []).length > 0);
   openModal('Rutinas de la sesión', `
-    ${totalSets && state.routines.length ? `
+    ${totalSets && hasUpdatableRt ? `
       <button class="menu-sheet-btn" style="border-color:rgba(59,130,246,.45);color:var(--ink-blue)" onclick="closeModal();openUpdateTemplateModal();">
         <span>↻ Actualizar rutina${linkedRt ? ` (${esc(linkedRt.name)})` : ' existente'}</span>
         <span>›</span>
@@ -259,6 +270,12 @@ function openSessionRoutinesMenu() {
       <span>${svgIcon('routines', 15)} Cargar otra rutina en este día</span>
       <span>›</span>
     </button>
+    ${hasPastDays ? `
+      <button class="menu-sheet-btn" onclick="closeModal();openCopyDayModal();">
+        <span>${svgIcon('copy', 15)} Copiar un día anterior</span>
+        <span>›</span>
+      </button>
+    ` : ''}
   `, { icon: 'routines' });
 }
 
@@ -512,7 +529,7 @@ function openCardActionsModal(bIdx) {
       </button>
       ${renderInlinePhaseChips(ph, 'block', bIdx)}
     `}
-    ${isMainLikePhase(ph) ? `
+    ${isEffectiveWorkBlock(block, cfg) ? `
       <button class="menu-sheet-btn" onclick="closeModal();addWarmupSetsToBlock(${bIdx});">
         <span>+ Aproximación (1 serie W al inicio)</span>
         <span style="color:var(--amber)">+</span>
@@ -529,7 +546,7 @@ function openCardActionsModal(bIdx) {
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="openExerciseFormModal(${jsArg(block.ex)})">
-      <span>${svgIcon('settings', 15)} Editar ejercicio en catálogo</span>
+      <span>${svgIcon('edit', 15)} Editar ejercicio en catálogo</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn danger" onclick="closeModal();removeBlock(${bIdx});">
@@ -681,7 +698,7 @@ function openSupersetAddMemberModal(ssKey) {
           ${looseToday.map(({ b, i }) => `
             <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 2px;border-bottom:1px solid var(--line-hair)">
               <span style="font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(b.ex)} ${b.ss ? `<span class="mini-tag">SS-${esc(b.ss)}</span>` : ''}</span>
-              <button class="chip-btn blue" style="padding:4px 9px;font-size:11px;flex-shrink:0" onclick="addIdxToSuperset(${i},${jsArg(ssKey)})">+ Vincular</button>
+              <button class="chip-btn blue" style="padding:4px 9px;font-size:11.5px;flex-shrink:0" onclick="addIdxToSuperset(${i},${jsArg(ssKey)})">+ Vincular</button>
             </div>
           `).join('')}
         </div>
@@ -706,7 +723,7 @@ function renderSupersetCatalogList() {
     <div class="list-item" style="padding:8px 10px">
       <div style="min-width:0;flex:1">
         <div style="font-weight:700;font-size:12.5px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
-        <div style="font-size:11px;color:var(--muted)">${esc(e.cat)} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest, 90))}</div>
+        <div style="font-size:11.5px;color:var(--muted)">${esc(e.cat)} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest, 90))}</div>
       </div>
       <button class="chip-btn green" style="padding:4px 9px;font-size:11px" onclick="addCatalogExToSuperset(${jsArg(e.name)},${jsArg(ssKey)})">+ Sumar</button>
     </div>
@@ -939,8 +956,8 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
     }
     extraInputsHtml += `
       <div class="cardio-sub-inputs">
-        ${m.inc ? `<span class="unit-lbl">Pend.</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.inc))}" placeholder="0" oninput="updateCardioField(${bIdx},${sIdx},'inc',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'inc',this.value)" onblur="blurCardioField(${bIdx},${sIdx},'inc',this)" /><span class="unit-lbl">%</span>` : ''}
-        ${m.spd ? `<span class="unit-lbl" style="${m.inc?'margin-left:4px':''}">Vel.</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.spd))}" placeholder="${spdCalcHint || '0,0'}" oninput="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onblur="blurCardioField(${bIdx},${sIdx},'spd',this)" /><span class="unit-lbl">km/h</span>` : ''}
+        ${m.inc ? `<span class="unit-lbl">Pendiente</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.inc))}" placeholder="0" oninput="updateCardioField(${bIdx},${sIdx},'inc',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'inc',this.value)" onblur="blurCardioField(${bIdx},${sIdx},'inc',this)" /><span class="unit-lbl">%</span>` : ''}
+        ${m.spd ? `<span class="unit-lbl" style="${m.inc?'margin-left:4px':''}">Velocidad</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.spd))}" placeholder="${spdCalcHint || '0,0'}" oninput="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onblur="blurCardioField(${bIdx},${sIdx},'spd',this)" /><span class="unit-lbl">km/h</span>` : ''}
       </div>
     `;
   }
@@ -991,7 +1008,7 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
 }
 
 function renderExHistoryFooterHtml(exName, cfg, blockPhase = 'main') {
-  const minimal = blockPhase === 'warmup' || blockPhase === 'cooldown';
+  const minimal = blockPhase === 'cooldown' || (blockPhase === 'warmup' && !isVolumeCategory(cfg?.cat));
   if (minimal) {
     return `
       <button class="ex-hist-foot ex-hist-btn" onclick="openExerciseHistoryModal(${jsArg(exName)})" title="Ver historial y progreso">
@@ -1005,7 +1022,7 @@ function renderExHistoryFooterHtml(exName, cfg, blockPhase = 'main') {
   const bodyHtml = (!prevBest && !allMax)
     ? `<span style="color:var(--dim)">Sin historial previo</span>`
     : `${prevBest ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Última (${formatDateSmartYear(prevBest.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(prevBest.set, cfg, { date: prevBest.date }))}</span></div>` : ''}
-       ${allMax ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Máx (${formatDateSmartYear(allMax.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(allMax.set, cfg, { date: allMax.date }))}</span></div>` : ''}`;
+       ${allMax ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Máximo (${formatDateSmartYear(allMax.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(allMax.set, cfg, { date: allMax.date }))}</span></div>` : ''}`;
   return `
     <button class="ex-hist-foot ex-hist-btn" onclick="openExerciseHistoryModal(${jsArg(exName)})" title="Ver historial y progreso">
       <div class="ex-hist-btn-body">${bodyHtml}</div>
@@ -1068,14 +1085,11 @@ function renderInlineCardPanelHtml(bIdx) {
 function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
   const col = getSupersetColor(ssKey);
   const members = groupIdxs.map(i => ({ bIdx: i, block: dayBlocks[i], cfg: state.exercises[dayBlocks[i].ex] || { name: dayBlocks[i].ex, cat: 'Espalda', type: 'wr' } }));
-  let allTot = 0, allDn = 0, tot = 0, dn = 0;
+  let tot = 0, dn = 0;
   members.forEach(m => {
-    const eff = m.block.sets.filter(s => (s.st || 'E') !== 'W');
-    const cntList = eff.length ? eff : m.block.sets;
-    cntList.forEach(s => { tot++; if (s.done) dn++; });
-    m.block.sets.forEach(s => { allTot++; if (s.done) allDn++; });
+    m.block.sets.forEach(s => { tot++; if (s.done) dn++; });
   });
-  const allDone = allTot > 0 && allDn === allTot;
+  const allDone = tot > 0 && dn === tot;
   const isCollapsed = allDone ? members.every(m => !m.block._expanded) : members.every(m => !!m.block._collapsed);
   const firstIdx = groupIdxs[0];
   const lastIdx = groupIdxs[groupIdxs.length - 1];
@@ -1117,10 +1131,8 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
   });
 
   const membersHeaderHtml = members.map(m => {
-    const eff = m.block.sets.filter(s => (s.st || 'E') !== 'W');
-    const cntList = eff.length ? eff : m.block.sets;
-    const mDone = cntList.filter(s => s.done).length;
-    const mAllDone = m.block.sets.length > 0 && m.block.sets.every(s => s.done);
+    const mDone = m.block.sets.filter(s => s.done).length;
+    const mAllDone = m.block.sets.length > 0 && mDone === m.block.sets.length;
     const mHf = isExerciseHandsFree(m.cfg);
     const mSkip = (!mAllDone && m.block.skipReason) ? getSkipReasonMeta(m.block.skipReason) : null;
     const mSkipPanel = (_inlineCardPanel && _inlineCardPanel.kind === 'skip' && _inlineCardPanel.bIdx === m.bIdx) ? renderInlineCardPanelHtml(m.bIdx) : '';
@@ -1129,8 +1141,8 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
         <div class="ss-member-row">
           <span class="cat-dot" style="background:${getCatColor(m.cfg.cat)}"></span>
           <span class="ss-member-name">${esc(m.block.ex)}</span>
-          ${(mHf && blockPhase !== 'cooldown') ? `<span class="mini-tag auto-tag" style="padding:1px 5px;font-size:9.5px">${svgIcon('bolt', 11)} Temporizador</span>` : ''}
-          <span class="ss-member-cnt">${mDone}/${cntList.length}</span>
+          ${(mHf && blockPhase !== 'cooldown') ? `<span class="mini-tag auto-tag" style="padding:1px 5px;font-size:10px">${svgIcon('bolt', 11)} Temporizador</span>` : ''}
+          <span class="ss-member-cnt">${mDone}/${m.block.sets.length}</span>
           ${(!mAllDone && !mSkip) ? `<button class="ss-member-menu-btn lock-guard" onclick="toggleInlineCardPanel('skip',${m.bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
           <button class="ss-member-menu-btn lock-guard" onclick="openCardActionsModal(${m.bIdx})" title="Opciones de ${esc(m.block.ex)}">⋮</button>
         </div>
@@ -1160,7 +1172,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
           ${(!pb && !am)
             ? '<div style="color:var(--dim);padding-left:14px">Sin historial previo</div>'
             : `${pb ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Última (${formatDateSmartYear(pb.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(pb.set, m.cfg, { date: pb.date }))}</span></div>` : ''}
-               ${am ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Máx (${formatDateSmartYear(am.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(am.set, m.cfg, { date: am.date }))}</span></div>` : ''}`
+               ${am ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Máximo (${formatDateSmartYear(am.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(am.set, m.cfg, { date: am.date }))}</span></div>` : ''}`
           }
         </div>
         <span class="ex-hist-chev">›</span>
@@ -1346,27 +1358,6 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
   `;
 }
 
-function openSkipReasonModal(bIdx) {
-  const block = (state.workouts[currentDate] || [])[bIdx];
-  if (!block) return;
-  const cur = block.skipReason || '';
-  openModal(`Motivo pendiente · ${block.ex}`, `
-    <div style="display:flex;flex-direction:column;gap:7px">
-      ${SKIP_REASONS.map(r => `
-        <button class="menu-sheet-btn" style="${cur===r.key?`border-color:${r.bd};background:${r.bg};color:${r.color}`:''}" onclick="setBlockSkipReason(${bIdx},'${r.key}')">
-          <span>${svgIcon(r.icon, 16, r.iconCol)}<span>${esc(r.label)}</span></span>
-          <span style="color:${cur===r.key?r.color:'var(--muted)'}">${cur===r.key?'✓':''}</span>
-        </button>
-      `).join('')}
-      ${cur ? `
-        <button class="menu-sheet-btn danger" onclick="setBlockSkipReason(${bIdx},'')">
-          <span>${svgIcon('trash', 15)}<span>Quitar motivo</span></span>
-          <span>✕</span>
-        </button>
-      ` : ''}
-    </div>
-  `, { key: `skipPick_${bIdx}`, icon: 'tag' });
-}
 function setBlockSkipReason(bIdx, reasonKey) {
   const block = (state.workouts[currentDate] || [])[bIdx];
   if (!block) return;
@@ -1906,8 +1897,8 @@ function toggleSetDone(bIdx, sIdx, opts = {}) {
   const isWarmupSet = (s.st || 'E') === 'W';
 
   // 1. Auto-Rest Timer (Entrenamiento & Extras, at end of superset round or solo asymmetric set, ½ time on W)
-  if (s.done && currentDate === todayISO() && isMainLikePhase(ph) && isEndOfRound) {
-    const hasMoreMainPending = dayBlocks.some(b => isMainLikePhase(getBlockPhase(b)) && b.sets.some(x => !x.done));
+  if (s.done && currentDate === todayISO() && isEffectiveWorkBlock(block) && isEndOfRound) {
+    const hasMoreMainPending = dayBlocks.some(b => isEffectiveWorkBlock(b) && b.sets.some(x => !x.done));
     const baseRest = getBlockRestSec(block);
     if (baseRest > 0 && (isWarmupSet || hasMoreMainPending)) {
       const restSec = isWarmupSet ? Math.max(5, Math.round(baseRest / 2)) : baseRest;

@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.0 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.21.1 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -319,6 +319,7 @@ function stepHandsFreePhase(dir) {
     delete prevBlk.sets[prevItem.sIdx].pr;
     prevBlk._expanded = true;
     openPhaseForDate(dt, getBlockPhase(prevBlk));
+    markDayUpdated(dt, prevItem.bIdx);
     persistState();
     renderAll();
     startExerciseTimer(prevItem.bIdx, { sIdx: prevItem.sIdx, date: dt, keepSequence: true, skipPrep: true });
@@ -464,7 +465,7 @@ function updateOledSleepDisplay() {
 
     if (timer.mode === 'prep') {
       el.classList.add('hf-prep');
-      st.textContent = `PREPARATE${timer.isUniTimer ? ' · IZQ' : ''}${pauseTag}`;
+      st.textContent = `PREPARATE${timer.isUniTimer ? ' · IZQUIERDA' : ''}${pauseTag}`;
       nxt.textContent = `${timer.exerciseName || ''} · Ronda ${setNum}/${totalSetsInEx}${seqBadge}`;
     } else if (timer.mode === 'seq_gap') {
       el.classList.add('hf-rest');
@@ -472,11 +473,11 @@ function updateOledSleepDisplay() {
       nxt.textContent = `Sigue: ${timer.exerciseName || ''} · Ronda ${setNum}/${totalSetsInEx}${seqBadge}`;
     } else if (timer.mode === 'switch_side') {
       el.classList.add('hf-switch');
-      st.textContent = `CAMBIÁ DE LADO · DER${pauseTag}`;
+      st.textContent = `CAMBIÁ DE LADO · DERECHA${pauseTag}`;
       nxt.textContent = `${timer.exerciseName || ''} · Ronda ${setNum}/${totalSetsInEx}${seqBadge}`;
     } else {
       el.classList.add('hf-work');
-      const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'IZQ · ' : 'DER · ') : '';
+      const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'IZQUIERDA · ' : 'DERECHA · ') : '';
       st.textContent = `${sideLbl}${timer.exerciseName || 'En curso'}${pauseTag}`;
       let nextHint = `Ronda ${setNum}/${totalSetsInEx}${seqBadge}`;
       if (timer.seqActive && timer.seqPos + 1 < timer.seqQueue.length) {
@@ -766,8 +767,8 @@ function finishTimedExerciseSet() {
     const _blkCfg = state.exercises[blk.ex] || {};
     if (ph === 'sport') { if (!isActivityTotalTimeBlock(_blkCfg, blk)) startSportTurnIfNeeded(blk, dt); }
     else startSessionClockIfNeeded(dt);
-    if (!isMainLikePhase(ph)) shouldChainRest = false;
-    if (isMainLikePhase(ph) && !isW) {
+    if (!isEffectiveWorkBlock(blk, _blkCfg)) shouldChainRest = false;
+    if (isEffectiveWorkBlock(blk, _blkCfg) && !isW) {
       recalculateExercisePRs(blk.ex);
     }
     if (blk.sets.every(x => x.done)) blk._expanded = false;
@@ -1142,6 +1143,7 @@ function startSportTurn(bIdx) {
   if (!blk) return;
   blk.startTs = Date.now();
   delete blk.endTs;
+  markDayUpdated(currentDate, bIdx);
   persistState();
   renderWorkoutView();
   showToast(`▶ ${blk.ex} iniciado (${formatClockHHMM(blk.startTs)})`);
@@ -1170,6 +1172,7 @@ function finishSportTurn(bIdx) {
   if (blk.sets.length === 1 && getExMetrics(state.exercises[blk.ex]).t && !anyDone) {
     blk.sets[0].t = secToFitNotesTime(durMin * 60);
   }
+  markDayUpdated(currentDate, bIdx);
   invalidatePrevCache();
   persistState();
   renderAll();
@@ -1349,7 +1352,7 @@ function renderFinishSessionModal() {
         <div class="finish-bulk-lbl">Aplicar a todos los pendientes (${unmarked.length}):</div>
         <div style="display:flex;gap:5px;flex-wrap:wrap">
           ${SKIP_REASONS.map(r => `
-            <button class="chip-btn" style="padding:6px 8px;font-size:11px;border-color:${r.bd};background:${r.bg};color:${r.color}"
+            <button class="chip-btn" style="padding:6px 8px;font-size:11.5px;border-color:${r.bd};background:${r.bg};color:${r.color}"
               onclick="applyReasonToAllPending('${r.key}')">${svgIcon(r.icon, 13, r.iconCol)}<span>${esc(r.label)}</span></button>
           `).join('')}
         </div>
@@ -1362,9 +1365,9 @@ function renderFinishSessionModal() {
               <span class="mini-tag">${it.doneCount}/${it.totalCount} ✓</span>
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap">
-              <button class="chip-btn green" style="padding:5px 8px;font-size:11px" onclick="setFinishItemAction(${idx},'done','')">✓ Lo terminé</button>
+              <button class="chip-btn green" style="padding:5px 8px;font-size:11.5px" onclick="setFinishItemAction(${idx},'done','')">✓ Lo terminé</button>
               ${SKIP_REASONS.map(r => `
-                <button class="chip-btn" style="padding:5px 8px;font-size:11px"
+                <button class="chip-btn" style="padding:5px 8px;font-size:11.5px"
                   onclick="setFinishItemAction(${idx},'reason','${r.key}')">${svgIcon(r.icon, 13, r.iconCol)}<span>${esc(r.label)}</span></button>
               `).join('')}
             </div>
@@ -1394,7 +1397,7 @@ function renderFinishSessionModal() {
                     <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.ex)}</div>
                     <div style="margin-top:3px">${badgeHtml}</div>
                   </div>
-                  <button class="chip-btn" style="padding:4px 8px;font-size:11px;flex-shrink:0" onclick="setFinishItemAction(${idx},'none','')">Cambiar</button>
+                  <button class="chip-btn" style="padding:4px 8px;font-size:11.5px;flex-shrink:0" onclick="setFinishItemAction(${idx},'none','')">Cambiar</button>
                 </div>
               `;
             }).join('')}
@@ -1709,7 +1712,7 @@ function renderSessionBar() {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
           <button class="sb-left" style="text-align:left" onclick="openEditSessionTimesModal('${iso}')" title="Tocá para editar hora de inicio">
             <span class="sb-clock" id="liveSessionClock" style="color:var(--green)">${elTxt}</span>
-            <span class="sb-meta">Inicio ${formatClockHHMM(dm.sessionStartTs)}${limitMin ? ` · Tope ${limitMin}m` : ''}</span>
+            <span class="sb-meta">Inicio ${formatClockHHMM(dm.sessionStartTs)}${limitMin ? ` · Tope ${limitMin} min` : ''}</span>
           </button>
           <div class="sb-actions">
             ${doneSets === 0 ? `<button class="sb-btn cancel-x" onclick="cancelAccidentalSession('${iso}')" title="Cancelar inicio accidental">✕</button>` : ''}
