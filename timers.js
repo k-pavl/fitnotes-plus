@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.1 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.21.2 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -253,17 +253,23 @@ function buildHandsFreeQueue(dt, startBIdx, startSIdx, restrictPhase = null) {
 }
 
 function enterOledSleep() {
-  document.getElementById('oledSleep').classList.add('active');
+  const el = document.getElementById('oledSleep');
+  const wasActive = el.classList.contains('active');
+  el.classList.add('active');
+  if (!wasActive && typeof _pushOverlayHistory === 'function') _pushOverlayHistory('oled');
   acquireOledWakeLock();
   if (!oledLoopId) oledLoopId = setInterval(updateOledSleepDisplay, 250);
   updateOledSleepDisplay();
 }
 
-function wakeFromOledSleep() {
-  document.getElementById('oledSleep').classList.remove('active');
+function wakeFromOledSleep(opts = {}) {
+  const el = document.getElementById('oledSleep');
+  const wasActive = el && el.classList.contains('active');
+  if (el) el.classList.remove('active');
   oledActiveSet = null;
   if (oledLoopId) { clearInterval(oledLoopId); oledLoopId = null; }
   if (!timer.seqActive) releaseOledWakeLock();
+  if (wasActive && !opts?.fromPop && typeof _popOverlayHistoryQuiet === 'function') _popOverlayHistoryQuiet();
 }
 
 function isHandsFreeTimerMode() {
@@ -281,6 +287,7 @@ function toggleTimerPause() {
     timer.paused = false;
     timer.pausedAt = 0;
   }
+  persistActiveTimer();
   tickTimer();
   updateOledSleepDisplay();
 }
@@ -320,6 +327,7 @@ function stepHandsFreePhase(dir) {
     prevBlk._expanded = true;
     openPhaseForDate(dt, getBlockPhase(prevBlk));
     markDayUpdated(dt, prevItem.bIdx);
+    invalidatePrevCache();
     persistState();
     renderAll();
     startExerciseTimer(prevItem.bIdx, { sIdx: prevItem.sIdx, date: dt, keepSequence: true, skipPrep: true });
@@ -384,13 +392,24 @@ function notifyRestFinishedIfBackground() {
   if (!state?.settings?.restNotifyEnabled) return;
   if (document.visibilityState === 'visible' && !document.getElementById('oledSleep')?.classList.contains('active')) return;
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  try {
-    new Notification('FitNotes+', {
-      body: `Descanso terminado · Sigue: ${timer.exerciseName || 'próxima serie'}`,
-      tag: 'fitnotes-rest-done',
-      renotify: true
+  const payload = {
+    body: `Descanso terminado · Sigue: ${timer.exerciseName || 'próxima serie'}`,
+    tag: 'fitnotes-rest-done',
+    renotify: true,
+    icon: './icon-192.png'
+  };
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.ready.then(reg => {
+      if (reg && typeof reg.showNotification === 'function') {
+        return reg.showNotification('FitNotes+', payload);
+      }
+      new Notification('FitNotes+', payload);
+    }).catch(() => {
+      try { new Notification('FitNotes+', payload); } catch (e) {}
     });
-  } catch (e) {}
+  } else {
+    try { new Notification('FitNotes+', payload); } catch (e) {}
+  }
 }
 
 function updateOledSleepDisplay() {
@@ -600,6 +619,7 @@ function startRestTimer(sec, exName, blockIdx = null, isWarmupRest = false) {
   timer.readyAlerted = false;
   timer.overtimeAlerted = false;
   timer.lastBeepTs = 0;
+  persistActiveTimer();
   ensureTimerLoop();
   tickTimer();
 }
@@ -836,10 +856,83 @@ function startNextSetFromTimer() {
   showToast('▶ Serie en curso');
 }
 
+const SS_TIMER_KEY = 'fitnotes_plus_active_timer_v1';
+function persistActiveTimer() {
+  try {
+    if (!timer || timer.mode === 'idle') {
+      sessionStorage.removeItem(SS_TIMER_KEY);
+      return;
+    }
+    sessionStorage.setItem(SS_TIMER_KEY, JSON.stringify({
+      mode: timer.mode,
+      startTs: timer.startTs,
+      targetSec: timer.targetSec,
+      paused: !!timer.paused,
+      pausedAt: timer.pausedAt || 0,
+      exerciseName: timer.exerciseName || '',
+      blockIdx: timer.blockIdx,
+      setIdx: timer.setIdx,
+      date: timer.date || currentDate,
+      exTargetSec: timer.exTargetSec || 30,
+      exRightSec: timer.exRightSec || 0,
+      isUniTimer: !!timer.isUniTimer,
+      isWarmupRest: !!timer.isWarmupRest,
+      chainRestSec: timer.chainRestSec || 0,
+      seqActive: !!timer.seqActive,
+      seqQueue: Array.isArray(timer.seqQueue) ? timer.seqQueue : [],
+      seqPos: timer.seqPos || 0
+    }));
+  } catch (e) {}
+}
+
+function restorePersistedTimer() {
+  try {
+    const raw = sessionStorage.getItem(SS_TIMER_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (!saved || !saved.mode || saved.mode === 'idle' || !saved.startTs) {
+      sessionStorage.removeItem(SS_TIMER_KEY);
+      return;
+    }
+    const refTs = saved.paused && saved.pausedAt ? saved.pausedAt : Date.now();
+    const ageSec = (refTs - saved.startTs) / 1000;
+    if (ageSec < -5 || ageSec > 3600) {
+      sessionStorage.removeItem(SS_TIMER_KEY);
+      return;
+    }
+    Object.assign(timer, {
+      mode: saved.mode,
+      startTs: saved.startTs,
+      targetSec: saved.targetSec || 90,
+      paused: !!saved.paused,
+      pausedAt: saved.pausedAt || 0,
+      exerciseName: saved.exerciseName || '',
+      blockIdx: saved.blockIdx ?? null,
+      setIdx: saved.setIdx ?? null,
+      date: saved.date || todayISO(),
+      exTargetSec: saved.exTargetSec || 30,
+      exRightSec: saved.exRightSec || 0,
+      isUniTimer: !!saved.isUniTimer,
+      isWarmupRest: !!saved.isWarmupRest,
+      chainRestSec: saved.chainRestSec || 0,
+      seqActive: !!saved.seqActive,
+      seqQueue: Array.isArray(saved.seqQueue) ? saved.seqQueue : [],
+      seqPos: saved.seqPos || 0,
+      readyAlerted: false,
+      overtimeAlerted: false,
+      prepLastBeep: -1,
+      lastBeepTs: 0
+    });
+    ensureTimerLoop();
+    tickTimer();
+  } catch (e) {}
+}
+
 function stopTimer() {
   timer.mode = 'idle';
   timer.paused = false;
   timer.pausedAt = 0;
+  persistActiveTimer();
   if (!document.getElementById('oledSleep')?.classList.contains('active')) releaseOledWakeLock();
   timer.blockIdx = null;
   timer.setIdx = null;
@@ -1491,11 +1584,12 @@ function renderDayTopSummaryHtml(iso = currentDate) {
         : `<button class="sb-btn unlock lock-icon-btn" onclick="togglePastDateUnlock()" title="Abierto para editar · Tocá para bloquear" aria-label="Bloquear día">${svgIcon('unlock', 15)}</button>`)
     : `<button class="sb-btn" onclick="reopenSession('${iso}')" title="Reabrir sesión">↻</button>`;
 
+  const rtCtrlHtml = isLocked
+    ? (dayRt ? `<span class="dh-rt-static linked">${esc(dayRt.name)}</span>` : `<span class="dh-rt-static">Sesión libre</span>`)
+    : `<button class="chip-btn ${dayRt ? 'blue' : ''} dh-rt-btn" onclick="openAssignRoutineModal('${iso}')" title="Vincular o cambiar rutina de este día"><span>${dayRt ? esc(dayRt.name) : 'Vincular rutina'}</span></button>`;
   const topRowHtml = `
     <div class="dh-top-row">
-      <button class="chip-btn ${dayRt ? 'blue' : ''} dh-rt-btn" onclick="openAssignRoutineModal('${iso}')" title="Vincular o cambiar rutina de este día">
-        <span>${dayRt ? esc(dayRt.name) : 'Vincular rutina'}</span>
-      </button>
+      ${rtCtrlHtml}
       <div class="sb-actions">${actionBtnHtml}</div>
     </div>
   `;
@@ -1580,12 +1674,12 @@ function renderDayTopSummaryHtml(iso = currentDate) {
 
   const missingHtml = missingTotal ? `
     <div class="dh-sub-block">
-      <div class="dh-sec-lbl">Faltaron (${missingTotal})</div>
+      <div class="dh-sec-lbl miss">Faltaron (${missingTotal})</div>
       <div class="dh-miss-list">
         ${sortedMissGroups.map(g => `
           <div class="dh-miss-grp">
-            <div class="dh-miss-grp-lbl ${g.tone}">${esc(g.label)}</div>
-            <div class="dh-miss-row"><span class="dh-miss-txt">${g.items.map(esc).join(' · ')}</span></div>
+            <div class="dh-miss-grp-lbl">${esc(g.label)}</div>
+            ${g.items.map(item => `<div class="dh-miss-row"><span class="dh-miss-txt">${esc(item)}</span></div>`).join('')}
           </div>
         `).join('')}
       </div>
@@ -1594,7 +1688,7 @@ function renderDayTopSummaryHtml(iso = currentDate) {
 
   const prsHtml = prs.length ? `
     <div class="dh-sub-block">
-      <div class="dh-sec-lbl">PRs</div>
+      <div class="dh-sec-lbl pr">PRs</div>
       <div class="dh-pr-list">
         ${prs.map(p => `
           <div class="dh-pr-row"><span><strong>${esc(p.ex)}</strong> — ${esc(p.pr)}</span></div>

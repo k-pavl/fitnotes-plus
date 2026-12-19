@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.1 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.21.2 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -11,9 +11,10 @@ function renderSettingsView() {
 
   let body = '';
   if (settingsSub === 'training') {
+    const curBw = getBodyweightForDate(todayISO());
     body = `
       <div class="card">
-        <div class="card-title"><span class="card-title-l">${svgIcon('dumbbell', 16)} Sesión y descansos</span></div>
+        <div class="card-title"><span class="card-title-l">${svgIcon('dumbbell', 16)} Sesión y estructura</span></div>
         <div class="field-row">
           <div style="display:flex;align-items:center;gap:6px">
             <div class="field-lbl">Escala de esfuerzo</div>
@@ -29,6 +30,18 @@ function renderSettingsView() {
           <input type="number" class="num-in" value="${s.sessionLimitMin || 0}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';markSettingsUpdated();persistState();tickSessionClock();" />
         </div>
         <div class="field-row">
+          <div class="field-lbl">Peso corporal base (${fmtDec(curBw, 1)} kg)</div>
+          <button class="chip-btn blue" onclick="openAddBodyMetricModal()">Actualizar</button>
+        </div>
+        <div class="field-row">
+          <div class="field-lbl">Dividir en secciones</div>
+          <button class="switch ${s.groupWarmupStretch?'on':''}" onclick="state.settings.groupWarmupStretch=!state.settings.groupWarmupStretch;markSettingsUpdated();persistState();renderSettingsView();renderWorkoutView();"></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="card-title-l">${svgIcon('stopwatch', 16)} Descansos y temporizador</span></div>
+        <div class="field-row">
           <div class="field-lbl">Descanso por defecto (segundos)</div>
           <input type="number" class="num-in" value="${s.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);markSettingsUpdated();persistState();" />
         </div>
@@ -43,10 +56,6 @@ function renderSettingsView() {
         <div class="field-row">
           <div class="field-lbl">Cambio de lado unilateral (segundos)</div>
           <input type="number" class="num-in" value="${s.uniSwitchSec ?? 5}" onchange="state.settings.uniSwitchSec=Math.max(0,+this.value||0);markSettingsUpdated();persistState();" />
-        </div>
-        <div class="field-row">
-          <div class="field-lbl">Dividir en secciones</div>
-          <button class="switch ${s.groupWarmupStretch?'on':''}" onclick="state.settings.groupWarmupStretch=!state.settings.groupWarmupStretch;markSettingsUpdated();persistState();renderSettingsView();renderWorkoutView();"></button>
         </div>
         <div class="field-row">
           <div class="field-lbl">Encadenar descanso tras temporizador</div>
@@ -78,11 +87,13 @@ function renderSettingsView() {
           <div class="field-lbl">Mantener pantalla encendida</div>
           <button class="switch ${s.wakeLockEnabled?'on':''}" onclick="toggleWakeLock();renderSettingsView();"></button>
         </div>
-        <div class="field-row">
-          <div class="field-lbl">Atenuación de pantalla (<span id="dimPctVal">${Math.round(s.oledDimOpacity*100)}%</span>)</div>
-          <input type="range" min="0" max="0.72" step="0.01" value="${s.oledDimOpacity}" style="width:128px"
-            oninput="state.settings.oledDimOpacity=+this.value;const lbl=document.getElementById('dimPctVal');if(lbl)lbl.textContent=Math.round(this.value*100)+'%';applyWakeLock();persistState(false);" />
-        </div>
+        ${(s.wakeLockEnabled && isEffectiveDarkTheme()) ? `
+          <div class="field-row">
+            <div class="field-lbl">Atenuación de pantalla (<span id="dimPctVal">${Math.round(s.oledDimOpacity*100)}%</span>)</div>
+            <input type="range" min="0" max="0.72" step="0.01" value="${s.oledDimOpacity}" style="width:128px"
+              oninput="state.settings.oledDimOpacity=+this.value;const lbl=document.getElementById('dimPctVal');if(lbl)lbl.textContent=Math.round(this.value*100)+'%';applyWakeLock();persistState(false);" />
+          </div>
+        ` : ''}
         <div class="field-row">
           <div class="field-lbl">Sonido y vibración</div>
           <button class="switch ${s.soundEnabled?'on':''}" onclick="state.settings.soundEnabled=!state.settings.soundEnabled;state.settings.vibrateEnabled=state.settings.soundEnabled;persistState(false);renderSettingsView();"></button>
@@ -138,12 +149,13 @@ function renderSettingsView() {
               <input type="file" accept=".json" style="display:none" onchange="restoreBackupJSON(this)" />
             </label>
           </div>
+          <div id="safetyBackupRescueSlot"></div>
         </div>
 
         <div class="card span-2">
           <div class="card-title">
             <span class="card-title-l">${svgIcon('settings', 16)} Aplicación</span>
-            <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.21.1</span>
+            <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.21.2</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="chip-btn blue" onclick="checkAppUpdateNow()">${svgIcon('cloud', 14)} Buscar actualización</button>
@@ -162,7 +174,55 @@ function renderSettingsView() {
     </div>
     ${body}
   `;
+  if (settingsSub === 'data') populateSafetyBackupRescueSlot();
   if (prevScrollY > 0 && Math.abs((window.scrollY || 0) - prevScrollY) > 2) window.scrollTo(0, prevScrollY);
+}
+
+async function populateSafetyBackupRescueSlot() {
+  const slot = document.getElementById('safetyBackupRescueSlot');
+  if (!slot) return;
+  try {
+    const bk = await idbGet(IDB_BACKUP_KEY);
+    if (!isValidStateObject(bk)) return;
+    let bkSets = 0;
+    Object.values(bk.workouts || {}).forEach(bs => bs.forEach(b => bkSets += (b.sets || []).length));
+    const bkDate = bk._backupDate ? formatDateDMY4(bk._backupDate) : formatDateTimeAR(bk.updatedAt);
+    slot.innerHTML = `
+      <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--line-hair);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div style="font-size:11.5px;color:var(--muted)">Copia de seguridad automática: <strong>${esc(bkDate)}</strong> (${bkSets.toLocaleString('es-AR')} series)</div>
+        <button class="chip-btn amber" style="padding:5px 9px;font-size:11.5px" onclick="restoreSafetyBackupNow()">↩ Rescatar copia</button>
+      </div>
+    `;
+  } catch (e) {}
+}
+
+async function restoreSafetyBackupNow() {
+  const bk = await idbGet(IDB_BACKUP_KEY).catch(() => null);
+  if (!isValidStateObject(bk)) { showToast('No hay copia automática disponible'); return; }
+  let bkSets = 0;
+  Object.values(bk.workouts || {}).forEach(bs => bs.forEach(b => bkSets += (b.sets || []).length));
+  const bkDate = bk._backupDate ? formatDateDMY4(bk._backupDate) : formatDateTimeAR(bk.updatedAt);
+  openConfirmModal({
+    title: 'Rescatar copia automática',
+    icon: 'backup',
+    message: `¿Restaurar la copia interna del ${bkDate} (${bkSets.toLocaleString('es-AR')} series)? Se conservará tu configuración local y de Google Drive.`,
+    confirmLabel: 'Restaurar copia',
+    danger: true,
+    onConfirm: async () => {
+      const prevLocalSettings = { ...(state?.settings || {}) };
+      const next = migrateState(JSON.parse(JSON.stringify(bk)));
+      preserveLocalDeviceSettings(prevLocalSettings, next);
+      recalculateAllExercisePRs(next);
+      state = next;
+      await idbSet(IDB_KEY, state);
+      saveLocalMeta();
+      invalidatePrevCache();
+      applyAppearance();
+      applyWakeLock();
+      renderAll();
+      showToast(`Copia interna restaurada (${bkSets.toLocaleString('es-AR')} series) ✓`);
+    }
+  });
 }
 
 function setSettingsSub(sub) {
@@ -173,6 +233,15 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.21.2',
+      items: [
+        'Resumen del día: el bloque Faltaron (título, subtítulos de motivo y cada ejercicio en su propia línea, agrupados por motivo) se muestra completo en rojo, y PRs unifica título y récords en ámbar; además Vincular rutina respeta el candado en días pasados bloqueados.',
+        'Pendientes vinculados e híbrido en Diagnóstico: al traer pendientes a Extras se vincula el origen para descontar esas series de las pendientes del día original dentro de la misma semana en Músculos (sin doble conteo), ocultar los ya traídos en el modal de Pendientes, evitar marcarlos como salteados si se completan después y mostrar el nuevo subbloque «Pasados de día con frecuencia (≥2)» en Diagnóstico y en el texto para la IA.',
+        'Menús, accesos y orden: menús ⋮ reordenados (con «+ 1 serie solo a este ejercicio»), eliminación de botones redundantes (+ Serie en superserie, Nota al pie si ya existe nota arriba, Copiar día suelto en día pasado vacío, + Ejercicio por sección, Importar en Ejercicios, Borrar en editor de rutina y enlace CSV en Importar), switch «Precargar estructura y pesos previos» movido al selector de ejercicios, Meta semanal editable en Categorías, menú rápido en la píldora de Google Drive, botón Modo entrenamiento contextual, Ajustes → Entrenamiento dividido en 2 tarjetas y Atenuación de pantalla condicional.',
+        'Estabilidad móvil, Drive y datos: gesto Volver de Android para modales y Modo entrenamiento, temporizador persistido si Android suspende la pestaña, notificaciones de descanso vía Service Worker, sw.js versionado con fallback offline, chequeo real de conexión en Buscar actualización, IndexedDB en cola sin condición de carrera, fusión automática previa al subir a Drive, respeto de notas/horarios borrados al sincronizar, rescate de copia automática en Ajustes → Datos, Opción B (casillas para incluir Extras/Otras) con tiempos I/D al guardar/actualizar rutinas, recálculo de PRs al editar propiedades, columnas LeftTime/RightTime en CSV y unificación interna de cálculos.'
+      ]
+    },
     {
       v: 'v2.21.1',
       items: [
@@ -457,7 +526,7 @@ function csvEsc(v) {
 
 function buildCSVString() {
   const lines = [
-    'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment,Completed,SetType,Effort,EffortScale,LeftReps,RightReps,Partials,BodyweightAddedKg,SupersetGroup,SupersetOrder,SupersetRound,Phase,InclinePct,SpeedKmh,SportDetail,SkipReason,SessionStart,SessionEnd,BodyWeightKg,BodyMMEKg,BodyFatPct,ActivityTotalTime'
+    'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment,Completed,SetType,Effort,EffortScale,LeftReps,RightReps,Partials,BodyweightAddedKg,SupersetGroup,SupersetOrder,SupersetRound,Phase,InclinePct,SpeedKmh,SportDetail,SkipReason,SessionStart,SessionEnd,BodyWeightKg,BodyMMEKg,BodyFatPct,ActivityTotalTime,LeftTime,RightTime'
   ];
   Object.keys(state.workouts).sort().forEach(dt => {
     const bm = getBodyMetricsForDate(dt);
@@ -523,7 +592,9 @@ function buildCSVString() {
           bmWeightCol,
           bmMmeCol,
           bmFatCol,
-          sIdx === 0 ? actTotCol : ''
+          sIdx === 0 ? actTotCol : '',
+          s.tL || '',
+          s.tR || ''
         ];
         lines.push(row.map(csvEsc).join(','));
       });
@@ -563,7 +634,18 @@ async function toggleRestBackgroundNotify() {
 }
 
 async function checkAppUpdateNow() {
-  showToast('Buscando actualización...');
+  if (navigator.onLine === false) {
+    showToast('Sin conexión: no se borró la copia offline');
+    return;
+  }
+  showToast('Verificando conexión y buscando actualización...');
+  try {
+    const probe = await fetchWithTimeout('./sw.js?probe=' + Date.now(), { cache: 'no-store' }, 8000);
+    if (!probe || !probe.ok) throw new Error('offline');
+  } catch (e) {
+    showToast('Sin conexión al servidor: copia offline preservada');
+    return;
+  }
   try {
     if ('serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.getRegistration();
@@ -579,7 +661,7 @@ async function checkAppUpdateNow() {
       await Promise.all(keys.map(k => caches.delete(k)));
     }
     const url = new URL(location.href);
-    url.searchParams.set('v', '2.21.1_' + Date.now());
+    url.searchParams.set('v', '2.21.2_' + Date.now());
     location.replace(url.toString());
   } catch (e) {
     location.reload();
@@ -595,7 +677,7 @@ function exportCSV(silent = false) {
 
 function exportBackupJSON() {
   const stamp = new Date().toISOString().slice(0,10);
-  downloadFile(`FitNotesPlus_Backup_${stamp}.json`, JSON.stringify(state), 'application/json');
+  downloadFile(`FitNotesPlus_Backup_${stamp}.json`, serializeStateCompact(state), 'application/json');
   showToast('Respaldo JSON descargado ✓');
 }
 
@@ -614,8 +696,10 @@ function restoreBackupJSON(input) {
         confirmLabel: 'Restaurar respaldo',
         danger: true,
         onConfirm: async () => {
+          const prevLocalSettings = { ...(state?.settings || {}) };
           await saveSafetyBackup(state);
           state = migrateState(parsed);
+          preserveLocalDeviceSettings(prevLocalSettings, state);
           recalculateAllExercisePRs(state);
           await idbSet(IDB_KEY, state);
           saveLocalMeta();
@@ -686,11 +770,31 @@ function updateSyncBadge(status, text) {
 
 function onSyncPillClick() {
   if (driveSyncBusy) return;
-  if (state?.settings?.driveClientId) {
-    connectAndSyncDrive('push');
-  } else {
+  if (!state?.settings?.driveClientId) {
+    settingsSub = 'data';
     switchTab('settings');
+    return;
   }
+  const lastTxt = state.settings.lastDriveSync ? formatDateTimeAR(state.settings.lastDriveSync) : 'Sin sincronizar aún';
+  openModal('Google Drive', `
+    <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Última sincronización: <strong>${esc(lastTxt)}</strong></div>
+    <button class="menu-sheet-btn" style="border-color:rgba(59,130,246,.45);color:var(--ink-blue)" onclick="closeModal();connectAndSyncDrive('push');">
+      <span>${svgIcon('cloud', 15)} Subir ahora</span>
+      <span>›</span>
+    </button>
+    <button class="menu-sheet-btn" onclick="closeModal();connectAndSyncDrive('pull');">
+      <span>${svgIcon('download', 15)} Traer de Drive</span>
+      <span style="color:var(--muted)">›</span>
+    </button>
+    <button class="menu-sheet-btn" onclick="closeModal();openDriveSnapshotsModal();">
+      <span>${svgIcon('backup', 15)} Ver backups en Drive</span>
+      <span style="color:var(--muted)">›</span>
+    </button>
+    <button class="menu-sheet-btn" onclick="closeModal();settingsSub='data';switchTab('settings');">
+      <span>${svgIcon('settings', 15)} Ir a Ajustes → Datos</span>
+      <span style="color:var(--muted)">›</span>
+    </button>
+  `, { icon: 'cloud', key: 'driveQuickMenu' });
 }
 
 function resetDriveSyncLock() {
@@ -841,6 +945,8 @@ function serializeStateCompact(st) {
       if (b.startTs) cb.startTs = b.startTs;
       if (b.endTs) cb.endTs = b.endTs;
       if (b.totalTime) cb.totalTime = b.totalTime;
+      if (b.fromDate) cb.fromDate = b.fromDate;
+      if (b.fromBlockId) cb.fromBlockId = b.fromBlockId;
       if (b.updatedAt) cb.updatedAt = b.updatedAt;
       return cb;
     });
@@ -1142,23 +1248,15 @@ async function restoreDriveSnapshot(fileId, label) {
     if (r.status === 401) handleDriveAuthExpired('Backups');
     if (!r.ok) throw new Error(`Error leyendo backup (${r.status})`);
     const remote = await r.json();
-    const days = Object.keys(remote?.workouts || {}).length;
-    let sets = 0;
-    Object.values(remote?.workouts || {}).forEach(bs => bs.forEach(b => sets += (b.sets || []).length));
-    _pendingDrivePull = { remote, fileId: null };
-    openModal('Restaurar backup de Drive', `
-      <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:12px">
-        <div style="font-weight:800;font-size:13px;color:var(--ink-blue);margin-bottom:4px">Backup · ${esc(label)}</div>
-        <div style="font-size:12px;color:var(--muted)">
-          Última edición guardada: <strong>${esc(remote?.updatedAt ? formatDateTimeAR(remote.updatedAt) : label)}</strong><br/>
-          ${days} días · ${sets.toLocaleString('es-AR')} series · ${(remote?.routines || []).length} rutinas
-        </div>
-      </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap">
-        <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(true)">${svgIcon('merge', 15)} Fusionar con local</button>
-        <button class="chip-btn blue" style="flex:1;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(false)">Reemplazar todo</button>
-      </div>
-    `, { icon: 'backup' });
+    openDrivePullConfirmModal({
+      remote, fileId: null,
+      title: 'Restaurar backup de Drive',
+      icon: 'backup',
+      remoteHeading: `Backup · ${label}`,
+      remoteTsFallback: label,
+      showLocalCard: false,
+      replaceLabel: 'Reemplazar todo'
+    });
     updateSyncBadge('ok', 'Drive OK');
   } catch (e) {
     updateSyncBadge('err', 'Sin conexión');
@@ -1168,6 +1266,45 @@ async function restoreDriveSnapshot(fileId, label) {
   }
 }
 
+function openDrivePullConfirmModal({ remote, fileId = null, title = 'Confirmar descarga desde Drive', icon = 'download', remoteHeading = 'Copia en Google Drive', remoteTsFallback = 'Desconocida', showLocalCard = true, replaceLabel = 'Reemplazar' }) {
+  const countStats = (stObj) => {
+    const days = Object.keys(stObj?.workouts || {}).length;
+    let sets = 0;
+    Object.values(stObj?.workouts || {}).forEach(bs => bs.forEach(b => sets += (b.sets || []).length));
+    return {
+      days, sets,
+      rts: (stObj?.routines || []).length,
+      bms: (stObj?.bodyMetrics || []).length,
+      ts: stObj?.updatedAt ? formatDateTimeAR(stObj.updatedAt) : remoteTsFallback
+    };
+  };
+  const locS = countStats(state);
+  const remS = countStats(remote);
+  _pendingDrivePull = { remote, fileId };
+  openModal(title, `
+    ${showLocalCard ? `
+      <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:8px">
+        <div style="font-weight:800;font-size:12.5px;margin-bottom:4px;display:flex;align-items:center;gap:6px">${svgIcon('device', 14)} Copia local actual</div>
+        <div style="font-size:12px;color:var(--muted)">
+          Último cambio: <strong>${esc(locS.ts)}</strong><br/>
+          ${locS.days} días · ${locS.sets.toLocaleString('es-AR')} series · ${locS.rts} rutinas · ${locS.bms} pesajes
+        </div>
+      </div>
+    ` : ''}
+    <div class="card" style="padding:10px;background:var(--surface2);border-color:rgba(59,130,246,.5);margin-bottom:12px">
+      <div style="font-weight:800;font-size:12.5px;color:var(--ink-blue);margin-bottom:4px;display:flex;align-items:center;gap:6px">${svgIcon('cloud', 14)} ${esc(remoteHeading)}</div>
+      <div style="font-size:12px;color:var(--muted)">
+        Último cambio: <strong>${esc(remS.ts)}</strong><br/>
+        ${remS.days} días · ${remS.sets.toLocaleString('es-AR')} series · ${remS.rts} rutinas · ${remS.bms} pesajes
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(true)">${svgIcon('merge', 15)} Fusionar con local ✓</button>
+      <button class="chip-btn blue" style="flex:1;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(false)">${esc(replaceLabel)}</button>
+    </div>
+  `, { icon });
+}
+
 async function syncPushToDrive(interactive = false) {
   if (driveSyncBusy || !state.settings.driveClientId) return;
   driveSyncBusy = true;
@@ -1175,8 +1312,51 @@ async function syncPushToDrive(interactive = false) {
   updateSyncBadge('busy', 'Subiendo...');
   try {
     const token = await ensureDriveToken(interactive);
-    setDriveLog(`2/3 Preparando carpeta ${DRIVE_FOLDER_NAME} y respaldo...`);
+    setDriveLog(`2/3 Preparando carpeta ${DRIVE_FOLDER_NAME} y verificando cambios en Drive...`);
     const folderId = await driveEnsureFolder(token);
+    try {
+      let remFileId = state.settings.driveJsonId || '';
+      let remModMs = 0;
+      if (remFileId) {
+        const mr = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${remFileId}?fields=id,modifiedTime,trashed`, {
+          headers: { Authorization: 'Bearer ' + token }
+        }, 10000);
+        if (mr.status === 401) handleDriveAuthExpired();
+        if (mr.ok) {
+          const mj = await mr.json().catch(() => ({}));
+          if (mj.trashed) remFileId = '';
+          else if (mj.modifiedTime) remModMs = Date.parse(mj.modifiedTime) || 0;
+        } else if (mr.status === 404) {
+          remFileId = '';
+        }
+      } else {
+        const found = await driveFindFile('FitNotesPlus_State.json', token, folderId);
+        if (found) {
+          remFileId = found.id;
+          state.settings.driveJsonId = found.id;
+          if (found.modifiedTime) remModMs = Date.parse(found.modifiedTime) || 0;
+        }
+      }
+      const lastSyncMs = Number(state.settings.lastDriveSync) || 0;
+      if (remFileId && remModMs > lastSyncMs + 15000) {
+        const dl = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${remFileId}?alt=media`, {
+          headers: { Authorization: 'Bearer ' + token }
+        }, 20000);
+        if (dl.ok) {
+          const remoteSt = await dl.json().catch(() => null);
+          if (remoteSt && remoteSt.workouts && remoteSt.exercises) {
+            state = mergeStates(state, remoteSt);
+            recalculateAllExercisePRs(state);
+            markAllWorkoutsDirty();
+            invalidatePrevCache();
+            renderAll();
+          }
+        }
+      }
+    } catch (preMergeErr) {
+      if (String(preMergeErr?.message || '').includes('vencida')) throw preMergeErr;
+      console.warn('Pre-push merge check skipped:', preMergeErr);
+    }
     const csvStr = buildCSVString();
     const jsonStr = serializeStateCompact(state);
     const totalKB = Math.round((csvStr.length + jsonStr.length) / 1024);
@@ -1301,12 +1481,14 @@ function mergeStates(localSt, remoteRaw) {
     if (outBlocks.length) {
       if (typeof normalizeSupersets === 'function') normalizeSupersets(outBlocks);
       merged.workouts[dt] = outBlocks;
-      const newerMeta = rDayTs > lDayTs ? { ...lm, ...rm } : { ...rm, ...lm };
-      if (!newerMeta.note && (lm.note || rm.note)) newerMeta.note = rDayTs > lDayTs ? (rm.note || lm.note) : (lm.note || rm.note);
-      if (!newerMeta.sessionStartTs && (lm.sessionStartTs || rm.sessionStartTs)) {
-        const src = lm.sessionStartTs ? lm : rm;
-        newerMeta.sessionStartTs = src.sessionStartTs;
-        if (src.sessionEndTs) newerMeta.sessionEndTs = src.sessionEndTs;
+      const newerMeta = rDayTs > lDayTs ? { ...rm } : (lDayTs > rDayTs ? { ...lm } : { ...rm, ...lm });
+      if (lDayTs === rDayTs) {
+        if (!newerMeta.note && (lm.note || rm.note)) newerMeta.note = lm.note || rm.note;
+        if (!newerMeta.sessionStartTs && (lm.sessionStartTs || rm.sessionStartTs)) {
+          const src = lm.sessionStartTs ? lm : rm;
+          newerMeta.sessionStartTs = src.sessionStartTs;
+          if (src.sessionEndTs) newerMeta.sessionEndTs = src.sessionEndTs;
+        }
       }
       newerMeta.updatedAt = Math.max(lDayTs, rDayTs);
       merged.dayMeta[dt] = newerMeta;
@@ -1435,40 +1617,14 @@ async function syncPullFromDrive(interactive = false) {
         showToast('Fusionado con Google Drive ✓');
       }
     } else {
-      const countStats = (stObj) => {
-        const days = Object.keys(stObj?.workouts || {}).length;
-        let sets = 0;
-        Object.values(stObj?.workouts || {}).forEach(bs => bs.forEach(b => sets += (b.sets || []).length));
-        return {
-          days, sets,
-          rts: (stObj?.routines || []).length,
-          bms: (stObj?.bodyMetrics || []).length,
-          ts: stObj?.updatedAt ? formatDateTimeAR(stObj.updatedAt) : 'Desconocida'
-        };
-      };
-      const locS = countStats(state);
-      const remS = countStats(remote);
-      _pendingDrivePull = { remote, fileId };
-      openModal('Confirmar descarga desde Drive', `
-        <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:8px">
-          <div style="font-weight:800;font-size:12.5px;margin-bottom:4px;display:flex;align-items:center;gap:6px">${svgIcon('device', 14)} Copia local actual</div>
-          <div style="font-size:12px;color:var(--muted)">
-            Último cambio: <strong>${esc(locS.ts)}</strong><br/>
-            ${locS.days} días · ${locS.sets.toLocaleString('es-AR')} series · ${locS.rts} rutinas · ${locS.bms} pesajes
-          </div>
-        </div>
-        <div class="card" style="padding:10px;background:var(--surface2);border-color:rgba(59,130,246,.5);margin-bottom:12px">
-          <div style="font-weight:800;font-size:12.5px;color:var(--ink-blue);margin-bottom:4px;display:flex;align-items:center;gap:6px">${svgIcon('cloud', 14)} Copia en Google Drive</div>
-          <div style="font-size:12px;color:var(--muted)">
-            Último cambio: <strong>${esc(remS.ts)}</strong><br/>
-            ${remS.days} días · ${remS.sets.toLocaleString('es-AR')} series · ${remS.rts} rutinas · ${remS.bms} pesajes
-          </div>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(true)">${svgIcon('merge', 15)} Fusionar con local ✓</button>
-          <button class="chip-btn blue" style="flex:1;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(false)">Reemplazar</button>
-        </div>
-      `, { icon: 'download' });
+      openDrivePullConfirmModal({
+        remote, fileId,
+        title: 'Confirmar descarga desde Drive',
+        icon: 'download',
+        remoteHeading: 'Copia en Google Drive',
+        showLocalCard: true,
+        replaceLabel: 'Reemplazar'
+      });
     }
     updateSyncBadge('ok', 'Drive OK');
   } catch (e) {

@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.1 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.21.2 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -300,14 +300,23 @@ let _fullWorkoutsDirty = false;
 let _idbKnownDates = new Set();
 
 function markWorkoutDateDirty(dt) {
-  if (dt) _dirtyWorkoutDates.add(dt);
+  if (dt) {
+    _dirtyWorkoutDates.add(dt);
+    _idbDirtySeq++;
+  }
 }
 function markAllWorkoutsDirty() {
   _fullWorkoutsDirty = true;
+  _idbDirtySeq++;
 }
 
+let _idbConnPromise = null;
+let _idbWriteChain = Promise.resolve();
+let _idbDirtySeq = 0;
+
 function openIDB() {
-  return new Promise((resolve, reject) => {
+  if (_idbConnPromise) return _idbConnPromise;
+  _idbConnPromise = new Promise((resolve, reject) => {
     const req = indexedDB.open(IDB_NAME, IDB_DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -318,9 +327,18 @@ function openIDB() {
         db.createObjectStore(IDB_DAYS_STORE);
       }
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onclose = () => { _idbConnPromise = null; };
+      db.onversionchange = () => { try { db.close(); } catch (e) {} _idbConnPromise = null; };
+      resolve(db);
+    };
+    req.onerror = () => {
+      _idbConnPromise = null;
+      reject(req.error);
+    };
   });
+  return _idbConnPromise;
 }
 
 async function idbGet(key) {
@@ -378,11 +396,12 @@ function isValidStateObject(st) {
   return !!(st && typeof st === 'object' && st.exercises && typeof st.exercises === 'object' && st.workouts && typeof st.workouts === 'object' && st.schemaVersion);
 }
 
-async function idbSaveStateIncremental(st, forceFull = false) {
+async function _idbSaveStateIncrementalNow(st, forceFull = false) {
   if (!isValidStateObject(st)) {
     throw new Error('Blocked invalid state write to IndexedDB');
   }
   const db = await openIDB();
+  const seqBefore = _idbDirtySeq;
   const useFull = forceFull || _fullWorkoutsDirty || !db.objectStoreNames.contains(IDB_DAYS_STORE);
   const meta = { ...st, _splitDays: true };
   delete meta.workouts;
@@ -391,12 +410,15 @@ async function idbSaveStateIncremental(st, forceFull = false) {
   const curKeySet = new Set(curKeys);
   const datesToWrite = new Set();
   const datesToDelete = new Set();
+  const handledDirty = new Set();
 
   if (useFull) {
     curKeys.forEach(dt => datesToWrite.add(dt));
     _idbKnownDates.forEach(dt => { if (!curKeySet.has(dt)) datesToDelete.add(dt); });
+    _dirtyWorkoutDates.forEach(dt => handledDirty.add(dt));
   } else {
     _dirtyWorkoutDates.forEach(dt => {
+      handledDirty.add(dt);
       if (curKeySet.has(dt)) datesToWrite.add(dt);
       else datesToDelete.add(dt);
     });
@@ -412,7 +434,11 @@ async function idbSaveStateIncremental(st, forceFull = false) {
     const stores = db.objectStoreNames.contains(IDB_DAYS_STORE) ? [IDB_STORE, IDB_DAYS_STORE] : [IDB_STORE];
     const tx = db.transaction(stores, 'readwrite');
     if (stores.length === 2) {
-      tx.objectStore(IDB_STORE).put(meta, IDB_META_KEY);
+      const metaStore = tx.objectStore(IDB_STORE);
+      metaStore.put(meta, IDB_META_KEY);
+      if (useFull) {
+        try { metaStore.delete(IDB_KEY); } catch (e) {}
+      }
       const dayStore = tx.objectStore(IDB_DAYS_STORE);
       if (useFull) {
         dayStore.clear();
@@ -426,12 +452,20 @@ async function idbSaveStateIncremental(st, forceFull = false) {
     }
     tx.oncomplete = () => {
       _idbKnownDates = curKeySet;
-      _dirtyWorkoutDates.clear();
-      _fullWorkoutsDirty = false;
+      if (_idbDirtySeq === seqBefore) {
+        handledDirty.forEach(dt => _dirtyWorkoutDates.delete(dt));
+        if (useFull) _fullWorkoutsDirty = false;
+      }
       resolve();
     };
     tx.onerror = () => reject(tx.error);
   });
+}
+
+function idbSaveStateIncremental(st, forceFull = false) {
+  const next = _idbWriteChain.then(() => _idbSaveStateIncrementalNow(st, forceFull));
+  _idbWriteChain = next.catch(() => {});
+  return next;
 }
 
 async function idbSet(key, val) {
@@ -1196,6 +1230,126 @@ function isReadyToProgress(block, cfg, prev) {
   return evaluateReadyToProgress(prev.sets, cfg, block).ready;
 }
 const EPLEY_MAX_REPS = 15;
+const CHART_RANGES = [
+  ['1W', '1S', 7],
+  ['1M', '1M', 30],
+  ['3M', '3M', 90],
+  ['6M', '6M', 180],
+  ['1Y', '1A', 365],
+  ['ALL', 'Todo', 0]
+];
+
+function calcEpley1RM(load, reps) {
+  const l = Number(load) || 0;
+  const r = Number(reps) || 0;
+  if (l <= 0) return 0;
+  if (r > 0 && r <= EPLEY_MAX_REPS) return l * (1 + r / 30);
+  if (r === 0) return l;
+  return 0;
+}
+
+function preserveLocalDeviceSettings(prevSettings, nextState) {
+  if (!prevSettings || !nextState?.settings) return;
+  const localKeys = [
+    'themeMode', 'contrastLevel', 'wakeLockEnabled', 'oledDimOpacity',
+    'soundEnabled', 'vibrateEnabled', 'restNotifyEnabled',
+    'driveAutoSync', 'driveEmail', 'driveClientId',
+    'driveFolderId', 'driveJsonId', 'driveJsonIdFolder', 'driveCsvId', 'driveCsvIdFolder'
+  ];
+  localKeys.forEach(k => {
+    if (prevSettings[k] !== undefined && prevSettings[k] !== '') {
+      nextState.settings[k] = prevSettings[k];
+    }
+  });
+}
+
+function renderSearchInputHtml({ id, clearId, value = '', placeholder = 'Buscar...', onInputExpr, onClearExpr, wrapStyle = '' }) {
+  const hasVal = !!String(value || '');
+  return `
+    <div class="search-wrap"${wrapStyle ? ` style="${wrapStyle}"` : ''}>
+      <input type="text" id="${id}" value="${esc(value)}" placeholder="${esc(placeholder)}"
+        oninput="const _b=document.getElementById('${clearId}');if(_b)_b.style.display=this.value?'inline-flex':'none';${onInputExpr}" />
+      <button id="${clearId}" class="search-clear-btn" style="display:${hasVal?'inline-flex':'none'}"
+        onclick="const _i=document.getElementById('${id}');if(_i){_i.value='';_i.focus();}this.style.display='none';${onClearExpr}">✕</button>
+    </div>
+  `;
+}
+
+function createPointerListDrag(ev, opts) {
+  if (ev.button && ev.button !== 0) return;
+  const rowEl = ev.currentTarget.closest(opts.rowSelector);
+  if (!rowEl) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  const rect = rowEl.getBoundingClientRect();
+  const ghost = document.createElement('div');
+  ghost.className = 'drag-ghost';
+  ghost.textContent = '≡ ' + (opts.label || '');
+  ghost.style.left = Math.max(8, rect.left) + 'px';
+  ghost.style.top = (ev.clientY - 20) + 'px';
+  document.body.appendChild(ghost);
+  rowEl.classList.add('dragging-card');
+
+  let targetIdx = opts.fromIdx;
+  let side = 'after';
+  const clearHighlights = () => {
+    document.querySelectorAll(`${opts.rowSelector}.drag-over-before,${opts.rowSelector}.drag-over-after`).forEach(el => {
+      el.classList.remove('drag-over-before', 'drag-over-after');
+    });
+  };
+  const onMove = (e) => {
+    ghost.style.top = (e.clientY - 20) + 'px';
+    clearHighlights();
+    const rows = Array.from(document.querySelectorAll(opts.containerSelector ? `${opts.containerSelector} ${opts.rowSelector}` : opts.rowSelector));
+    for (const r of rows) {
+      if (r === rowEl) continue;
+      if (opts.filterRow && !opts.filterRow(r)) continue;
+      const b = r.getBoundingClientRect();
+      if (e.clientY >= b.top - 6 && e.clientY <= b.bottom + 6) {
+        const mid = b.top + b.height / 2;
+        side = e.clientY < mid ? 'before' : 'after';
+        targetIdx = parseInt(r.dataset[opts.idxAttr], 10);
+        r.classList.add(side === 'before' ? 'drag-over-before' : 'drag-over-after');
+        break;
+      }
+    }
+  };
+  const onEnd = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onEnd);
+    window.removeEventListener('pointercancel', onEnd);
+    ghost.remove();
+    rowEl.classList.remove('dragging-card');
+    clearHighlights();
+    if (!Number.isNaN(targetIdx) && targetIdx !== opts.fromIdx) {
+      opts.onDrop(opts.fromIdx, targetIdx, side);
+    }
+  };
+  window.addEventListener('pointermove', onMove, { passive: false });
+  window.addEventListener('pointerup', onEnd);
+  window.addEventListener('pointercancel', onEnd);
+}
+
+function getTransferredPendingMap(startIso = null, endIso = null, st = state) {
+  const byOrigin = {};
+  Object.entries(st?.workouts || {}).forEach(([destDt, blocks]) => {
+    if (startIso && destDt < startIso) return;
+    if (endIso && destDt > endIso) return;
+    (blocks || []).forEach(b => {
+      if (!b || !b.fromDate || !b.fromBlockId) return;
+      if (startIso && b.fromDate < startIso) return;
+      if (endIso && b.fromDate > endIso) return;
+      const key = `${b.fromDate}|${b.fromBlockId}`;
+      const effCnt = (b.sets || []).filter(s => (s.st || 'E') !== 'W').length;
+      const allCnt = (b.sets || []).length;
+      if (!byOrigin[key]) byOrigin[key] = { effSets: 0, allSets: 0, destDates: [] };
+      byOrigin[key].effSets += effCnt;
+      byOrigin[key].allSets += allCnt;
+      byOrigin[key].destDates.push(destDt);
+    });
+  });
+  return byOrigin;
+}
 
 function recalculateExercisePRs(exName, st = state) {
   if (!exName || !st?.workouts) return;
@@ -1242,7 +1396,7 @@ function recalculateExercisePRs(exName, st = state) {
           if (m.w) {
             const curLoad = getPrLoad(s);
             const curReps = Number(s.r) || 0;
-            const curE1rm = (curReps > 0 && curReps <= EPLEY_MAX_REPS) ? curLoad * (1 + curReps / 30) : 0;
+            const curE1rm = curReps > 0 ? calcEpley1RM(curLoad, curReps) : 0;
             let bestRepsAtLoad = 0;
             for (let i = 0; i < priorLoadReps.length; i++) {
               if (priorLoadReps[i].l >= curLoad - 0.01 && priorLoadReps[i].r > bestRepsAtLoad) {
@@ -1268,10 +1422,8 @@ function recalculateExercisePRs(exName, st = state) {
           const pl = getPrLoad(s);
           const pr = Number(s.r) || 0;
           if (pl > bestLoad) bestLoad = pl;
-          if (pr > 0 && pr <= EPLEY_MAX_REPS) {
-            const e1 = pl * (1 + pr / 30);
-            if (e1 > bestE1rm) bestE1rm = e1;
-          }
+          const e1 = pr > 0 ? calcEpley1RM(pl, pr) : 0;
+          if (e1 > bestE1rm) bestE1rm = e1;
           if (pl > 0 || pr > 0) priorLoadReps.push({ l: pl, r: pr });
         } else if (m.r) {
           const pr = Number(s.r) || 0;
@@ -1714,10 +1866,12 @@ function openModal(title, html, opts = {}) {
     }
   }
   _modalNavBack = false;
+  const wasOpen = isOpen;
   _currentModalEntry = { title, html, key, icon: opts.icon || null, iconColor: opts.iconColor || null, reopen: opts.reopen || null };
   _renderModalTitle(title, opts.icon || null, opts.iconColor || null);
   bodyEl.innerHTML = html;
   bg.classList.add('open');
+  if (!wasOpen) _pushOverlayHistory('modal');
   _updateModalBackBtn();
   positionModalForViewport();
   if (savedScroll) {
@@ -1763,10 +1917,26 @@ function positionModalForViewport() {
   }
 }
 
-function closeModal(e) {
+let _overlayHistoryDepth = 0;
+let _suppressNextPop = false;
+function _pushOverlayHistory(kind) {
+  try {
+    history.pushState({ fitnotesOverlay: kind, depth: ++_overlayHistoryDepth }, '');
+  } catch (e) {}
+}
+function _popOverlayHistoryQuiet() {
+  if (_overlayHistoryDepth > 0) {
+    _overlayHistoryDepth--;
+    _suppressNextPop = true;
+    try { history.back(); } catch (e) { _suppressNextPop = false; }
+  }
+}
+
+function closeModal(e, opts = {}) {
   if (e && e.target !== document.getElementById('modalBg')) return;
   const bg = document.getElementById('modalBg');
-  bg.classList.remove('open');
+  const wasOpen = bg && bg.classList.contains('open');
+  if (bg) bg.classList.remove('open');
   positionModalForViewport();
   _modalStack = [];
   _currentModalEntry = null;
@@ -1774,6 +1944,7 @@ function closeModal(e) {
   _oledPromptCb = null;
   _oledPromptCancelCb = null;
   _updateModalBackBtn();
+  if (wasOpen && !opts.fromPop) _popOverlayHistoryQuiet();
 }
 
 function openConfirmModal({ title = 'Confirmar', icon = null, message = '', confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger = true, onConfirm }) {
@@ -1841,8 +2012,10 @@ async function confirmApplyDrivePull(doMerge = true) {
   const p = _pendingDrivePull;
   _pendingDrivePull = null;
   if (!p || !p.remote) { closeModal(); return; }
+  const prevLocalSettings = { ...(state?.settings || {}) };
   await saveSafetyBackup(state);
   state = doMerge ? mergeStates(state, p.remote) : migrateState(p.remote);
+  if (!doMerge) preserveLocalDeviceSettings(prevLocalSettings, state);
   recalculateAllExercisePRs(state);
   if (p.fileId) state.settings.driveJsonId = p.fileId;
   hasDrivePendingChanges = false;
@@ -1947,6 +2120,7 @@ async function boot() {
 
   // Always open on TODAY's date, regardless of whether exercises are scheduled
   currentDate = todayISO();
+  window._lastKnownTodayISO = currentDate;
   const cd = parseISO(currentDate);
   calYear = cd.getFullYear(); calMonth = cd.getMonth();
 
@@ -1959,6 +2133,7 @@ async function boot() {
   }
   updateSyncBadge();
   applyWakeLock();
+  if (typeof restorePersistedTimer === 'function') restorePersistedTimer();
   renderAll();
   if (recoveredFromBackup) showToast('Datos recuperados desde respaldo interno ✓', null, 4500);
 
@@ -1985,8 +2160,38 @@ async function boot() {
   if (!sessionClockInterval) sessionClockInterval = setInterval(tickSessionClock, 1000);
   tickSessionClock();
 
+  window.addEventListener('popstate', () => {
+    if (_suppressNextPop) { _suppressNextPop = false; return; }
+    if (_overlayHistoryDepth > 0) _overlayHistoryDepth--;
+    const oledEl = document.getElementById('oledSleep');
+    if (oledEl && oledEl.classList.contains('active')) {
+      wakeFromOledSleep({ fromPop: true });
+      return;
+    }
+    const bg = document.getElementById('modalBg');
+    if (bg && bg.classList.contains('open')) {
+      if (_modalStack.length > 0) {
+        modalGoBack();
+        _pushOverlayHistory('modal');
+      } else {
+        closeModal(null, { fromPop: true });
+      }
+    }
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
+      const nowToday = todayISO();
+      const prevToday = window._lastKnownTodayISO || nowToday;
+      if (nowToday !== prevToday) {
+        window._lastKnownTodayISO = nowToday;
+        if (currentDate === prevToday) {
+          currentDate = nowToday;
+          unlockedPastDates = {};
+          const nd = parseISO(nowToday);
+          calYear = nd.getFullYear(); calMonth = nd.getMonth();
+          renderAll();
+        }
+      }
       applyWakeLock();
       tickTimer();
       tickSessionClock();
@@ -2015,5 +2220,10 @@ function syncTopbarTimerClass() {
   if (!topbar) return;
   const active = typeof timer !== 'undefined' && timer.mode !== 'idle';
   topbar.classList.toggle('has-timer', active);
+  const sleepBtn = document.getElementById('btnSleep');
+  if (sleepBtn) {
+    const showSleep = (currentTab === 'workout') || active;
+    sleepBtn.style.display = showSleep ? '' : 'none';
+  }
 }
 

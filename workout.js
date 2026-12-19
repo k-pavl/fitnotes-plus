@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.1 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.21.2 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -129,9 +129,8 @@ function renderWorkoutView() {
             </div>
             <div class="ds-actions" style="margin-top:0">
               <button class="chip-btn green" onclick="openLoadRoutineModal()">${svgIcon('routines', 14)} Rutinas</button>
-              <button class="chip-btn" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar día</button>
               <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
-              <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
+              ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>` : ''}
             </div>
           </div>
         `;
@@ -176,7 +175,7 @@ function renderWorkoutView() {
           ${(!activeRts.length || archivedCnt > 0) ? `<button class="chip-btn green" onclick="openLoadRoutineModal()">${svgIcon('routines', 14)} Rutinas</button>` : ''}
           <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
           ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()">${svgIcon('pending_pull', 14)} Pendientes</button>` : ''}
-          <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
+          ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>` : ''}
         </div>
       </div>
     `;
@@ -209,7 +208,7 @@ function renderWorkoutView() {
           <button class="chip-btn green" onclick="openSessionRoutinesMenu()">${svgIcon('routines', 14)} Rutinas</button>
           <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
           ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()" title="Elegir ejercicios pendientes de días anteriores y mandarlos a Extras">${svgIcon('pending_pull', 14)} Pendientes</button>` : ''}
-          <button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>
+          ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>` : ''}
         </div>
       </div>
     `;
@@ -311,7 +310,6 @@ function renderPhaseSection(pKey, indices, blocks) {
   `;
   if (!isCol) {
     out += '<div class="phase-cards-grid">' + renderBlocksWithUnifiedSupersets(indices, blocks) + '</div>';
-    out += `<div class="phase-foot lock-guard"><button class="phase-add-foot-btn" onclick="openAddExerciseModal('${pKey}')">+ Ejercicio en ${pm.label}</button></div>`;
   }
   out += `</div>`;
   return out;
@@ -515,9 +513,21 @@ function openCardActionsModal(bIdx) {
   openModal(`⋮ ${block.ex}`, `
     ${inSS ? `
       <button class="menu-sheet-btn" onclick="closeModal();addSetToBlock(${bIdx});">
-        <span>+ Agregar serie solo a este</span>
+        <span>+ 1 serie solo a este ejercicio</span>
         <span style="color:var(--blue)">+</span>
       </button>
+    ` : ''}
+    ${isEffectiveWorkBlock(block, cfg) ? `
+      <button class="menu-sheet-btn" onclick="closeModal();addWarmupSetsToBlock(${bIdx});">
+        <span>+ Aproximación (1 serie W al inicio)</span>
+        <span style="color:var(--amber)">+</span>
+      </button>
+    ` : ''}
+    <button class="menu-sheet-btn" onclick="openSmartSwapModal(${bIdx})">
+      <span>⇄ Reemplazar ejercicio</span>
+      <span style="color:var(--muted)">›</span>
+    </button>
+    ${inSS ? `
       <button class="menu-sheet-btn" onclick="unlinkFromSuperset(${bIdx})">
         <span>↗ Sacar de la superserie (dejar suelto)</span>
         <span style="color:var(--muted)">›</span>
@@ -529,22 +539,12 @@ function openCardActionsModal(bIdx) {
       </button>
       ${renderInlinePhaseChips(ph, 'block', bIdx)}
     `}
-    ${isEffectiveWorkBlock(block, cfg) ? `
-      <button class="menu-sheet-btn" onclick="closeModal();addWarmupSetsToBlock(${bIdx});">
-        <span>+ Aproximación (1 serie W al inicio)</span>
-        <span style="color:var(--amber)">+</span>
-      </button>
-    ` : ''}
     ${(!cfg.note || isBlockCollapsed(block)) ? `
       <button class="menu-sheet-btn" onclick="openExerciseNoteModal(${jsArg(block.ex)})">
         <span>${svgIcon('pin', 15)} ${cfg.note ? 'Editar ajuste de máquina / nota' : 'Agregar ajuste de máquina / nota'}</span>
         <span style="color:var(--muted)">›</span>
       </button>
     ` : ''}
-    <button class="menu-sheet-btn" onclick="openSmartSwapModal(${bIdx})">
-      <span>⇄ Reemplazar ejercicio</span>
-      <span style="color:var(--muted)">›</span>
-    </button>
     <button class="menu-sheet-btn" onclick="openExerciseFormModal(${jsArg(block.ex)})">
       <span>${svgIcon('edit', 15)} Editar ejercicio en catálogo</span>
       <span style="color:var(--muted)">›</span>
@@ -665,7 +665,6 @@ function openSupersetGroupMenu(ssKey) {
             <div style="font-weight:700;font-size:13px">${esc(ssKey)}${pos + 1} · ${esc(blocks[bIdx].ex)}</div>
             <div style="font-size:11.5px;color:var(--muted)">${blocks[bIdx].sets.length} series</div>
           </div>
-          <button class="chip-btn blue" style="padding:5px 8px;font-size:11.5px;flex-shrink:0" onclick="closeModal();addSetToBlock(${bIdx});">+ Serie</button>
           <button class="drag-handle" onpointerdown="startSupersetMemberDrag(event, ${jsArg(ssKey)}, ${pos})" title="Arrastrar para reordenar">≡</button>
         </div>
       `).join('')}
@@ -1595,6 +1594,7 @@ function restoreUndoSnapshot() {
   if (snap.blocks.length) {
     state.workouts[snap.date] = snap.blocks;
     clearDeletion('workouts', snap.date);
+    snap.blocks.forEach(b => { if (b?.id) clearDeletion('blocks', `${snap.date}|${b.id}`); });
   } else {
     delete state.workouts[snap.date];
     recordDeletion('workouts', snap.date);
@@ -1606,7 +1606,10 @@ function restoreUndoSnapshot() {
     delete state.dayMeta[snap.date];
   }
   if (snap.blocks.length) markDayUpdated(snap.date, 'all');
-  else if (state.dayMeta[snap.date]) state.dayMeta[snap.date].updatedAt = Date.now();
+  else {
+    markWorkoutDateDirty(snap.date);
+    if (state.dayMeta[snap.date]) state.dayMeta[snap.date].updatedAt = Date.now();
+  }
   affectedEx.forEach(ex => recalculateExercisePRs(ex));
   invalidatePrevCache();
   persistState();
@@ -2153,124 +2156,47 @@ function startCardDrag(ev, bIdx) {
 
 function startRoutineItemDrag(ev, idx) {
   if (!editingRoutineDraft || !editingRoutineDraft.items[idx]) return;
-  if (ev.button && ev.button !== 0) return;
-  ev.preventDefault();
-  ev.stopPropagation();
-  const rowEl = ev.currentTarget.closest('.rt-edit-item');
-  if (!rowEl) return;
-  const rect = rowEl.getBoundingClientRect();
-  const ghost = document.createElement('div');
-  ghost.className = 'drag-ghost';
-  ghost.textContent = '≡ ' + editingRoutineDraft.items[idx].ex;
-  ghost.style.left = Math.max(8, rect.left) + 'px';
-  ghost.style.top = (ev.clientY - 20) + 'px';
-  document.body.appendChild(ghost);
-  rowEl.classList.add('dragging-card');
-
-  let targetIdx = idx, pos = 'after';
-  const onMove = (e) => {
-    ghost.style.top = (e.clientY - 20) + 'px';
-    document.querySelectorAll('.rt-edit-item.drag-over-before,.rt-edit-item.drag-over-after').forEach(el => {
-      el.classList.remove('drag-over-before', 'drag-over-after');
-    });
-    const rows = Array.from(document.querySelectorAll('#modalBody .rt-edit-item'));
-    for (const r of rows) {
-      if (r === rowEl) continue;
-      const b = r.getBoundingClientRect();
-      if (e.clientY >= b.top - 6 && e.clientY <= b.bottom + 6) {
-        const mid = b.top + b.height / 2;
-        pos = e.clientY < mid ? 'before' : 'after';
-        targetIdx = parseInt(r.dataset.rtidx, 10);
-        r.classList.add(pos === 'before' ? 'drag-over-before' : 'drag-over-after');
-        break;
-      }
-    }
-  };
-  const onEnd = () => {
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onEnd);
-    window.removeEventListener('pointercancel', onEnd);
-    ghost.remove();
-    rowEl.classList.remove('dragging-card');
-    document.querySelectorAll('.rt-edit-item.drag-over-before,.rt-edit-item.drag-over-after').forEach(el => {
-      el.classList.remove('drag-over-before', 'drag-over-after');
-    });
-    if (targetIdx !== idx && targetIdx >= 0 && targetIdx < editingRoutineDraft.items.length) {
-      const [moved] = editingRoutineDraft.items.splice(idx, 1);
-      let ins = targetIdx > idx ? targetIdx - 1 : targetIdx;
-      if (pos === 'after') ins++;
+  createPointerListDrag(ev, {
+    rowSelector: '.rt-edit-item',
+    containerSelector: '#modalBody',
+    idxAttr: 'rtidx',
+    fromIdx: idx,
+    label: editingRoutineDraft.items[idx].ex,
+    onDrop: (from, to, side) => {
+      const [moved] = editingRoutineDraft.items.splice(from, 1);
+      let ins = to > from ? to - 1 : to;
+      if (side === 'after') ins++;
       editingRoutineDraft.items.splice(ins, 0, moved);
       renderRoutineEditorModal();
     }
-  };
-  window.addEventListener('pointermove', onMove, { passive: false });
-  window.addEventListener('pointerup', onEnd);
-  window.addEventListener('pointercancel', onEnd);
+  });
 }
 
 function startSupersetMemberDrag(ev, ssKey, pos) {
   const blocks = state.workouts[currentDate] || [];
   bringSupersetTogether(blocks, ssKey);
   const idxs = blocks.map((b, i) => b.ss === ssKey ? i : -1).filter(i => i >= 0);
-  if (!idxs[pos] && idxs[pos] !== 0) return;
-  if (ev.button && ev.button !== 0) return;
-  ev.preventDefault();
-  ev.stopPropagation();
-  const rowEl = ev.currentTarget.closest('.ss-ord-item');
-  if (!rowEl) return;
-  const rect = rowEl.getBoundingClientRect();
-  const ghost = document.createElement('div');
-  ghost.className = 'drag-ghost';
-  ghost.textContent = '≡ ' + blocks[idxs[pos]].ex;
-  ghost.style.left = Math.max(8, rect.left) + 'px';
-  ghost.style.top = (ev.clientY - 20) + 'px';
-  document.body.appendChild(ghost);
-  rowEl.classList.add('dragging-card');
-
-  let targetPos = pos, side = 'after';
-  const onMove = (e) => {
-    ghost.style.top = (e.clientY - 20) + 'px';
-    document.querySelectorAll('.ss-ord-item.drag-over-before,.ss-ord-item.drag-over-after').forEach(el => {
-      el.classList.remove('drag-over-before', 'drag-over-after');
-    });
-    const rows = Array.from(document.querySelectorAll('#modalBody .ss-ord-item'));
-    for (const r of rows) {
-      if (r === rowEl) continue;
-      const b = r.getBoundingClientRect();
-      if (e.clientY >= b.top - 6 && e.clientY <= b.bottom + 6) {
-        const mid = b.top + b.height / 2;
-        side = e.clientY < mid ? 'before' : 'after';
-        targetPos = parseInt(r.dataset.sspos, 10);
-        r.classList.add(side === 'before' ? 'drag-over-before' : 'drag-over-after');
-        break;
-      }
-    }
-  };
-  const onEnd = () => {
-    window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerup', onEnd);
-    window.removeEventListener('pointercancel', onEnd);
-    ghost.remove();
-    rowEl.classList.remove('dragging-card');
-    document.querySelectorAll('.ss-ord-item.drag-over-before,.ss-ord-item.drag-over-after').forEach(el => {
-      el.classList.remove('drag-over-before', 'drag-over-after');
-    });
-    if (targetPos !== pos && targetPos >= 0 && targetPos < idxs.length) {
-      const curMembers = idxs.map(i => blocks[i]);
-      const [moved] = curMembers.splice(pos, 1);
-      let ins = targetPos > pos ? targetPos - 1 : targetPos;
+  if (idxs[pos] == null) return;
+  createPointerListDrag(ev, {
+    rowSelector: '.ss-ord-item',
+    containerSelector: '#modalBody',
+    idxAttr: 'sspos',
+    fromIdx: pos,
+    label: blocks[idxs[pos]].ex,
+    onDrop: (from, to, side) => {
+      const firstIdx = idxs[0];
+      const members = idxs.map(i => blocks[i]);
+      const [moved] = members.splice(from, 1);
+      let ins = to > from ? to - 1 : to;
       if (side === 'after') ins++;
-      curMembers.splice(ins, 0, moved);
-      idxs.forEach((bIdx, k) => { blocks[bIdx] = curMembers[k]; });
-      markDayUpdated(currentDate);
+      members.splice(ins, 0, moved);
+      blocks.splice(firstIdx, members.length, ...members);
+      markDayUpdated(currentDate, 'all');
       persistState();
       renderWorkoutView();
       openSupersetGroupMenu(ssKey);
     }
-  };
-  window.addEventListener('pointermove', onMove, { passive: false });
-  window.addEventListener('pointerup', onEnd);
-  window.addEventListener('pointercancel', onEnd);
+  });
 }
 
 function removeBlock(bIdx) {

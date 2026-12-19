@@ -1,14 +1,14 @@
-const CACHE_NAME = 'fitnotes-plus-v2-21-1';
+const CACHE_NAME = 'fitnotes-plus-v2-21-2';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './core.js',
-  './timers.js',
-  './workout.js',
-  './library.js',
-  './analytics.js',
-  './sync.js',
+  './styles.css?v=2.21.2',
+  './core.js?v=2.21.2',
+  './timers.js?v=2.21.2',
+  './workout.js?v=2.21.2',
+  './library.js?v=2.21.2',
+  './analytics.js?v=2.21.2',
+  './sync.js?v=2.21.2',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
@@ -31,14 +31,14 @@ self.addEventListener('activate', event => {
   self.clients.claim();
 });
 
-// Stale-while-revalidate: instant offline/gym open from cache + background update
+// Stale-while-revalidate with ignoreSearch fallback for reliable offline boot
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   if (req.url.includes('googleapis.com') || req.url.includes('accounts.google.com')) return;
   event.respondWith(
     caches.open(CACHE_NAME).then(cache =>
-      cache.match(req).then(cached => {
+      cache.match(req).then(exact => exact || cache.match(req, { ignoreSearch: true })).then(cached => {
         const netPromise = fetch(req).then(res => {
           if (res && res.ok && res.type !== 'opaque') {
             cache.put(req, res.clone()).catch(() => {});

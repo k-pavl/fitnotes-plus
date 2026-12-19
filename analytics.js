@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.1 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.21.2 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;
@@ -458,6 +458,9 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
   const dowStats = dowLabels.map(l => ({ label: l, sessions: 0, planned: 0, done: 0 }));
   const exAdh = {};
   let totalPlanned = 0, totalDone = 0, activeSessionDays = 0;
+  const maxDiagDate = todayClosed ? today : addDaysISO(today, -1);
+  const transferredInRange = getTransferredPendingMap(cutoff, maxDiagDate);
+  const reschedStats = {};
 
   const exSessions = {};
   const uniStats = {};
@@ -512,11 +515,28 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
       const countForAdh = ph !== 'cooldown' && (ph !== 'warmup' || isVolumeCategory(cfg.cat));
       if (countForAdh && !exAdh[b.ex]) exAdh[b.ex] = { planned: 0, done: 0, skipped: 0, dowSkip: [0,0,0,0,0,0,0], reasons: {} };
 
+      if (b.fromDate && b.fromBlockId && countForAdh) {
+        const rs = reschedStats[b.ex] || (reschedStats[b.ex] = { count: 0, doneSets: 0, totalSets: 0, fromDow: [0,0,0,0,0,0,0] });
+        rs.count++;
+        const fDow = (parseISO(b.fromDate).getDay() + 6) % 7;
+        rs.fromDow[fDow]++;
+        b.sets.forEach(s => {
+          if ((s.st || 'E') === 'W') return;
+          rs.totalSets++;
+          if (s.done) rs.doneSets++;
+        });
+      }
+
+      let transferredOutRem = (b.id && transferredInRange[`${dt}|${b.id}`]) ? transferredInRange[`${dt}|${b.id}`].effSets : 0;
       let workDoneSets = [];
       let blockSkipped = 0;
       b.sets.forEach(s => {
         const isWarmupSet = (s.st || 'E') === 'W';
         if (isWarmupSet) return;
+        if (!s.done && transferredOutRem > 0) {
+          transferredOutRem--;
+          return;
+        }
         if (countForAdh) {
           totalPlanned++;
           dowStats[dow].planned++;
@@ -573,7 +593,7 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
         workDoneSets.forEach(s => {
           const load = getEffectiveLoad(s, cfg, dt);
           const reps = Number(s.r) || 0;
-          const e1rm = (load > 0 && reps > 0 && reps <= EPLEY_MAX_REPS) ? load * (1 + reps / 30) : (reps === 0 ? load : 0);
+          const e1rm = calcEpley1RM(load, reps);
           const highScore = load > 0 ? (reps > 0 ? load * reps : load) : reps;
           if (reps > EPLEY_MAX_REPS || load <= 0) overCap = true;
           if (e1rm > maxE1rm) maxE1rm = e1rm;
@@ -777,6 +797,22 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
     .sort((a, b) => b.skipped - a.skipped || a.pct - b.pct)
     .slice(0, 10);
 
+  const rescheduledFrequent = Object.entries(reschedStats)
+    .filter(([, v]) => v.count >= 2)
+    .map(([ex, v]) => {
+      const maxD = Math.max(...v.fromDow);
+      const topDow = maxD > 0 ? dowLabels[v.fromDow.indexOf(maxD)] : '';
+      return {
+        ex,
+        count: v.count,
+        doneSets: v.doneSets,
+        totalSets: v.totalSets,
+        pct: v.totalSets ? Math.round((v.doneSets / v.totalSets) * 100) : 0,
+        topDow
+      };
+    })
+    .sort((a, b) => b.count - a.count || a.pct - b.pct);
+
   const routineDurations = Object.values(rtDurMap)
     .map(r => ({ id: r.id, name: r.name, avgMin: Math.round(r.sumMin / r.count), count: r.count }))
     .sort((a, b) => b.count - a.count);
@@ -786,7 +822,7 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
     monthsBack: Number(monthsBack) || 3, cutoff, today, allDates, activeSessionDays,
     totalPlanned, totalDone,
     adhPct: totalPlanned ? Math.round((totalDone / totalPlanned) * 100) : 0,
-    dowStats, skippedRanking, stagnant, readyUp, asymmetries,
+    dowStats, skippedRanking, rescheduledFrequent, stagnant, readyUp, asymmetries,
     imprevisto: { sets: imprevistoSets, blocks: imprevistoBlocks, days: imprevistoDates.size },
     schedule: {
       timedSessionsCount,
@@ -828,6 +864,7 @@ function copyDiagnosticSummary() {
     `• Promedio semanal (últimas 4 semanas) por músculo: ${volMuscles.map(m => `${m} ${fmtDec(vol28[m] / 4, 1)}`).join(', ')}`,
     `• Carga últimos 7 días · Tirón/Agarre ${diag.cross.pullGripSets} series${diag.cross.baseline.calibrated?` (promedio ${fmtDec(diag.cross.baseline.avgPullGripSets,1)})`:''} + Escalada ${diag.cross.climbMin} min${diag.cross.baseline.calibrated?` (promedio ${diag.cross.baseline.avgClimbMin})`:''}${diag.cross.climbUntimed?` (+${diag.cross.climbUntimed} sin tiempo)`:''} | Empuje/Hombros ${diag.cross.pushShoulderSets} series${diag.cross.baseline.calibrated?` (promedio ${fmtDec(diag.cross.baseline.avgPushShoulderSets,1)})`:''} + Natación ${diag.cross.swimMin} min${diag.cross.baseline.calibrated?` (promedio ${diag.cross.baseline.avgSwimMin})`:''} (${diag.cross.swimM} m)${diag.cross.swimUntimed?` (+${diag.cross.swimUntimed} sin tiempo)`:''}`,
     diag.skippedRanking.length ? `• Ejercicios más salteados (sin imprevistos): ${diag.skippedRanking.slice(0, 6).map(x => `${x.ex} (${x.skipped} pendientes · ${x.pct}% · máximo ${x.topDow}${x.reasonTxt?' · '+x.reasonTxt:''})`).join('; ')}` : `• Ejercicios salteados: ninguno`,
+    diag.rescheduledFrequent?.length ? `• Ejercicios pasados de día (Pendientes): ${diag.rescheduledFrequent.map(x => `${x.ex} (${x.count} veces${x.topDow ? ` · desde ${x.topDow}` : ''} · ${x.pct}% cumplido después)`).join('; ')}` : '',
     diag.imprevisto.blocks ? `• Interrupciones por imprevisto (aparte): ${diag.imprevisto.days} día(s), ${diag.imprevisto.blocks} ${diag.imprevisto.blocks===1?'ejercicio':'ejercicios'} (${diag.imprevisto.sets} series)` : '',
     diag.readyUp.length ? `• Listos para subir carga: ${diag.readyUp.map(x => `${x.ex} (${x.lastBrief} · ${x.effTxt})`).join('; ')}` : '',
     diag.stagnant.length ? `• Estancados (≥3 sesiones): ${diag.stagnant.map(x => `${x.ex} (${x.lastBrief})`).join('; ')}` : '',
@@ -975,17 +1012,19 @@ function editMuscleVolumeTarget(muscleName) {
 function computeRangeFractionalVolume(startIso, endIso, muscles) {
   const done = {}, pend = {};
   muscles.forEach(m => { done[m] = 0; pend[m] = 0; });
+  const transferred = getTransferredPendingMap(startIso, endIso);
   Object.keys(state.workouts || {}).forEach(iso => {
     if (iso < startIso || iso > endIso) return;
     (state.workouts[iso] || []).forEach(b => {
       const cfg = state.exercises[b.ex];
-      const ph = getBlockPhase(b);
       if (!cfg || !isEffectiveWorkBlock(b, cfg) || !isVolumeCategory(cfg.cat)) return;
       let dCnt = 0, pCnt = 0;
       b.sets.forEach(s => {
         if ((s.st || 'E') === 'W') return;
         if (s.done) dCnt++; else pCnt++;
       });
+      const trOut = (b.id && transferred[`${iso}|${b.id}`]) ? transferred[`${iso}|${b.id}`].effSets : 0;
+      if (trOut > 0) pCnt = Math.max(0, pCnt - trOut);
       if (dCnt + pCnt === 0) return;
       if (done[cfg.cat] !== undefined) {
         done[cfg.cat] += dCnt * 1.0;
@@ -1006,18 +1045,21 @@ function computeWeekFractionalVolume(monIso, muscles) {
   const done = {}, pend = {}, details = {};
   const dows = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
   muscles.forEach(m => { done[m] = 0; pend[m] = 0; details[m] = []; });
+  const sunIso = addDaysISO(monIso, 6);
+  const transferred = getTransferredPendingMap(monIso, sunIso);
   for (let i = 0; i < 7; i++) {
     const iso = addDaysISO(monIso, i);
     const blocks = state.workouts[iso] || [];
     blocks.forEach(b => {
       const cfg = state.exercises[b.ex];
-      const ph = getBlockPhase(b);
       if (!cfg || !isEffectiveWorkBlock(b, cfg) || !isVolumeCategory(cfg.cat)) return;
       let dCnt = 0, pCnt = 0;
       b.sets.forEach(s => {
         if ((s.st || 'E') === 'W') return;
         if (s.done) dCnt++; else pCnt++;
       });
+      const trOut = (b.id && transferred[`${iso}|${b.id}`]) ? transferred[`${iso}|${b.id}`].effSets : 0;
+      if (trOut > 0) pCnt = Math.max(0, pCnt - trOut);
       if (dCnt + pCnt === 0) return;
       if (done[cfg.cat] !== undefined) {
         done[cfg.cat] += dCnt * 1.0;
@@ -1068,10 +1110,11 @@ function openProgressExPickerModal() {
   _progShowAll = false;
   const cats = ['Todas', ...getCategoryNames()];
   openModal('Elegir ejercicio', `
-    <div class="search-wrap">
-      <input type="text" id="progExSearch" placeholder="Buscar ejercicio..." oninput="_progShowAll=false;debounceFn('progEx', ()=>{const b=document.getElementById('progExClear');if(b)b.style.display=this.value?'inline-flex':'none';renderProgressExPickerList();}, 180)" />
-      <button id="progExClear" class="search-clear-btn" style="display:none" onclick="const i=document.getElementById('progExSearch');if(i){i.value='';i.focus();}this.style.display='none';_progShowAll=false;renderProgressExPickerList();">✕</button>
-    </div>
+    ${renderSearchInputHtml({
+      id: 'progExSearch', clearId: 'progExClear', placeholder: 'Buscar ejercicio...',
+      onInputExpr: "_progShowAll=false;debounceFn('progEx', renderProgressExPickerList, 180)",
+      onClearExpr: "_progShowAll=false;renderProgressExPickerList();"
+    })}
     <div id="progCatStrip" style="display:flex;gap:5px;overflow-x:auto;margin-bottom:10px;padding-bottom:2px">
       ${cats.map(c => `<button class="chip-btn ${c==='Todas'?'blue':''}" data-pcat="${esc(c)}" onclick="setProgressPickerCat(${jsArg(c)})">${esc(c)}</button>`).join('')}
     </div>
@@ -1414,7 +1457,7 @@ function renderAnalyticsProgressTab() {
       done.forEach(s => {
         const load = getEffectiveLoad(s, cfg, dt);
         const reps = Number(s.r) || 0;
-        const e1rm = (reps > 0 && reps <= EPLEY_MAX_REPS) ? load * (1 + reps/30) : (reps === 0 ? load : 0);
+        const e1rm = calcEpley1RM(load, reps);
         if (e1rm > maxE1rm) maxE1rm = e1rm;
         if (load > maxW) maxW = load;
         volume += load * reps;
@@ -1442,14 +1485,7 @@ function renderAnalyticsProgressTab() {
     });
   });
 
-  const ranges = [
-    ['1W', '1S', 7],
-    ['1M', '1M', 30],
-    ['3M', '3M', 90],
-    ['6M', '6M', 180],
-    ['1Y', '1A', 365],
-    ['ALL', 'Todo', 0]
-  ];
+  const ranges = CHART_RANGES;
   const rSpec = ranges.find(r => r[0] === progressRange) || ranges[5];
   const cutoffDt = rSpec[2] > 0 ? addDaysISO(todayISO(), -rSpec[2]) : '';
   const filtered = cutoffDt ? allSessions.filter(p => p.dt >= cutoffDt) : allSessions;
@@ -1531,14 +1567,7 @@ function renderAnalyticsProgressTab() {
 function renderAnalyticsBodyTab() {
   const bms = (state.bodyMetrics || []).slice().sort((a, b) => a.date.localeCompare(b.date));
   const latest = bms[bms.length - 1];
-  const ranges = [
-    ['1W', '1S', 7],
-    ['1M', '1M', 30],
-    ['3M', '3M', 90],
-    ['6M', '6M', 180],
-    ['1Y', '1A', 365],
-    ['ALL', 'Todo', 0]
-  ];
+  const ranges = CHART_RANGES;
   const rSpec = ranges.find(r => r[0] === bodyRange) || ranges[2];
   const cutoffDt = rSpec[2] > 0 ? addDaysISO(todayISO(), -rSpec[2]) : '';
   const bmsRange = cutoffDt ? bms.filter(x => x.date >= cutoffDt) : bms;
@@ -1733,11 +1762,30 @@ function renderAnalyticsDiagnosticsTab() {
             </div>
             <div style="display:flex;align-items:center;gap:4px">
               <span class="mini-tag" style="color:${x.pct < 50 ? 'var(--red)' : 'var(--amber)'}">${x.done}/${x.planned}</span>
-              <button class="ex-tbtn" onclick="openExerciseHistoryModal(${jsArg(x.ex)})" title="Historial">${svgIcon('trend', 13)}</button>
+              <button class="ex-tbtn" onclick="openAnalyticsForEx(${jsArg(x.ex)})" title="Ver progreso">${svgIcon('trend', 13)}</button>
               <button class="ex-tbtn" onclick="openExerciseFormModal(${jsArg(x.ex)})" title="Editar">${svgIcon('edit', 13)}</button>
             </div>
           </div>
         `).join('') : '<div style="font-size:12px;color:var(--muted)">✓ Sin series salteadas en este período.</div>'}
+        ${diag.rescheduledFrequent?.length ? `
+          <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--line-hair)">
+            <div style="font-size:11.5px;font-weight:800;color:var(--ink-amber);text-transform:uppercase;letter-spacing:.35px;margin-bottom:6px">Pasados de día con frecuencia (≥2)</div>
+            ${diag.rescheduledFrequent.map(x => `
+              <div class="list-item" style="padding:8px 10px">
+                <div style="min-width:0;flex:1">
+                  <div style="font-weight:700;font-size:12.5px">${esc(x.ex)}</div>
+                  <div style="font-size:11.5px;color:var(--muted)">
+                    Pasado ${x.count} veces${x.topDow ? ` · desde ${x.topDow}` : ''} · ${x.pct}% cumplido después
+                  </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:4px">
+                  <span class="mini-tag" style="color:var(--ink-amber)">${x.doneSets}/${x.totalSets}</span>
+                  <button class="ex-tbtn" onclick="openAnalyticsForEx(${jsArg(x.ex)})" title="Ver progreso">${svgIcon('trend', 13)}</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
         ${diag.imprevisto.blocks ? `
           <div style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);font-size:11.5px;color:var(--muted);display:flex;align-items:flex-start;gap:6px">
             <span style="margin-top:1px">${svgIcon('skip_unexpected', 14)}</span>
