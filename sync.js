@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.2 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.21.3 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -14,7 +14,7 @@ function renderSettingsView() {
     const curBw = getBodyweightForDate(todayISO());
     body = `
       <div class="card">
-        <div class="card-title"><span class="card-title-l">${svgIcon('dumbbell', 16)} Sesión y estructura</span></div>
+        <div class="card-title">Sesión y estructura</div>
         <div class="field-row">
           <div style="display:flex;align-items:center;gap:6px">
             <div class="field-lbl">Escala de esfuerzo</div>
@@ -40,7 +40,7 @@ function renderSettingsView() {
       </div>
 
       <div class="card">
-        <div class="card-title"><span class="card-title-l">${svgIcon('stopwatch', 16)} Descansos y temporizador</span></div>
+        <div class="card-title">Descansos y temporizador</div>
         <div class="field-row">
           <div class="field-lbl">Descanso por defecto (segundos)</div>
           <input type="number" class="num-in" value="${s.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);markSettingsUpdated();persistState();" />
@@ -66,7 +66,7 @@ function renderSettingsView() {
   } else if (settingsSub === 'device') {
     body = `
       <div class="card">
-        <div class="card-title"><span class="card-title-l">${svgIcon('display', 16)} Pantalla y alertas</span></div>
+        <div class="card-title">Pantalla y alertas</div>
         <div class="field-row">
           <div class="field-lbl">Tema de la app</div>
           <div class="seg-inline">
@@ -109,7 +109,7 @@ function renderSettingsView() {
       <div class="desktop-grid">
         <div class="card">
           <div class="card-title">
-            <span class="card-title-l">${svgIcon('cloud', 16)} Google Drive (Celular ↔ PC)</span>
+            <span>Google Drive (Celular ↔ PC)</span>
             <button class="help-q-btn" onclick="openDriveGuideModal()" title="Cómo configurar Google Drive">?</button>
           </div>
           <div class="field-row">
@@ -130,20 +130,20 @@ function renderSettingsView() {
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
             <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">${svgIcon('cloud', 14)} Subir ahora</button>
             <button class="chip-btn" onclick="connectAndSyncDrive('pull')">${svgIcon('download', 14)} Traer</button>
-            <button class="chip-btn" onclick="openDriveSnapshotsModal()">${svgIcon('backup', 14)} Backups</button>
+            <button class="chip-btn" onclick="openDriveSnapshotsModal()">${svgIcon('backup', 14)} Copias de seguridad</button>
             <button class="chip-btn red" onclick="resetDriveSyncLock()">↻ Destrabar</button>
           </div>
           ${lastDriveLog ? `<div id="driveStatusBox" style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:11.5px;color:var(--muted)">${esc(lastDriveLog)}</div>` : '<div id="driveStatusBox" style="display:none"></div>'}
         </div>
 
         <div class="card">
-          <div class="card-title"><span class="card-title-l">${svgIcon('backup', 16)} Respaldo Local</span></div>
+          <div class="card-title">Copia de seguridad local</div>
           <div style="font-size:12px;color:var(--muted);margin-bottom:10px">
             <strong>${totalSets.toLocaleString('es-AR')} series</strong> (${doneSets.toLocaleString('es-AR')} ✓) · <strong>${totalDays} días</strong>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="chip-btn green" onclick="exportCSV(false)">${svgIcon('download', 14)} Exportar CSV</button>
-            <button class="chip-btn blue" onclick="exportBackupJSON()">${svgIcon('download', 14)} Respaldo JSON</button>
+            <button class="chip-btn blue" onclick="exportCSV(false)">${svgIcon('download', 14)} Exportar CSV</button>
+            <button class="chip-btn blue" onclick="exportBackupJSON()">${svgIcon('download', 14)} Copia JSON</button>
             <label class="chip-btn" style="cursor:pointer">
               ${svgIcon('upload', 14)} Restaurar JSON
               <input type="file" accept=".json" style="display:none" onchange="restoreBackupJSON(this)" />
@@ -154,12 +154,12 @@ function renderSettingsView() {
 
         <div class="card span-2">
           <div class="card-title">
-            <span class="card-title-l">${svgIcon('settings', 16)} Aplicación</span>
-            <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.21.2</span>
+            <span>Aplicación</span>
+            <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.21.3</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="chip-btn blue" onclick="checkAppUpdateNow()">${svgIcon('cloud', 14)} Buscar actualización</button>
-            <button class="chip-btn" onclick="openChangelogModal()">${svgIcon('note', 14)} Ver historial de versiones</button>
+            <button class="chip-btn blue" onclick="checkAppUpdateNow()">${svgIcon('refresh', 14)} Buscar actualización</button>
+            <button class="chip-btn" onclick="openChangelogModal()">${svgIcon('changelog', 14)} Ver historial de versiones</button>
           </div>
         </div>
       </div>
@@ -233,6 +233,15 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.21.3',
+      items: [
+        'Resumen del día y sesión: Faltaron sin contador en título ni (hechas/totales), con viñetas (•) tanto en Faltaron (rojo) como en PRs (ámbar); series efectivas numeradas desde 1 ignorando aproximaciones W en superseries, ejercicios sueltos, detalle, Modo entrenamiento e Historial; botón Nota siempre en su propia fila inferior; etiqueta ⚡ Temporizador eliminada dejando solo ▶ Temporizador al pie; Motivo pendiente movido adentro del menú ⋮.',
+        'Limpieza de pantallas y detalle funcional: se quitan contadores entre paréntesis en Tus rutinas, Catálogo, Categorías (y subtítulos), Progreso, Composición corporal, Resumen (Diagnóstico), Integrantes y orden, Aplicar a todos los pendientes e Importar con IA; Categorías muestra solo la cantidad de ejercicios; Sin usar se oculta cuando es 0; en Corporal el campo suelto Peso corporal base solo aparece cuando aún no hay mediciones.',
+        'Coherencia visual, íconos y vocabulario: títulos de tarjetas sin ícono en formato oración, regla única de colores en botones, botones de acción sin tilde ✓, menús neutros, subtítulos internos unificados, tokens --ink-* y clases CSS semánticas; auditoría completa de íconos (changelog, clock vs. stopwatch, bolt exclusivo para Modo entrenamiento, upload/download, archive, refresh e history); unificación bajo Copia(s) de seguridad, Historial de versiones, Izq/Der, −1/+1 rep, Boulder y cierre del paréntesis en Modo entrenamiento OLED.',
+        'Depuración interna: eliminación de código JavaScript sin uso, 9 clases CSS huérfanas y fusión de 3 selectores duplicados.'
+      ]
+    },
     {
       v: 'v2.21.2',
       items: [
@@ -487,11 +496,11 @@ function openChangelogModal() {
     }
   ];
 
-  openModal('Changelog · FitNotes+', `
+  openModal('Historial de versiones', `
     <div style="display:flex;flex-direction:column;gap:8px">
       ${releases.map((r, i) => `
-        <div class="card" style="padding:10px;margin-bottom:0;${i===0?'border-color:rgba(16,185,129,.45)':''}">
-          <div style="font-weight:800;font-size:13.5px;color:${i===0?'var(--green)':'var(--text)'};margin-bottom:5px">${r.v}</div>
+        <div class="card${i===0?' accent-green':''}" style="padding:10px;margin-bottom:0">
+          <div style="font-weight:800;font-size:13.5px;color:${i===0?'var(--ink-green)':'var(--text)'};margin-bottom:5px">${r.v}</div>
           <ul style="margin:0;padding-left:17px;font-size:12px;color:var(--muted);line-height:1.45">
             ${r.items.map(it => `<li style="margin-bottom:3px">${esc(it)}</li>`).join('')}
           </ul>
@@ -661,7 +670,7 @@ async function checkAppUpdateNow() {
       await Promise.all(keys.map(k => caches.delete(k)));
     }
     const url = new URL(location.href);
-    url.searchParams.set('v', '2.21.2_' + Date.now());
+    url.searchParams.set('v', '2.21.3_' + Date.now());
     location.replace(url.toString());
   } catch (e) {
     location.reload();
@@ -672,13 +681,13 @@ function exportCSV(silent = false) {
   const csv = buildCSVString();
   const stamp = new Date().toISOString().slice(0,16).replace(/[:T]/g,'_');
   downloadFile(`FitNotesPlus_Export_${stamp}.csv`, csv, 'text/csv;charset=utf-8');
-  if (!silent) showToast('CSV exportado (Completed + Superseries) ✓');
+  if (!silent) showToast('CSV exportado (series completas y superseries) ✓');
 }
 
 function exportBackupJSON() {
   const stamp = new Date().toISOString().slice(0,10);
   downloadFile(`FitNotesPlus_Backup_${stamp}.json`, serializeStateCompact(state), 'application/json');
-  showToast('Respaldo JSON descargado ✓');
+  showToast('Copia de seguridad JSON descargada ✓');
 }
 
 function restoreBackupJSON(input) {
@@ -690,10 +699,10 @@ function restoreBackupJSON(input) {
       const parsed = JSON.parse(reader.result);
       if (!parsed || !parsed.workouts || !parsed.exercises) throw new Error('Formato inválido');
       openConfirmModal({
-        title: 'Restaurar respaldo JSON',
+        title: 'Restaurar copia de seguridad JSON',
         icon: 'upload',
-        message: '¿Restaurar este respaldo JSON de FitNotes+? Reemplazará el estado local actual.',
-        confirmLabel: 'Restaurar respaldo',
+        message: '¿Restaurar esta copia de seguridad JSON de FitNotes+? Reemplazará el estado local actual.',
+        confirmLabel: 'Restaurar copia',
         danger: true,
         onConfirm: async () => {
           const prevLocalSettings = { ...(state?.settings || {}) };
@@ -713,7 +722,7 @@ function restoreBackupJSON(input) {
           switchTab('workout');
           let restoredSets = 0;
           Object.values(state.workouts).forEach(bs => bs.forEach(b => restoredSets += b.sets.length));
-          showToast(`Historial cargado: ${restoredSets.toLocaleString()} series ✓`);
+          showToast(`Historial cargado: ${restoredSets.toLocaleString('es-AR')} series ✓`);
         }
       });
     } catch (e) {
@@ -745,8 +754,7 @@ function setDriveLog(msg, isError = false) {
   if (box) {
     box.style.display = msg ? 'block' : 'none';
     box.textContent = msg;
-    box.style.color = isError ? 'var(--ink-red)' : 'var(--muted)';
-    box.style.borderColor = isError ? 'rgba(239,68,68,.5)' : 'var(--border)';
+    box.classList.toggle('is-error', !!isError);
   }
 }
 
@@ -778,16 +786,16 @@ function onSyncPillClick() {
   const lastTxt = state.settings.lastDriveSync ? formatDateTimeAR(state.settings.lastDriveSync) : 'Sin sincronizar aún';
   openModal('Google Drive', `
     <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Última sincronización: <strong>${esc(lastTxt)}</strong></div>
-    <button class="menu-sheet-btn" style="border-color:rgba(59,130,246,.45);color:var(--ink-blue)" onclick="closeModal();connectAndSyncDrive('push');">
+    <button class="menu-sheet-btn" onclick="closeModal();connectAndSyncDrive('push');">
       <span>${svgIcon('cloud', 15)} Subir ahora</span>
-      <span>›</span>
+      <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="closeModal();connectAndSyncDrive('pull');">
       <span>${svgIcon('download', 15)} Traer de Drive</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="closeModal();openDriveSnapshotsModal();">
-      <span>${svgIcon('backup', 15)} Ver backups en Drive</span>
+      <span>${svgIcon('backup', 15)} Ver copias de seguridad en Drive</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="closeModal();settingsSub='data';switchTab('settings');">
@@ -1129,7 +1137,7 @@ async function driveListBackups(token, folderId = '') {
   const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime,size)`, {
     headers: { Authorization: 'Bearer ' + token }
   }, 15000);
-  if (r.status === 401) handleDriveAuthExpired('Backups');
+  if (r.status === 401) handleDriveAuthExpired('Copias de seguridad');
   if (!r.ok) return [];
   const j = await r.json().catch(() => ({}));
   return (j.files || [])
@@ -1155,7 +1163,6 @@ async function runDrivePeriodicBackup(token, folderId, jsonStr) {
     ));
   }
   state.settings.lastBackupDate = iso;
-  state.settings.lastBackupTs = now.getTime();
   state.settings.lastWeeklyBackupTs = now.getTime();
   return iso;
 }
@@ -1195,16 +1202,16 @@ async function openDriveSnapshotsModal() {
       const older = snaps.slice(1);
       bodyHtml += `
         <div class="drive-latest-card">
-          <div class="drive-latest-badge">Último backup (por defecto)</div>
+          <div class="drive-latest-badge">Última copia de seguridad (por defecto)</div>
           <div class="drive-latest-dt">${esc(lm.dtTxt)}</div>
           <div class="drive-latest-meta">${lm.kb ? `${lm.kb}` : 'Copia completa'}${lm.isLegacy ? ' · semanal anterior' : ''}</div>
-          <button class="chip-btn green" style="width:100%;justify-content:center;padding:10px;margin-top:9px" onclick="restoreDriveSnapshot(${jsArg(latest.id)}, ${jsArg(lm.dtTxt)})">${svgIcon('backup', 15)} Restaurar último</button>
+          <button class="chip-btn green" style="width:100%;justify-content:center;padding:10px;margin-top:9px" onclick="restoreDriveSnapshot(${jsArg(latest.id)}, ${jsArg(lm.dtTxt)})">${svgIcon('backup', 15)} Restaurar última</button>
         </div>
       `;
       if (older.length) {
         bodyHtml += `
           <details class="drive-prev-details">
-            <summary>Ver backups anteriores (${older.length})</summary>
+            <summary>Ver copias anteriores (${older.length})</summary>
             <div class="drive-prev-list">
               ${older.map(f => {
                 const fm = fmtSnapMeta(f);
@@ -1223,14 +1230,14 @@ async function openDriveSnapshotsModal() {
         `;
       }
     } else {
-      bodyHtml += '<div class="empty-state">Todavía no hay backups automáticos en Drive. Se genera el primero al tocar <strong>Subir ahora</strong>.</div>';
+      bodyHtml += '<div class="empty-state">Todavía no hay copias de seguridad automáticas en Drive. Se genera la primera al tocar <strong>Subir ahora</strong>.</div>';
     }
 
-    openModal('Backups en Drive', bodyHtml, { icon: 'backup' });
+    openModal('Copias de seguridad en Drive', bodyHtml, { icon: 'backup' });
     updateSyncBadge('ok', 'Drive OK');
   } catch (e) {
     updateSyncBadge('err', 'Sin conexión');
-    showToast(e?.message || 'Error consultando backups');
+    showToast(e?.message || 'Error consultando copias de seguridad');
   } finally {
     driveSyncBusy = false;
   }
@@ -1245,14 +1252,14 @@ async function restoreDriveSnapshot(fileId, label) {
     const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
       headers: { Authorization: 'Bearer ' + token }
     }, 25000);
-    if (r.status === 401) handleDriveAuthExpired('Backups');
-    if (!r.ok) throw new Error(`Error leyendo backup (${r.status})`);
+    if (r.status === 401) handleDriveAuthExpired('Copias de seguridad');
+    if (!r.ok) throw new Error(`Error leyendo copia de seguridad (${r.status})`);
     const remote = await r.json();
     openDrivePullConfirmModal({
       remote, fileId: null,
-      title: 'Restaurar backup de Drive',
+      title: 'Restaurar copia de seguridad de Drive',
       icon: 'backup',
-      remoteHeading: `Backup · ${label}`,
+      remoteHeading: `Copia de seguridad · ${label}`,
       remoteTsFallback: label,
       showLocalCard: false,
       replaceLabel: 'Reemplazar todo'
@@ -1260,7 +1267,7 @@ async function restoreDriveSnapshot(fileId, label) {
     updateSyncBadge('ok', 'Drive OK');
   } catch (e) {
     updateSyncBadge('err', 'Sin conexión');
-    showToast(e?.message || 'Error abriendo backup');
+    showToast(e?.message || 'Error abriendo copia de seguridad');
   } finally {
     driveSyncBusy = false;
   }
@@ -1291,7 +1298,7 @@ function openDrivePullConfirmModal({ remote, fileId = null, title = 'Confirmar d
         </div>
       </div>
     ` : ''}
-    <div class="card" style="padding:10px;background:var(--surface2);border-color:rgba(59,130,246,.5);margin-bottom:12px">
+    <div class="card accent-blue" style="padding:10px;background:var(--surface2);margin-bottom:12px">
       <div style="font-weight:800;font-size:12.5px;color:var(--ink-blue);margin-bottom:4px;display:flex;align-items:center;gap:6px">${svgIcon('cloud', 14)} ${esc(remoteHeading)}</div>
       <div style="font-size:12px;color:var(--muted)">
         Último cambio: <strong>${esc(remS.ts)}</strong><br/>
@@ -1299,7 +1306,7 @@ function openDrivePullConfirmModal({ remote, fileId = null, title = 'Confirmar d
       </div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
-      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(true)">${svgIcon('merge', 15)} Fusionar con local ✓</button>
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(true)">${svgIcon('merge', 15)} Fusionar con local</button>
       <button class="chip-btn blue" style="flex:1;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(false)">${esc(replaceLabel)}</button>
     </div>
   `, { icon });
@@ -1372,7 +1379,7 @@ async function syncPushToDrive(interactive = false) {
     if (!lastBkDate || daysBetweenISO(lastBkDate, today) >= DRIVE_BACKUP_INTERVAL_DAYS) {
       try {
         await runDrivePeriodicBackup(token, folderId, jsonStr);
-        weeklyNote = ` + backup ${formatDateDM(today)}`;
+        weeklyNote = ` + copia ${formatDateDM(today)}`;
       } catch (snapErr) {
         console.warn('Periodic backup skipped:', snapErr);
       }
@@ -1575,18 +1582,18 @@ async function syncPullFromDrive(interactive = false) {
   updateSyncBadge('busy', 'Leyendo...');
   try {
     const token = await ensureDriveToken(interactive);
-    setDriveLog('2/3 Buscando respaldo en Drive...');
+    setDriveLog('2/3 Buscando copia de seguridad en Drive...');
     let fileId = state.settings.driveJsonId || '';
     if (!fileId) {
       const f = await driveFindFile('FitNotesPlus_State.json', token, state.settings.driveFolderId || '');
       if (f) fileId = f.id;
     }
     if (!fileId) {
-      if (interactive) showToast('No hay respaldo previo en Drive; subiendo actual...');
+      if (interactive) showToast('No hay copia de seguridad previa en Drive; subiendo actual...');
       driveSyncBusy = false;
       return syncPushToDrive(interactive);
     }
-    setDriveLog('3/3 Descargando respaldo desde Drive...');
+    setDriveLog('3/3 Descargando copia de seguridad desde Drive...');
     let r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`, {
       headers: { Authorization: 'Bearer ' + token }
     }, 25000);
@@ -1594,7 +1601,7 @@ async function syncPullFromDrive(interactive = false) {
       state.settings.driveJsonId = '';
       const f = await driveFindFile('FitNotesPlus_State.json', token, state.settings.driveFolderId || '');
       if (!f) {
-        if (interactive) showToast('No hay respaldo previo en Drive; subiendo actual...');
+        if (interactive) showToast('No hay copia de seguridad previa en Drive; subiendo actual...');
         driveSyncBusy = false;
         return syncPushToDrive(interactive);
       }

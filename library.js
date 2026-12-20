@@ -1,10 +1,10 @@
-/* FitNotes+ v2.21.2 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.21.3 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
   const s = block?.sets?.[sIdx];
   if (!block || !s) return;
-  openModal(`Serie ${sIdx+1} · ${block.ex}`, `
+  openModal(`${getSetDisplayLabel(block.sets, sIdx)} · ${block.ex}`, `
     <div class="field-row">
       <div style="display:flex;align-items:center;gap:6px"><div class="field-lbl">Tipo de serie</div><button class="help-q-btn" onclick="openSetTypesHelpModal()" title="¿Qué significa W · E · D · M · F?">?</button></div>
       <div style="display:flex;gap:4px">
@@ -39,7 +39,7 @@ function deleteSet(bIdx, sIdx) {
   const b = state.workouts[currentDate]?.[bIdx];
   if (!b) return;
   const exName = b.ex;
-  saveUndoSnapshot(`Serie ${sIdx + 1}`);
+  saveUndoSnapshot(getSetDisplayLabel(b.sets, sIdx));
   b.sets.splice(sIdx, 1);
   if (!b.sets.length) {
     recordBlockDeletion(currentDate, b);
@@ -149,10 +149,10 @@ function renderExerciseFormModal() {
 
   openModal(isEdit ? 'Editar ejercicio' : '+ Crear ejercicio nuevo', `
     <div class="form-sec-box">
-      <div class="form-sec-title">1. Identidad y clasificación</div>
+      <div class="sec-sub-hdr" style="margin-top:0">1. Identidad y clasificación</div>
       <div style="margin-bottom:8px">
         <div class="field-lbl" style="margin-bottom:4px">Nombre del ejercicio</div>
-        <input type="text" id="exfName" style="width:100%" value="${esc(d.name)}" placeholder="Ej: Bouldering, Dominadas Lastradas, EMOM..."
+        <input type="text" id="exfName" style="width:100%" value="${esc(d.name)}" placeholder="Ej: Boulder, Dominadas Lastradas, EMOM..."
           oninput="_exFormDraft.name=this.value" />
       </div>
       <div class="field-row">
@@ -167,7 +167,7 @@ function renderExerciseFormModal() {
           <div style="display:flex;flex-wrap:wrap;gap:6px">
             ${getVolumeMuscles().filter(mName => mName !== d.cat).map(mName => {
               const on = (d.sec||[]).includes(mName);
-              return `<button class="chip-btn ${on?'green':''}" onclick="toggleDraftSecMuscle(${jsArg(mName)})">${on?'✓ ':''}${esc(mName)}</button>`;
+              return `<button class="chip-btn ${on?'green':''}" onclick="toggleDraftSecMuscle(${jsArg(mName)})">${esc(mName)}</button>`;
             }).join('')}
           </div>
         </div>
@@ -181,7 +181,7 @@ function renderExerciseFormModal() {
     </div>
 
     <div class="form-sec-box">
-      <div class="form-sec-title">2. Qué registra</div>
+      <div class="sec-sub-hdr" style="margin-top:0">2. Qué registra</div>
       <div class="metric-grid">
         ${mainMetricDefs.map(([k, lbl]) => `
           <label class="metric-chk ${m[k] ? 'on' : ''}">
@@ -205,7 +205,7 @@ function renderExerciseFormModal() {
         <div class="field-row" style="margin-top:4px">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
             <div class="field-lbl">Peso corporal (${fmtDec(getBodyweightForDate(currentDate))} kg)</div>
-            <button type="button" class="chip-btn" style="padding:3px 7px;font-size:11.5px" onclick="openAddBodyMetricModal()">Actualizar</button>
+            <button type="button" class="chip-btn blue" style="padding:3px 7px;font-size:11.5px" onclick="openAddBodyMetricModal()">Actualizar</button>
           </div>
           <select onchange="_exFormDraft.bwMode=this.value;">
             <option value="none" ${d.bwMode==='none'?'selected':''}>No aplica</option>
@@ -232,7 +232,7 @@ function renderExerciseFormModal() {
     </div>
 
     <div class="form-sec-box">
-      <div class="form-sec-title">3. Ejecución y ajuste</div>
+      <div class="sec-sub-hdr" style="margin-top:0">3. Ejecución y ajuste</div>
       ${m.t ? `
         <div class="field-row">
           <div class="field-lbl">Duración inicial</div>
@@ -240,8 +240,8 @@ function renderExerciseFormModal() {
         </div>
         <div class="field-row">
           <div>
-            <div class="field-lbl" style="display:flex;align-items:center;gap:5px">${svgIcon('bolt', 14)} Temporizador automático</div>
-            <div class="field-help">Encadena series y descansos solos en Modo Entrenamiento</div>
+            <div class="field-lbl" style="display:flex;align-items:center;gap:5px">${svgIcon('stopwatch', 14)} Temporizador automático</div>
+            <div class="field-help">Encadena series y descansos solos en Modo entrenamiento</div>
           </div>
           <button class="switch ${d.autoSeq?'on':''}" onclick="_exFormDraft.autoSeq=!_exFormDraft.autoSeq;renderExerciseFormModal();"></button>
         </div>
@@ -267,10 +267,10 @@ function renderExerciseFormModal() {
       </div>
     </div>
 
-    <div style="display:flex;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
-      ${isEdit ? `<button class="chip-btn red" onclick="deleteExerciseFromCatalog(${jsArg(d.origName)})">${svgIcon('trash', 14)} Borrar</button>` : ''}
-      <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="saveExerciseForm()">
-        ${isEdit ? 'Guardar cambios ✓' : addLbl}
+    <div class="modal-foot modal-foot-sep">
+      ${isEdit ? `<button class="chip-btn red" onclick="deleteExerciseFromCatalog(${jsArg(d.origName)})">${svgIcon('trash', 14)} Borrar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveExerciseForm()">
+        ${isEdit ? 'Guardar cambios' : addLbl}
       </button>
     </div>
   `, { key: 'exForm', icon: isEdit ? 'edit' : null, reopen: () => renderExerciseFormModal() });
@@ -633,7 +633,7 @@ function openAddExerciseModal(targetPhase = 'auto') {
         }).join('')}
       </div>
     </div>
-    <button class="chip-btn green" style="width:100%;justify-content:center;padding:9px;margin-bottom:10px" onclick="openExerciseFormModal(null, _addExPhase, document.getElementById('addExSearch')?.value || '')">
+    <button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px;margin-bottom:10px" onclick="openExerciseFormModal(null, _addExPhase, document.getElementById('addExSearch')?.value || '')">
       + Crear ejercicio nuevo
     </button>
     ${renderSearchInputHtml({
@@ -661,12 +661,12 @@ function renderAddExList() {
   const exactExists = rawQ && Object.keys(state.exercises).some(k => k.toLowerCase() === q);
   const phTargetLbl = _addExPhase === 'auto' ? 'su sección automática' : PHASE_META[_addExPhase||'main'].label;
   const createHint = (rawQ && !exactExists) ? `
-    <div class="list-item" style="border-color:rgba(16,185,129,.45)">
+    <div class="list-item accent-blue">
       <div style="min-width:0">
-        <div style="font-weight:700;font-size:13px;color:var(--ink-green)">Crear "${esc(rawQ)}"</div>
+        <div style="font-weight:700;font-size:13px;color:var(--ink-blue)">Crear "${esc(rawQ)}"</div>
         <div style="font-size:11.5px;color:var(--muted)">Elegí métricas y agregalo a ${phTargetLbl}</div>
       </div>
-      <button class="chip-btn green" onclick="openExerciseFormModal(null, _addExPhase||'auto', ${jsArg(rawQ)})">+ Crear</button>
+      <button class="chip-btn blue" onclick="openExerciseFormModal(null, _addExPhase||'auto', ${jsArg(rawQ)})">+ Crear</button>
     </div>
   ` : '';
   const limit = _addExShowAll ? list.length : 60;
@@ -680,7 +680,7 @@ function renderAddExList() {
       <div class="list-item">
         <div style="min-width:0">
           <div style="font-weight:700;font-size:13px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
-          <div style="font-size:11.5px;color:var(--muted)">${esc(e.cat)} · ${phaseIcon(autoPhKey, 11)} ${autoPh.short} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}${isExerciseHandsFree(e)?` · ${svgIcon('bolt', 11)} Temporizador`:''}</div>
+          <div style="font-size:11.5px;color:var(--muted)">${esc(e.cat)} · ${phaseIcon(autoPhKey, 11)} ${autoPh.short} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}${isExerciseHandsFree(e)?' · Temporizador':''}</div>
         </div>
         <button class="chip-btn blue" onclick="addExerciseToDay(${jsArg(e.name)}, _addExPhase==='auto'?null:_addExPhase)">+ Agregar</button>
       </div>
@@ -905,8 +905,8 @@ function _syncSelectiveImportUi() {
   if (commitBtn) {
     commitBtn.disabled = selCount === 0;
     commitBtn.textContent = ctx.kind === 'pending_extras'
-      ? `Mandar a Extras (${selCount}/${ctx.items.length}) ✓`
-      : `Cargar (${selCount}/${ctx.items.length}) ✓`;
+      ? `Mandar a Extras (${selCount}/${ctx.items.length})`
+      : `Cargar (${selCount}/${ctx.items.length})`;
   }
 }
 
@@ -986,7 +986,7 @@ function renderSelectiveImportModal(opts = {}) {
     <div style="display:flex;gap:8px">
       <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
       <button id="selImportCommitBtn" class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="commitSelectiveImport()" ${selCount===0?'disabled':''}>
-        ${ctx.kind === 'pending_extras' ? `Mandar a Extras (${selCount}/${ctx.items.length}) ✓` : `Cargar (${selCount}/${ctx.items.length}) ✓`}
+        ${ctx.kind === 'pending_extras' ? `Mandar a Extras (${selCount}/${ctx.items.length})` : `Cargar (${selCount}/${ctx.items.length})`}
       </button>
     </div>
   `, { key: 'selImportModal', icon: titleIcon, replace: true, resetScroll: !!opts.resetListScroll });
@@ -1199,7 +1199,7 @@ function saveDayAsRoutine() {
       ${filterHtml}
       <div style="display:flex;gap:8px;margin-top:8px">
         <button type="button" class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
-        <button type="submit" class="chip-btn green" style="flex:2;justify-content:center;padding:10px">Guardar rutina ✓</button>
+        <button type="submit" class="chip-btn green" style="flex:2;justify-content:center;padding:10px">Guardar rutina</button>
       </div>
     </form>
   `, { icon: 'star' });
@@ -1272,9 +1272,9 @@ function openAssignRoutineModal(targetDate = null) {
     </div>
     ${curRt ? `
       <div style="margin-bottom:10px">
-        <button class="menu-sheet-btn" style="border-color:rgba(245,158,11,.45);color:var(--ink-amber)" onclick="setDayRoutineLink('${dt}', '')">
+        <button class="menu-sheet-btn" onclick="setDayRoutineLink('${dt}', '')">
           <span>${svgIcon('unlink', 15)} Quitar vínculo (dejar como Sesión libre)</span>
-          <span>✕</span>
+          <span style="color:var(--muted)">✕</span>
         </button>
       </div>
     ` : ''}
@@ -1419,7 +1419,7 @@ function renderRoutineEditorModal() {
     <div class="card" style="padding:10px;background:var(--surface2)">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">
         <div style="font-weight:700;font-size:12px">+ Agregar ejercicio a la rutina</div>
-        <button class="chip-btn green" style="padding:4px 8px;font-size:11.5px" onclick="openExerciseFormModal(null, null, document.getElementById('rtAddExQ')?.value || '', { addToRoutineDraft: true })">+ Crear ejercicio</button>
+        <button class="chip-btn blue" style="padding:4px 8px;font-size:11.5px" onclick="openExerciseFormModal(null, null, document.getElementById('rtAddExQ')?.value || '', { addToRoutineDraft: true })">+ Crear ejercicio</button>
       </div>
       ${renderSearchInputHtml({
         id: 'rtAddExQ', clearId: 'rtAddExClear', value: _rtPickerQuery, placeholder: 'Buscar ejercicio de tu catálogo...', wrapStyle: 'margin-bottom:6px',
@@ -1430,7 +1430,7 @@ function renderRoutineEditorModal() {
     </div>
     <div style="display:flex;gap:8px;margin-top:10px">
       <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
-      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveRoutineDraft()">Guardar rutina ✓</button>
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveRoutineDraft()">Guardar rutina</button>
     </div>
   `, { key: 'routineEditor', icon: isNew ? null : 'edit', reopen: () => renderRoutineEditorModal() });
   renderDraftExPicker();
@@ -1446,7 +1446,7 @@ function promptDraftRest(idx) {
     defaultValue: String(resolveRestSec(it.rest, 90)),
     inputType: 'number',
     inputMode: 'numeric',
-    confirmLabel: 'Aplicar ✓',
+    confirmLabel: 'Aplicar',
     reopenAfter: () => renderRoutineEditorModal(),
     onConfirm: (val) => {
       it.rest = resolveRestSec(val, 90);
@@ -1466,8 +1466,8 @@ function renderDraftExPicker() {
   const exactExists = rawQ && Object.keys(state.exercises).some(k => k.toLowerCase() === q);
   const createRow = (rawQ && !exactExists) ? `
     <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 4px;border-bottom:1px solid var(--line-hair)">
-      <span style="font-size:12px;color:var(--ink-green);font-weight:700">+ Crear "${esc(rawQ)}"</span>
-      <button class="chip-btn green" style="padding:4px 8px;font-size:11.5px" onclick="openExerciseFormModal(null, null, ${jsArg(rawQ)}, { addToRoutineDraft: true })">Crear</button>
+      <span style="font-size:12px;color:var(--ink-blue);font-weight:700">+ Crear "${esc(rawQ)}"</span>
+      <button class="chip-btn blue" style="padding:4px 8px;font-size:11.5px" onclick="openExerciseFormModal(null, null, ${jsArg(rawQ)}, { addToRoutineDraft: true })">Crear</button>
     </div>
   ` : '';
   el.innerHTML = createRow + (list.slice(0, 60).map(e => `
@@ -1687,20 +1687,21 @@ function renderExerciseHistoryListHtml(exName, showAll, toggleJsExpr) {
             ${statusBadge}
             ${e.ss ? `<span class="mini-tag" style="color:${getSupersetColor(e.ss)};border-color:${getSupersetColor(e.ss)}">${svgIcon('link', 11, getSupersetColor(e.ss))} SS-${esc(e.ss)}</span>` : ''}
           </div>
-          <button style="color:var(--blue);font-size:11.5px;font-weight:700;flex-shrink:0" onclick="closeModal();selectDate('${e.dt}')">Ir al día ›</button>
+          <button style="color:var(--ink-blue);font-size:11.5px;font-weight:700;flex-shrink:0" onclick="closeModal();selectDate('${e.dt}')">Ir al día ›</button>
         </div>
         ${skipMeta ? `<div class="hist-skip-row">${renderSkipTagHtml(skipMeta, { compact: true, size: 11 })}</div>` : ''}
         <div class="hist-sets-list">
           ${e.sets.map((s, i) => {
             const brief = esc(formatSetBrief(s, cfg, { date: e.dt }));
+            const setLbl = esc(getSetDisplayLabel(e.sets, i));
             const comHtml = s.com ? ` <em>(${esc(s.com)})</em>` : '';
             if (s.done) {
-              return `<div class="hist-set-row done"><span class="hist-set-mark ok">✓</span><span>Serie ${i + 1}: ${brief}${comHtml}</span></div>`;
+              return `<div class="hist-set-row done"><span class="hist-set-mark ok">✓</span><span>${setLbl}: ${brief}${comHtml}</span></div>`;
             }
             if (isClosedDay) {
-              return `<div class="hist-set-row skipped"><span class="hist-set-mark no">✕</span><span class="hist-set-txt">Serie ${i + 1}: ${brief}${comHtml}</span></div>`;
+              return `<div class="hist-set-row skipped"><span class="hist-set-mark no">✕</span><span class="hist-set-txt">${setLbl}: ${brief}${comHtml}</span></div>`;
             }
-            return `<div class="hist-set-row pending"><span class="hist-set-mark pend">○</span><span class="hist-set-txt">Serie ${i + 1}: ${brief}${comHtml}</span></div>`;
+            return `<div class="hist-set-row pending"><span class="hist-set-mark pend">○</span><span class="hist-set-txt">${setLbl}: ${brief}${comHtml}</span></div>`;
           }).join('')}
         </div>
       </div>
@@ -1717,7 +1718,7 @@ function openExerciseHistoryModal(exName, showAll = false) {
       <button class="chip-btn blue" onclick="selectedChartEx=${jsArg(exName)};progressShowAllHist=false;analyticsSub='progress';closeModal();switchTab('analytics');">Ver gráfico completo en Análisis</button>
     </div>
     ${renderExerciseHistoryListHtml(exName, histModalShowAll, `openExerciseHistoryModal(${jsArg(exName)}, true)`)}
-  `, { key: 'exHist_' + exName, icon: 'trend' });
+  `, { key: 'exHist_' + exName, icon: 'history' });
 }
 
 /* -------------------- VIEW 4: LIBRARY (ROUTINES + EXERCISES + CATEGORIES) -------------------- */
@@ -1763,7 +1764,7 @@ function openRoutineItemMenu(rtId) {
   const isArch = !!r.archived;
   openModal(`⋮ ${r.name}`, `
     <button class="menu-sheet-btn" onclick="toggleArchiveRoutine(${jsArg(rtId)})">
-      <span>${svgIcon('backup', 15)} ${isArch ? 'Restaurar a rutinas activas' : 'Archivar rutina'}</span>
+      <span>${svgIcon('archive', 15)} ${isArch ? 'Restaurar a rutinas activas' : 'Archivar rutina'}</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="closeModal();duplicateRoutine(${jsArg(rtId)});">
@@ -1861,9 +1862,9 @@ function renderLibraryView() {
     body = `
       <div class="card">
         <div class="card-title">
-          <span>Tus rutinas (${activeRts.length})</span>
+          <span>Tus rutinas</span>
           <div style="display:flex;gap:5px;flex-wrap:wrap">
-            <button class="chip-btn green" onclick="openImportRoutineModal()">${svgIcon('download', 14)} Importar</button>
+            <button class="chip-btn blue" onclick="openImportRoutineModal()">${svgIcon('upload', 14)} Importar</button>
             <button class="chip-btn blue" onclick="openRoutineEditorModal(null)">+ Nueva</button>
           </div>
         </div>
@@ -1914,12 +1915,12 @@ function renderLibraryView() {
   } else if (librarySub === 'exercises') {
     const cats = ['Todas', ...getCategoryNames()];
     const exSessionsCnt = _computeExerciseSessionCounts();
-    const totalEx = Object.keys(state.exercises).length;
     const unusedTotal = Object.keys(state.exercises).filter(n => !exSessionsCnt[n]).length;
+    if (unusedTotal === 0 && libraryExSort === 'unused') libraryExSort = 'az';
     body = `
       <div class="card">
         <div class="card-title">
-          <span>Catálogo (${totalEx})</span>
+          <span>Catálogo</span>
           <div style="display:flex;gap:5px;flex-wrap:wrap">
             <button class="chip-btn blue" onclick="openExerciseFormModal(null)">+ Nuevo</button>
           </div>
@@ -1935,7 +1936,7 @@ function renderLibraryView() {
         <div class="lib-sort-row">
           <button class="chip-btn ${libraryExSort==='az'?'blue':''}" onclick="libraryExSort='az';libraryExShowAll=false;renderLibraryView();">A–Z</button>
           <button class="chip-btn ${libraryExSort==='used'?'blue':''}" onclick="libraryExSort='used';libraryExShowAll=false;renderLibraryView();">Más usados</button>
-          <button class="chip-btn ${libraryExSort==='unused'?'amber':''}" onclick="libraryExSort='unused';libraryExShowAll=false;renderLibraryView();">Sin usar (${unusedTotal})</button>
+          ${unusedTotal > 0 ? `<button class="chip-btn ${libraryExSort==='unused'?'amber':''}" onclick="libraryExSort='unused';libraryExShowAll=false;renderLibraryView();">Sin usar (${unusedTotal})</button>` : ''}
         </div>
         <div id="libExList"></div>
       </div>
@@ -1946,7 +1947,6 @@ function renderLibraryView() {
     Object.values(state.exercises).forEach(ex => {
       if (ex.cat) usage[ex.cat] = (usage[ex.cat] || 0) + 1;
     });
-    const targets = state.settings.volumeTargets || {};
     const muscRows = [];
     const actRows = [];
     cats.forEach((c, idx) => {
@@ -1954,9 +1954,7 @@ function renderLibraryView() {
       else actRows.push({ c, idx });
     });
     const renderCatRow = ({ c, idx }, grp) => {
-      const pm = PHASE_META[c.defaultPhase] || PHASE_META.main;
       const cnt = usage[c.name] || 0;
-      const tgt = c.countVolume ? (Number(targets[c.name]) || 0) : 0;
       return `
         <div class="list-item tap-row cat-list-item" data-catidx="${idx}" data-catgrp="${grp}">
           <button class="list-item-main" onclick="openCategoryEditorModal(${idx})">
@@ -1964,7 +1962,7 @@ function renderLibraryView() {
               <span class="cat-dot" style="background:${c.color};margin-right:6px"></span>${esc(c.name)}
             </div>
             <div style="font-size:11.5px;color:var(--muted);margin-top:2px">
-              ${phaseIcon(c.defaultPhase, 11)} ${pm.short} · ${cnt} ${cnt===1?'ejercicio':'ejercicios'}${tgt > 0 ? ` · Meta ${fmtDec(tgt)}/semana` : ''}
+              ${cnt} ${cnt===1?'ejercicio':'ejercicios'}
             </div>
           </button>
           <div style="display:flex;gap:4px;align-items:center;flex-shrink:0">
@@ -1977,12 +1975,12 @@ function renderLibraryView() {
     body = `
       <div class="card">
         <div class="card-title">
-          <span>Categorías (${muscRows.length} músculos · ${actRows.length} actividades)</span>
-          <button class="chip-btn green" onclick="openCategoryEditorModal(null)">+ Nueva</button>
+          <span>Categorías</span>
+          <button class="chip-btn blue" onclick="openCategoryEditorModal(null)">+ Nueva</button>
         </div>
-        <div class="lib-sec-hdr">Grupos musculares (${muscRows.length})</div>
+        <div class="sec-sub-hdr">Grupos musculares</div>
         ${muscRows.map(x => renderCatRow(x, 'm')).join('') || '<div class="empty-state" style="padding:14px">Sin grupos musculares</div>'}
-        <div class="lib-sec-hdr">Actividades (${actRows.length})</div>
+        <div class="sec-sub-hdr">Actividades</div>
         ${actRows.map(x => renderCatRow(x, 'a')).join('') || '<div class="empty-state" style="padding:14px">Sin actividades</div>'}
       </div>
     `;
@@ -2068,10 +2066,10 @@ function renderLibraryExerciseList() {
     const bwm = getExBwMode(e);
     if (bwm === 'weighted') tags.push('Lastre');
     else if (bwm === 'assisted') tags.push('Asistido');
-    if (e.uni) tags.push('I/D');
-    if (isExerciseHandsFree(e)) tags.push(`${svgIcon('bolt', 11)} Temporizador`);
+    if (e.uni) tags.push('Izq/Der');
+    if (isExerciseHandsFree(e)) tags.push(`${svgIcon('stopwatch', 11)} Temporizador`);
     if (e.repRange) tags.push(`Meta ${esc(e.repRange)}`);
-    if (e.note) tags.push('📌');
+    if (e.note) tags.push(svgIcon('pin', 11));
     return `
       <div class="list-item tap-row">
         <button class="list-item-main" onclick="openExerciseFormModal(${jsArg(e.name)})">
@@ -2080,7 +2078,7 @@ function renderLibraryExerciseList() {
           ${tags.length ? `<div style="font-size:11.5px;color:var(--dim);margin-top:1px">${tags.join(' · ')}</div>` : ''}
         </button>
         <div style="display:flex;gap:5px;flex-shrink:0">
-          <button class="ex-tbtn" onclick="openExerciseHistoryModal(${jsArg(e.name)})" title="Historial">${svgIcon('trend', 14)}</button>
+          <button class="ex-tbtn" onclick="openExerciseHistoryModal(${jsArg(e.name)})" title="Historial">${svgIcon('history', 14)}</button>
         </div>
       </div>
     `;
@@ -2150,7 +2148,6 @@ function buildCondensedHistoryForAI(months = 3) {
     const blocks = state.workouts[dt] || [];
     blocks.forEach(b => {
       const cfg = state.exercises[b.ex] || { name: b.ex, cat: '', type: 'wr' };
-      const ph = getBlockPhase(b);
       const doneSets = (b.sets || []).filter(s => s.done);
       const effDone = doneSets.filter(s => (s.st || 'E') !== 'W');
       const undoneCnt = (b.sets || []).filter(s => !s.done && (s.st || 'E') !== 'W').length;
@@ -2312,7 +2309,6 @@ async function pasteRoutineImportClipboard() {
 }
 
 function openImportRoutineModal(prefillText = '') {
-  const exCount = Object.keys(state.exercises).length;
   const opts = [
     [0, 'Solo catálogo'],
     [1, '1M'],
@@ -2326,18 +2322,18 @@ function openImportRoutineModal(prefillText = '') {
 
   openModal('Importar con IA', `
     <div class="imp-step-box">
-      <div class="imp-step-lbl">1. Copiar contexto para la IA (${exCount} ejercicios)</div>
+      <div class="sec-sub-hdr" style="margin-top:0">1. Copiar contexto para la IA</div>
       <div class="range-bar" style="margin-bottom:8px">
         ${opts.map(([m, lbl]) => `<button class="range-btn ${_importHistMonths===m?'active':''}" onclick="setImportHistMonths(${m})">${lbl}</button>`).join('')}
       </div>
-      <button class="chip-btn amber" style="width:100%;justify-content:center;padding:9px" onclick="copyGeminiRoutinePrompt()">
+      <button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px" onclick="copyGeminiRoutinePrompt()">
         ${svgIcon('copy', 14)} ${copyBtnLbl}
       </button>
     </div>
 
     <div class="imp-step-box" style="margin-bottom:0">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px">
-        <div class="imp-step-lbl" style="margin-bottom:0">2. Pegar texto (Rutinas y/o Ejercicios)</div>
+        <div class="sec-sub-hdr" style="margin:0">2. Pegar texto (Rutinas y/o Ejercicios)</div>
         <button class="chip-btn blue" style="padding:4px 9px;font-size:11.5px" onclick="pasteRoutineImportClipboard()">Pegar</button>
       </div>
       <textarea id="rtImportBox" rows="7" style="width:100%;font-size:11.5px;font-family:monospace"
@@ -2346,11 +2342,11 @@ function openImportRoutineModal(prefillText = '') {
       <div id="rtImportPreview" class="rt-import-preview" style="display:none"></div>
     </div>
 
-    <div style="display:flex;gap:8px;margin-top:10px">
+    <div class="modal-foot">
       <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
-      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="executeImportRoutine()">Importar ✓</button>
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="executeImportRoutine()">Importar</button>
     </div>
-  `, { key: 'importAiModal', icon: 'download', replace: true });
+  `, { key: 'importAiModal', icon: 'upload', replace: true });
   if (prefillText) updateRoutineImportPreview();
 }
 
@@ -2364,9 +2360,9 @@ function updateRoutineImportPreview() {
   prevEl.style.display = 'block';
   if (!routines.length && !newExercises.length) {
     if (existingStandalone.length) {
-      prevEl.innerHTML = `<span style="color:var(--amber)">Todos los ejercicios indicados ya existen en tu catálogo (${existingStandalone.map(esc).join(', ')}).</span>`;
+      prevEl.innerHTML = `<span style="color:var(--ink-amber)">Todos los ejercicios indicados ya existen en tu catálogo (${existingStandalone.map(esc).join(', ')}).</span>`;
     } else {
-      prevEl.innerHTML = '<span style="color:var(--amber)">No se detectó todavía ninguna línea válida de rutina o ejercicio.</span>';
+      prevEl.innerHTML = '<span style="color:var(--ink-amber)">No se detectó todavía ninguna línea válida de rutina o ejercicio.</span>';
     }
     return;
   }
@@ -2379,7 +2375,7 @@ function updateRoutineImportPreview() {
   if (routines.length) {
     html += `
       <div style="font-weight:700;color:var(--ink-green);margin-bottom:4px">
-        Rutinas a crear (${routines.length})
+        Rutinas a crear
       </div>
       ${routines.map(rt => {
         const ssSet = [...new Set(rt.items.map(i => i.ss).filter(Boolean))];
@@ -2401,14 +2397,14 @@ function updateRoutineImportPreview() {
     }).join('');
   }
   if (existingStandalone.length) {
-    html += `<div style="font-size:11.5px;color:var(--amber);margin-top:4px">Ya existen (se omiten): ${existingStandalone.map(esc).join(', ')}</div>`;
+    html += `<div style="font-size:11.5px;color:var(--ink-amber);margin-top:4px">Ya existen (se omiten): ${existingStandalone.map(esc).join(', ')}</div>`;
   }
 
   if (routines.length && activeRts.length) {
     const defMode = collidingActive.length ? 'matching' : 'none';
     html += `
       <div style="margin-top:8px;padding-top:7px;border-top:1px solid var(--line-hair)">
-        <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px">Rutinas activas actuales (${activeRts.length}):</div>
+        <div style="font-size:11.5px;font-weight:700;color:var(--muted);margin-bottom:4px">Rutinas activas actuales:</div>
         <select id="rtImportArchiveMode" style="width:100%;font-size:11.5px;padding:5px 7px">
           <option value="none" ${defMode==='none'?'selected':''}>Mantener todas las activas</option>
           ${collidingActive.length ? `<option value="matching" ${defMode==='matching'?'selected':''}>Archivar las ${collidingActive.length} con nombre repetido</option>` : ''}
@@ -2755,7 +2751,7 @@ function renderCategoryEditorModal() {
     </div>
     <div style="display:flex;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--border)">
       ${isEdit ? `<button class="chip-btn red" onclick="openDeleteCategoryModal(${d.idx})">${svgIcon('trash', 14)} Eliminar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
-      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveCategoryDraft()">Guardar ✓</button>
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveCategoryDraft()">Guardar</button>
     </div>
   `, { key: 'catEditor', icon: isEdit ? 'edit' : null, reopen: () => renderCategoryEditorModal() });
 }

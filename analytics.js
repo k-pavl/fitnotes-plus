@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.2 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.21.3 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;
@@ -110,7 +110,7 @@ function renderCalendarView() {
               : `<span class="cat-dot empty" style="--dot-col:${col};margin-right:6px"></span>`;
             return `<div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid var(--line-subtle)">
               <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${dotHtml}${esc(b.ex)}</span>
-              <span style="font-size:11.5px;color:${isComp?'var(--green)':'var(--muted)'};font-weight:700;margin-left:8px">${dCnt}/${b.sets.length}</span>
+              <span style="font-size:11.5px;color:${isComp?'var(--ink-green)':'var(--muted)'};font-weight:700;margin-left:8px">${dCnt}/${b.sets.length}</span>
             </div>`;
           }).join('')}
         </div>
@@ -123,12 +123,12 @@ function renderCalendarView() {
       </button>
       ${calLegendOpen ? `
         <div style="margin-top:8px">
-          <div style="font-size:11.5px;color:var(--dim);margin-bottom:4px;font-weight:700">Grupos musculares</div>
+          <div class="sec-sub-hdr" style="margin-top:0">Grupos musculares</div>
           <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px">
             ${muscLegend.map(c => `<span class="mini-tag"><span class="cat-dot" style="background:${c.color};margin-right:4px"></span>${esc(c.name)}</span>`).join('')}
           </div>
           ${actLegend.length ? `
-            <div style="font-size:11.5px;color:var(--dim);margin-bottom:4px;font-weight:700">Actividades</div>
+            <div class="sec-sub-hdr">Actividades</div>
             <div style="display:flex;flex-wrap:wrap;gap:5px">
               ${actLegend.map(c => `<span class="mini-tag"><span class="cat-dot" style="background:${c.color};margin-right:4px"></span>${esc(c.name)}</span>`).join('')}
             </div>
@@ -382,9 +382,9 @@ function openAddBodyMetricModal(editDate = null) {
       <div class="field-lbl">Grasa corporal (%, opcional)</div>
       <input type="text" inputmode="decimal" id="bmFat" class="num-in" value="${esc(last?.fatPct != null ? fmtDec(last.fatPct, 1) : '')}" placeholder="-" />
     </div>
-    <div style="display:flex;gap:8px;margin-top:10px">
-      ${isEdit ? `<button class="chip-btn red" onclick="deleteBodyMetric(${jsArg(editDate)})">${svgIcon('trash', 14)} Borrar</button>` : ''}
-      <button class="chip-btn green" style="flex:1;justify-content:center;padding:10px" onclick="saveManualBodyMetric(${jsArg(editDate || '')})">Guardar medición ✓</button>
+    <div class="modal-foot">
+      ${isEdit ? `<button class="chip-btn red" onclick="deleteBodyMetric(${jsArg(editDate)})">${svgIcon('trash', 14)} Borrar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveManualBodyMetric(${jsArg(editDate || '')})">Guardar medición</button>
     </div>
     ${!isEdit ? `
       <details class="extra-metrics-det" style="margin-top:12px">
@@ -689,7 +689,7 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
         kind: isTime ? 'time' : 'reps',
         avgL: isTime ? fmtAsymTime(avgL) : fmtDec(avgL, 1),
         avgR: isTime ? fmtAsymTime(avgR) : fmtDec(avgR, 1),
-        weak: avgL < avgR ? 'Izquierda' : 'Derecha',
+        weak: avgL < avgR ? 'Izq' : 'Der',
         pct: Math.round(pct)
       });
     }
@@ -868,7 +868,7 @@ function copyDiagnosticSummary() {
     diag.imprevisto.blocks ? `• Interrupciones por imprevisto (aparte): ${diag.imprevisto.days} día(s), ${diag.imprevisto.blocks} ${diag.imprevisto.blocks===1?'ejercicio':'ejercicios'} (${diag.imprevisto.sets} series)` : '',
     diag.readyUp.length ? `• Listos para subir carga: ${diag.readyUp.map(x => `${x.ex} (${x.lastBrief} · ${x.effTxt})`).join('; ')}` : '',
     diag.stagnant.length ? `• Estancados (≥3 sesiones): ${diag.stagnant.map(x => `${x.ex} (${x.lastBrief})`).join('; ')}` : '',
-    diag.asymmetries.length ? `• Asimetrías Izquierda / Derecha: ${diag.asymmetries.map(x => `${x.ex} I:${x.avgL} vs D:${x.avgR} (menor ${x.weak})`).join('; ')}` : '',
+    diag.asymmetries.length ? `• Asimetrías Izq / Der: ${diag.asymmetries.map(x => `${x.ex} Izq ${x.avgL} vs Der ${x.avgR} (−${x.pct}% ${x.weak})`).join('; ')}` : '',
   ].filter(Boolean);
 
   copyTextToClipboard(lines.join('\n'), 'Resumen copiado ✓', 'Resumen para diagnóstico');
@@ -995,7 +995,7 @@ function editMuscleVolumeTarget(muscleName) {
     defaultValue: cur ? String(cur) : '12',
     inputType: 'text',
     inputMode: 'decimal',
-    confirmLabel: 'Guardar meta ✓',
+    confirmLabel: 'Guardar meta',
     onConfirm: (raw) => {
       const val = parseDec(raw);
       if (!state.settings.volumeTargets) state.settings.volumeTargets = {};
@@ -1159,7 +1159,7 @@ function renderProgressExPickerList() {
           <div style="font-weight:700;font-size:13px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
           <div style="font-size:11.5px;color:var(--muted)">${esc(e.cat)}${lastTxt}</div>
         </div>
-        <span class="mini-tag" style="${cnt?'color:var(--blue)':''}">${cnt} ${cnt===1?'sesión':'sesiones'}</span>
+        <span class="mini-tag" style="${cnt?'color:var(--ink-blue)':''}">${cnt} ${cnt===1?'sesión':'sesiones'}</span>
       </button>
     `;
   }).join('');
@@ -1386,7 +1386,7 @@ function renderAnalyticsVolumeTab() {
             <button class="vol-acc-btn" onclick="expandedVolMuscle=(expandedVolMuscle===${jsArg(m)}?null:${jsArg(m)});renderAnalyticsView();">
               <div class="vol-head">
                 <span><span style="color:var(--dim);margin-right:4px">${isOpen ? '▾' : '▸'}</span><span class="cat-dot" style="background:${getCatColor(m)};margin-right:6px"></span><strong>${esc(m)}</strong></span>
-                <span><strong style="color:var(--green)">${fmtDec(d, 1)}</strong> ${p>0?`+ <span style="color:var(--amber)">${fmtDec(p, 1)}</span> = <strong>${fmtDec(tot, 1)}</strong>`:''}${pctTgt!=null?` <span style="font-size:11.5px;color:var(--muted)">(${pctTgt}%)</span>`:''}</span>
+                <span><strong style="color:var(--ink-green)">${fmtDec(d, 1)}</strong> ${p>0?`+ <span style="color:var(--ink-amber)">${fmtDec(p, 1)}</span> = <strong>${fmtDec(tot, 1)}</strong>`:''}${pctTgt!=null?` <span style="font-size:11.5px;color:var(--muted)">(${pctTgt}%)</span>`:''}</span>
               </div>
               <div class="vol-track">
                 <div class="vol-track-inner">
@@ -1408,8 +1408,8 @@ function renderAnalyticsVolumeTab() {
                       <strong style="color:var(--muted)">${it.day}</strong> · ${esc(it.ex)} <span style="color:var(--dim)">(×${fmtDec(it.mult, 1)})</span>
                     </span>
                     <span style="white-space:nowrap;font-weight:700">
-                      ${it.done ? `<span style="color:var(--green)">✓${it.done}</span>` : ''}
-                      ${it.pend ? `<span style="color:var(--amber);margin-left:4px">○${it.pend}</span>` : ''}
+                      ${it.done ? `<span style="color:var(--ink-green)">✓${it.done}</span>` : ''}
+                      ${it.pend ? `<span style="color:var(--ink-amber);margin-left:4px">○${it.pend}</span>` : ''}
                     </span>
                   </div>
                 `).join('') : '<div style="color:var(--dim)">Sin series efectivas esta semana</div>'}
@@ -1421,7 +1421,7 @@ function renderAnalyticsVolumeTab() {
     </div>
     <div class="card">
       <div class="card-title">
-        <span class="card-title-l">${svgIcon('volume_bar', 16)} Tendencia semanal (8 semanas)</span>
+        <span>Tendencia semanal (8 semanas)</span>
         <span style="font-size:11.5px;color:var(--muted)">${volumeChartMuscle === 'ALL' ? 'Series efectivas totales' : esc(volumeChartMuscle)}</span>
       </div>
       <div class="vol-chart-chips" data-keep-hscroll="volChips">
@@ -1498,36 +1498,36 @@ function renderAnalyticsProgressTab() {
   if (m.w) {
     const b1 = Math.max(0, ...kpiSrc.map(x => x.e1rm));
     const bW = Math.max(0, ...kpiSrc.map(x => x.maxW));
-    kpis.push({ lbl: kpiTag ? `1RM (${kpiTag})` : '1RM', val: `${fmtDec(b1, 1)} kg`, col: 'var(--green)' });
+    kpis.push({ lbl: kpiTag ? `1RM (${kpiTag})` : '1RM', val: `${fmtDec(b1, 1)} kg`, col: 'var(--ink-green)' });
     kpis.push({ lbl: 'Carga máxima', val: `${fmtDec(bW, 1)} kg`, col: 'var(--text)' });
     if (isBwEx) {
       const bRel = Math.max(0, ...kpiSrc.map(x => x.rel));
-      kpis.push({ lbl: 'Fuerza relativa', val: `${fmtDec(bRel, 2)}×`, col: 'var(--cyan)' });
+      kpis.push({ lbl: 'Fuerza relativa', val: `${fmtDec(bRel, 2)}×`, col: 'var(--ink-blue)' });
     }
   } else if (m.d) {
     const bD = Math.max(0, ...kpiSrc.map(x => x.totD));
     const sD = kpiSrc.reduce((a, x) => a + x.totD, 0);
-    kpis.push({ lbl: kpiTag ? `Máximo (${kpiTag})` : 'Máximo', val: `${fmtDec(bD, du==='km'?1:0)} ${du}`, col: 'var(--blue)' });
-    kpis.push({ lbl: kpiTag ? `Total (${kpiTag})` : 'Total', val: `${fmtDec(sD, du==='km'?1:0)} ${du}`, col: 'var(--green)' });
+    kpis.push({ lbl: kpiTag ? `Máximo (${kpiTag})` : 'Máximo', val: `${fmtDec(bD, du==='km'?1:0)} ${du}`, col: 'var(--ink-blue)' });
+    kpis.push({ lbl: kpiTag ? `Total (${kpiTag})` : 'Total', val: `${fmtDec(sD, du==='km'?1:0)} ${du}`, col: 'var(--ink-green)' });
   } else if (m.t) {
     const bT = Math.max(0, ...kpiSrc.map(x => x.maxT));
     const bTotT = Math.max(0, ...kpiSrc.map(x => x.totT));
-    kpis.push({ lbl: kpiTag ? `Máximo (${kpiTag})` : 'Máximo', val: fmtChartTime(bT), col: 'var(--green)' });
+    kpis.push({ lbl: kpiTag ? `Máximo (${kpiTag})` : 'Máximo', val: fmtChartTime(bT), col: 'var(--ink-green)' });
     kpis.push({ lbl: 'Sesión máxima', val: fmtChartTime(bTotT), col: 'var(--text)' });
   } else if (m.r) {
     const bR = Math.max(0, ...kpiSrc.map(x => x.maxR));
     const bTotR = Math.max(0, ...kpiSrc.map(x => x.totR));
-    kpis.push({ lbl: kpiTag ? `Reps máximas (${kpiTag})` : 'Reps máximas', val: `${bR}`, col: 'var(--green)' });
+    kpis.push({ lbl: kpiTag ? `Reps máximas (${kpiTag})` : 'Reps máximas', val: `${bR}`, col: 'var(--ink-green)' });
     kpis.push({ lbl: 'Total máximo', val: `${bTotR}`, col: 'var(--text)' });
   }
-  kpis.push({ lbl: kpiTag ? `Sesiones (${kpiTag})` : 'Sesiones', val: `${kpiSrc.length}`, col: 'var(--blue)' });
+  kpis.push({ lbl: kpiTag ? `Sesiones (${kpiTag})` : 'Sesiones', val: `${kpiSrc.length}`, col: 'var(--ink-blue)' });
 
   return `
     <div class="card">
       <div class="card-title" style="margin-bottom:8px">
-        <span>Progreso (${allSessions.length} sesiones)</span>
+        <span>Progreso</span>
       </div>
-      <button class="list-item" style="width:100%;text-align:left;margin-bottom:10px;border-color:rgba(59,130,246,.45)" onclick="openProgressExPickerModal()">
+      <button class="list-item accent-blue" style="width:100%;text-align:left;margin-bottom:10px" onclick="openProgressExPickerModal()">
         <div style="min-width:0;flex:1">
           <div style="font-weight:800;font-size:13.5px"><span class="cat-dot" style="background:${getCatColor(cfg.cat)};margin-right:6px"></span>${esc(selectedChartEx)}</div>
           <div style="font-size:11.5px;color:var(--muted)">${esc(cfg.cat)}</div>
@@ -1600,34 +1600,36 @@ function renderAnalyticsBodyTab() {
     <div class="desktop-grid">
       <div class="card span-2">
         <div class="card-title">
-          <span class="card-title-l">${svgIcon('scale', 16)} Composición corporal (${bms.length})</span>
+          <span>Composición corporal</span>
           <div style="display:flex;gap:5px">
-            <label class="chip-btn green" style="cursor:pointer">
+            <label class="chip-btn blue" style="cursor:pointer">
               ${svgIcon('upload', 14)} PDF Femmto
               <input type="file" accept=".pdf,application/pdf" style="display:none" onchange="importFemmtoPDF(this)" />
             </label>
             <button class="chip-btn blue" onclick="openAddBodyMetricModal()">+ Manual</button>
           </div>
         </div>
-        <div class="field-row" style="padding-top:2px;margin-bottom:8px">
-          <div class="field-lbl">Peso corporal base (kg)</div>
-          <input type="text" inputmode="decimal" class="num-in" value="${esc(fmtDec(state.settings.bodyweightKg, 1))}" onchange="const v=parseDec(this.value);if(v&&v>20){state.settings.bodyweightKg=v;markSettingsUpdated();this.value=fmtDec(v,1);persistState();renderWorkoutView();showToast('Peso base guardado ✓');}" />
-        </div>
+        ${!bms.length ? `
+          <div class="field-row" style="padding-top:2px;margin-bottom:8px">
+            <div class="field-lbl">Peso corporal base (kg)</div>
+            <input type="text" inputmode="decimal" class="num-in" value="${esc(fmtDec(state.settings.bodyweightKg, 1))}" onchange="const v=parseDec(this.value);if(v&&v>20){state.settings.bodyweightKg=v;markSettingsUpdated();this.value=fmtDec(v,1);persistState();renderWorkoutView();showToast('Peso base guardado ✓');}" />
+          </div>
+        ` : ''}
         ${latest ? `
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center">
             <div style="background:var(--surface2);padding:8px;border-radius:10px">
               <div style="font-size:11.5px;color:var(--muted)">Peso (${formatDateDM(latest.date)})</div>
-              <div style="font-weight:800;font-size:15px;color:var(--blue)">${fmtDec(latest.weight, 1)} kg</div>
+              <div style="font-weight:800;font-size:15px;color:var(--ink-blue)">${fmtDec(latest.weight, 1)} kg</div>
               ${dWeight != null ? `<div style="font-size:11.5px;color:var(--muted)">${fmtDelta(dWeight, ' kg')} (${rSpec[1]})</div>` : ''}
             </div>
             <div style="background:var(--surface2);padding:8px;border-radius:10px">
               <div style="font-size:11.5px;color:var(--muted)">MME</div>
-              <div style="font-weight:800;font-size:15px;color:var(--green)">${latest.mme != null ? fmtDec(latest.mme, 1) + ' kg' : '—'}</div>
+              <div style="font-weight:800;font-size:15px;color:var(--ink-green)">${latest.mme != null ? fmtDec(latest.mme, 1) + ' kg' : '—'}</div>
               ${dMme != null ? `<div style="font-size:11.5px;color:var(--muted)">${fmtDelta(dMme, ' kg')} (${rSpec[1]})</div>` : ''}
             </div>
             <div style="background:var(--surface2);padding:8px;border-radius:10px">
               <div style="font-size:11.5px;color:var(--muted)">Grasa (%)</div>
-              <div style="font-weight:800;font-size:15px;color:var(--amber)">${latest.fatPct != null ? fmtDec(latest.fatPct, 1) + '%' : '—'}</div>
+              <div style="font-weight:800;font-size:15px;color:var(--ink-amber)">${latest.fatPct != null ? fmtDec(latest.fatPct, 1) + '%' : '—'}</div>
               ${dFat != null ? `<div style="font-size:11.5px;color:var(--muted)">${fmtDelta(dFat, '%')} (${rSpec[1]})</div>` : ((latest.fatPct != null && latest.weight != null) ? `<div style="font-size:11.5px;color:var(--muted)">${fmtDec(latest.weight * latest.fatPct / 100, 1)} kg</div>` : '')}
             </div>
           </div>
@@ -1650,7 +1652,7 @@ function renderAnalyticsBodyTab() {
             ${visibleBms.map(x => `
               <div class="list-item tap-row" style="padding:7px 9px">
                 <button class="list-item-main" style="font-size:12px" onclick="openAddBodyMetricModal(${jsArg(x.date)})">
-                  <strong>${formatDateDMY4(x.date)}</strong> · <span style="color:var(--blue);font-weight:700">${fmtDec(x.weight, 1)} kg</span>
+                  <strong>${formatDateDMY4(x.date)}</strong> · <span style="color:var(--ink-blue);font-weight:700">${fmtDec(x.weight, 1)} kg</span>
                   ${x.mme != null ? ` · MME ${fmtDec(x.mme, 1)}` : ''}
                   ${x.fatPct != null ? ` · ${fmtDec(x.fatPct, 1)}%${x.weight != null ? ` (${fmtDec(x.weight * x.fatPct / 100, 1)} kg)` : ''}` : ''}
                 </button>
@@ -1679,7 +1681,7 @@ function renderAnalyticsDiagnosticsTab() {
     <div class="desktop-grid">
       <div class="card span-2">
         <div class="card-title" style="margin-bottom:8px">
-          <span class="card-title-l">${svgIcon('diag', 16)} Resumen (${diag.monthsBack}M)</span>
+          <span>Resumen</span>
           <button class="chip-btn blue" style="padding:5px 9px;font-size:11.5px" onclick="copyDiagnosticSummary()">${svgIcon('copy', 13)} Copiar resumen</button>
         </div>
         <div class="range-bar" style="margin-bottom:10px">
@@ -1688,12 +1690,12 @@ function renderAnalyticsDiagnosticsTab() {
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;text-align:center">
           <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
             <div style="font-size:11.5px;color:var(--muted)">Adherencia</div>
-            <div style="font-weight:800;color:var(--green)">${diag.adhPct}%</div>
+            <div style="font-weight:800;color:var(--ink-green)">${diag.adhPct}%</div>
             <div style="font-size:11.5px;color:var(--dim)">${diag.totalDone}/${diag.totalPlanned}</div>
           </div>
           <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
             <div style="font-size:11.5px;color:var(--muted)">Sesiones</div>
-            <div style="font-weight:800;color:var(--blue)">${diag.activeSessionDays}</div>
+            <div style="font-weight:800;color:var(--ink-blue)">${diag.activeSessionDays}</div>
             <div style="font-size:11.5px;color:var(--dim)">${diag.schedule.avgMin ? `~${diag.schedule.avgMin} min` : 'sin horario'}</div>
           </div>
           <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
@@ -1706,18 +1708,18 @@ function renderAnalyticsDiagnosticsTab() {
           ${diag.dowStats.map(d => `
             <div style="background:var(--surface2);padding:6px 2px;border-radius:8px">
               <div style="font-size:11.5px;color:var(--muted)">${d.label}</div>
-              <div style="font-weight:800;font-size:12px;color:${d.sessions?'var(--green)':'var(--dim)'}">${d.sessions}</div>
+              <div style="font-weight:800;font-size:12px;color:${d.sessions?'var(--ink-green)':'var(--dim)'}">${d.sessions}</div>
             </div>
           `).join('')}
         </div>
       </div>
 
       <div class="card">
-        <div class="card-title"><span class="card-title-l">${svgIcon('cross_context', 16)} Fatiga y Cruces de Contexto</span></div>
+        <div class="card-title">Fatiga y cruces de contexto</div>
         <div style="font-size:12px;line-height:1.55">
-          <div>• <strong>Últimos 7 días · Tirón/Agarre:</strong> ${diag.cross.pullGripSets} series<span style="color:var(--muted)">${basePullLbl}</span> + <strong>${diag.cross.climbMin} min</strong><span style="color:var(--muted)">${baseClimbLbl}</span> escalada${diag.cross.climbUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.climbUntimed} sin tiempo)</span>` : ''} ${gripHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
+          <div>• <strong>Últimos 7 días · Tirón/Agarre:</strong> ${diag.cross.pullGripSets} series<span style="color:var(--muted)">${basePullLbl}</span> + <strong>${diag.cross.climbMin} min</strong><span style="color:var(--muted)">${baseClimbLbl}</span> escalada${diag.cross.climbUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.climbUntimed} sin tiempo)</span>` : ''} ${gripHigh ? '<span class="mini-tag" style="color:var(--ink-amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--ink-green)">OK</span>'}</div>
           ${gripHigh ? `<div style="margin-top:5px"><button class="chip-btn" style="padding:4px 8px;font-size:11.5px" onclick="jumpToVolumeMuscle('Espalda')">${svgIcon('volume_bar', 12)} Ver Músculos · Espalda</button></div>` : ''}
-          <div style="margin-top:6px">• <strong>Últimos 7 días · Empuje/Hombros:</strong> ${diag.cross.pushShoulderSets} series<span style="color:var(--muted)">${basePushLbl}</span> + <strong>${diag.cross.swimMin} min</strong><span style="color:var(--muted)">${baseSwimLbl}</span> natación (${diag.cross.swimM} m)${diag.cross.swimUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.swimUntimed} sin tiempo)</span>` : ''} ${shoulderHigh ? '<span class="mini-tag" style="color:var(--amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--green)">OK</span>'}</div>
+          <div style="margin-top:6px">• <strong>Últimos 7 días · Empuje/Hombros:</strong> ${diag.cross.pushShoulderSets} series<span style="color:var(--muted)">${basePushLbl}</span> + <strong>${diag.cross.swimMin} min</strong><span style="color:var(--muted)">${baseSwimLbl}</span> natación (${diag.cross.swimM} m)${diag.cross.swimUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.swimUntimed} sin tiempo)</span>` : ''} ${shoulderHigh ? '<span class="mini-tag" style="color:var(--ink-amber);border-color:var(--amber)">Carga alta</span>' : '<span class="mini-tag" style="color:var(--ink-green)">OK</span>'}</div>
           ${shoulderHigh ? `<div style="margin-top:5px"><button class="chip-btn" style="padding:4px 8px;font-size:11.5px" onclick="jumpToVolumeMuscle('Hombros')">${svgIcon('volume_bar', 12)} Ver Músculos · Hombros</button></div>` : ''}
           ${baseline.calibrated ? `<div style="margin-top:6px;font-size:11.5px;color:var(--muted)">Calibrado contra tu promedio de ${baseline.weeks} semanas.</div>` : ''}
           ${cc.pullAfterClimbPlan >= 3 ? `<div style="margin-top:6px;color:var(--muted)">• <strong>Tirón al día siguiente de escalar:</strong> ${cc.pullAfterClimbPct}% cumplido vs ${cc.pullNormalPct ?? '—'}% días normales.</div>` : ''}
@@ -1726,9 +1728,9 @@ function renderAnalyticsDiagnosticsTab() {
       </div>
 
       <div class="card">
-        <div class="card-title"><span class="card-title-l">${svgIcon('trend', 16)} Progresión y Estancamientos</span></div>
+        <div class="card-title">Progresión y estancamientos</div>
         ${diag.readyUp.length ? `
-          <div style="font-size:11.5px;font-weight:700;color:var(--green);margin-bottom:4px">Listos para subir carga:</div>
+          <div class="sec-sub-hdr green" style="margin-top:0">Listos para subir carga</div>
           ${diag.readyUp.map(x => `
             <div class="diag-row-act">
               <div style="font-size:12px;color:var(--muted);min-width:0"><strong>${esc(x.ex)}</strong>: ${esc(x.lastBrief)} · ${esc(x.effTxt)}</div>
@@ -1737,7 +1739,7 @@ function renderAnalyticsDiagnosticsTab() {
           `).join('')}
         ` : '<div style="font-size:12px;color:var(--muted);margin-bottom:6px">Ningún ejercicio marcado con margen alto reciente.</div>'}
         ${diag.stagnant.length ? `
-          <div style="font-size:11.5px;font-weight:700;color:var(--amber);margin:8px 0 4px">Sin progresión en ≥3 sesiones (últimas 4 semanas):</div>
+          <div class="sec-sub-hdr amber">Sin progresión en ≥3 sesiones (últimas 4 semanas)</div>
           ${diag.stagnant.map(x => `
             <div class="diag-row-act">
               <div style="font-size:12px;color:var(--muted);min-width:0"><strong>${esc(x.ex)}</strong> (${x.count} sesiones · ${esc(x.lastBrief)})</div>
@@ -1751,7 +1753,7 @@ function renderAnalyticsDiagnosticsTab() {
       </div>
 
       <div class="card">
-        <div class="card-title"><span class="card-title-l">${svgIcon('skip_rank', 16)} Ejercicios más salteados</span></div>
+        <div class="card-title">Ejercicios más salteados</div>
         ${diag.skippedRanking.length ? diag.skippedRanking.map((x, idx) => `
           <div class="list-item" style="padding:8px 10px">
             <div style="min-width:0;flex:1">
@@ -1761,7 +1763,7 @@ function renderAnalyticsDiagnosticsTab() {
               </div>
             </div>
             <div style="display:flex;align-items:center;gap:4px">
-              <span class="mini-tag" style="color:${x.pct < 50 ? 'var(--red)' : 'var(--amber)'}">${x.done}/${x.planned}</span>
+              <span class="mini-tag" style="color:${x.pct < 50 ? 'var(--ink-red)' : 'var(--ink-amber)'}">${x.done}/${x.planned}</span>
               <button class="ex-tbtn" onclick="openAnalyticsForEx(${jsArg(x.ex)})" title="Ver progreso">${svgIcon('trend', 13)}</button>
               <button class="ex-tbtn" onclick="openExerciseFormModal(${jsArg(x.ex)})" title="Editar">${svgIcon('edit', 13)}</button>
             </div>
@@ -1769,7 +1771,7 @@ function renderAnalyticsDiagnosticsTab() {
         `).join('') : '<div style="font-size:12px;color:var(--muted)">✓ Sin series salteadas en este período.</div>'}
         ${diag.rescheduledFrequent?.length ? `
           <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--line-hair)">
-            <div style="font-size:11.5px;font-weight:800;color:var(--ink-amber);text-transform:uppercase;letter-spacing:.35px;margin-bottom:6px">Pasados de día con frecuencia (≥2)</div>
+            <div class="sec-sub-hdr amber" style="margin-top:0">Pasados de día con frecuencia (≥2)</div>
             ${diag.rescheduledFrequent.map(x => `
               <div class="list-item" style="padding:8px 10px">
                 <div style="min-width:0;flex:1">
@@ -1795,7 +1797,7 @@ function renderAnalyticsDiagnosticsTab() {
       </div>
 
       <div class="card">
-        <div class="card-title"><span class="card-title-l">${svgIcon('clock', 16)} Duración por rutina</span></div>
+        <div class="card-title">Duración por rutina</div>
         ${diag.schedule.timedSessionsCount ? `
           ${diag.schedule.routineDurations.map(r => `
             <div style="display:flex;justify-content:space-between;font-size:12px;padding:5px 0;border-bottom:1px solid var(--line-subtle)">
@@ -1813,10 +1815,10 @@ function renderAnalyticsDiagnosticsTab() {
 
       ${diag.asymmetries.length ? `
         <div class="card">
-          <div class="card-title"><span class="card-title-l">${svgIcon('asymmetry', 16)} Asimetrías Izquierda / Derecha</span></div>
+          <div class="card-title">Asimetrías Izq / Der</div>
           ${diag.asymmetries.map(x => `
             <div class="diag-row-act">
-              <div style="font-size:12px;color:var(--muted);min-width:0"><strong>${esc(x.ex)}</strong>: I <strong>${x.avgL}</strong> vs D <strong>${x.avgR}</strong> (−${x.pct}% ${x.weak})</div>
+              <div style="font-size:12px;color:var(--muted);min-width:0"><strong>${esc(x.ex)}</strong>: Izq <strong>${x.avgL}</strong> vs Der <strong>${x.avgR}</strong> (−${x.pct}% ${x.weak})</div>
               <button class="ex-tbtn" onclick="openAnalyticsForEx(${jsArg(x.ex)})" title="Ver progreso">${svgIcon('trend', 13)}</button>
             </div>
           `).join('')}

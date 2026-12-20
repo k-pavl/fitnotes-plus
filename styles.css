@@ -259,14 +259,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 #oledSleep.overtime .sleep-time { color: #c53030; }
 #oledSleep.overtime .sleep-prog-fill { background: #c53030; }
 #oledSleep.active-set .sleep-time { color: #4d9a7a; }
-#oledSleep.active-set .sleep-status { color: #4d9a7a; }
 #oledSleep.oled-rest .sleep-time { color: #5682b0; }
-#oledSleep.oled-rest .sleep-status { color: #5682b0; }
 #oledSleep.oled-rest .sleep-prog-fill { background: #5682b0; }
 #oledSleep .sleep-status { color: #68768a; font-size: 17px; margin-top: 8px; }
 #oledSleep.overtime .sleep-status { color: #b91c1c; font-weight: 700; }
-#oledSleep.oled-rest .sleep-status { font-size: 20px; font-weight: 800; }
-#oledSleep.active-set .sleep-status { font-size: 19px; font-weight: 800; }
+#oledSleep.oled-rest .sleep-status { color: #5682b0; font-size: 20px; font-weight: 800; }
+#oledSleep.active-set .sleep-status { color: #4d9a7a; font-size: 19px; font-weight: 800; }
 #oledSleep .sleep-next { color: #68768a; font-size: 15.5px; margin-top: 14px; max-width: 340px; line-height: 1.42; font-weight: 600; }
 #oledSleep .sleep-ctx-note { font-size: 12.5px; color: #5b687a; font-weight: 500; margin-top: 6px; line-height: 1.35; }
 #oledSleep .sleep-btn {
@@ -339,12 +337,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 10px 12px; margin-bottom: 10px;
 }
-.ds-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.ds-title { font-weight: 700; font-size: 13px; }
-.ds-sub { font-size: 12px; color: var(--muted); }
-.ds-prog { height: 6px; background: var(--surface3); border-radius: 99px; overflow: hidden; margin: 8px 0; }
-.ds-prog-fill { height: 100%; background: var(--green); border-radius: 99px; transition: width .25s ease; }
 .ds-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.ds-note-row { display: flex; margin-top: 6px; }
 .chip-btn {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 6px 10px; border-radius: 9px; font-size: 12px; font-weight: 600;
@@ -376,13 +370,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   background: var(--surface-tint-hi); border: 1px solid var(--border); color: var(--text);
   white-space: nowrap;
 }
-.phase-foot { margin-top: 6px; }
-.phase-add-foot-btn {
-  width: 100%; padding: 8px 10px; border-radius: 10px;
-  background: var(--surface-tint); border: 1px dashed var(--border);
-  color: var(--muted); font-size: 11.5px; font-weight: 700; text-align: center;
-}
-.phase-add-foot-btn:active { background: var(--surface2); color: var(--text); border-color: var(--blue); }
 .ex-note-bar {
   display: flex; align-items: flex-start; gap: 6px;
   font-size: 12px; color: var(--ink-blue); background: rgba(59,130,246,.08);
@@ -467,7 +454,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .mini-tag.uni { color: var(--ink-purple); border-color: rgba(168,85,247,.35); }
 .mini-tag.rest-tag { color: var(--ink-amber); border-color: rgba(245,158,11,.35); cursor: pointer; }
 
-.ex-tools { display: flex; align-items: center; gap: 3px; flex-shrink: 0; }
+.ex-tools { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .ex-tbtn {
   width: 30px; height: 30px; border-radius: 8px; background: var(--surface2);
   border: 1px solid var(--border); font-size: 13px; color: var(--muted);
@@ -1006,7 +993,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 }
 
 /* Hands-free compact badge on exercise cards */
-.mini-tag.auto-tag { color: var(--ink-green); border-color: rgba(16,185,129,.4); background: rgba(16,185,129,.1); }
 
 /* Superset Option A per-member rows */
 .ss-members-list {
@@ -1052,7 +1038,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 
 /* ==================== v2.15 Styles ==================== */
 .svg-ic { display: inline-block; vertical-align: -0.18em; flex-shrink: 0; }
-.card-title-l { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .menu-sheet-btn > span:first-child { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .ss-member-item { display: flex; flex-direction: column; gap: 3px; }
 .ss-member-skip-row { display: flex; align-items: center; gap: 5px; padding-left: 15px; }
@@ -1258,7 +1243,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .ss-hist-min-lbl { font-size: 11.5px; color: var(--muted); font-weight: 600; margin-left: auto; }
 
 /* Expanded invisible touch hit areas (~40-42px) without inflating card row heights */
-.ex-tools { gap: 5px; }
 .ex-tbtn, .drag-handle, .ss-member-menu-btn, .stype-btn, .set-detail-btn, .sb-btn.lock-icon-btn {
   position: relative;
 }
@@ -1283,7 +1267,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 
 /* ==================== v2.20.1 Unified Top Header, Scroll Rules & Pending Strip ==================== */
 .sb-rt-row { margin-bottom: 6px; }
-.dh-rt-row { margin-bottom: 7px; }
 .dh-rt-btn {
   max-width: 100%; overflow: hidden; padding: 5px 9px; font-size: 11.5px;
 }
@@ -1351,7 +1334,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--line-hair);
 }
 .dh-note-line > span, .dh-note-btn > span:first-of-type { flex: 1; min-width: 0; }
-.dh-note-ed { flex: 0 !important; color: var(--muted); display: inline-flex; margin-top: 1px; }
+.dh-bullet { flex-shrink: 0; font-weight: 800; }
 .sb-note-row { margin-top: 6px; padding-top: 6px; }
 .bottom-actions-only { padding: 10px 12px; }
 
@@ -1422,12 +1405,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .list-item-main {
   min-width: 0; flex: 1; text-align: left;
 }
-.lib-sec-hdr {
+.sec-sub-hdr {
   font-size: 11px; font-weight: 800; color: var(--muted);
   text-transform: uppercase; letter-spacing: .35px;
   margin: 10px 0 6px;
 }
-.lib-sec-hdr:first-of-type { margin-top: 2px; }
+.sec-sub-hdr:first-of-type { margin-top: 2px; }
+.sec-sub-hdr.green { color: var(--ink-green); }
+.sec-sub-hdr.amber { color: var(--ink-amber); }
+.sec-sub-hdr.red { color: var(--ink-red); }
 .lib-sort-row {
   display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px;
 }
@@ -1440,10 +1426,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 }
 .form-sec-box:first-child { padding-top: 0; }
 .form-sec-box:last-of-type { border-bottom: none; }
-.form-sec-title {
-  font-size: 11px; font-weight: 800; color: var(--muted);
-  text-transform: uppercase; letter-spacing: .4px; margin-bottom: 7px;
-}
 .extra-metrics-det {
   margin-top: 8px; background: var(--surface2); border: 1px solid var(--border);
   border-radius: 10px; padding: 7px 9px;
@@ -1477,12 +1459,27 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   background: var(--surface2); border: 1px solid var(--border);
   border-radius: 11px; padding: 10px; margin-bottom: 10px;
 }
-.imp-step-lbl {
-  font-size: 11.5px; font-weight: 800; color: var(--text); margin-bottom: 6px;
-}
 .cal-pv-line2 {
   font-size: 12px; font-weight: 700; color: var(--ink-blue); margin-top: 2px;
 }
 .cal-pv-line3 {
   font-size: 11.5px; font-weight: 600; color: var(--muted); margin-top: 2px;
 }
+
+/* ==================== v2.21.3 Unified Semantic Accents & Modal Footers ==================== */
+.accent-green { border-color: rgba(16,185,129,.45) !important; }
+.phase-add-btn.accent-green { color: var(--ink-green); }
+.accent-blue { border-color: rgba(59,130,246,.45) !important; }
+.card-welcome {
+  border-color: rgba(16,185,129,.45);
+  background: linear-gradient(180deg, var(--green-bg) 0%, var(--surface) 100%);
+}
+.banner-ok {
+  text-align: center; padding: 12px 8px; margin-bottom: 10px; border-radius: 10px;
+  background: var(--green-bg); border: 1px solid rgba(16,185,129,.4);
+  color: var(--ink-green-hi); font-size: 12.5px; font-weight: 700;
+}
+.mini-tag.tag-ok { color: var(--ink-green); border-color: rgba(16,185,129,.45); }
+.modal-foot { display: flex; gap: 8px; margin-top: 12px; }
+.modal-foot-sep { padding-top: 10px; border-top: 1px solid var(--border); }
+#driveStatusBox.is-error { color: var(--ink-red) !important; border-color: rgba(239,68,68,.5) !important; }

@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.2 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.21.3 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -80,6 +80,7 @@ const SET_TYPE_INFO = {
   F: { label: 'Al Fallo', short: 'F', desc: 'Serie llevada hasta no poder completar otra repetición con buena técnica.' }
 };
 /* -------------------- Duotone Semantic SVG Icon Registry (v2.15) -------------------- */
+const _WARN_ICON_P = '<path d="M10.3 3.9 2.2 17.8A2 2 0 0 0 3.9 20.8h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="9.5" x2="12" y2="13.8"/><circle cx="12" cy="17.1" r="1.05" fill="currentColor" stroke="none"/>';
 const ICON_DEFS = {
   dumbbell:        { c: 'var(--green)', p: '<rect x="2.5" y="9" width="3" height="6" rx="1" fill="currentColor" fill-opacity="0.2"/><rect x="5.5" y="7" width="3" height="10" rx="1" fill="currentColor" fill-opacity="0.2"/><line x1="8.5" y1="12" x2="15.5" y2="12"/><rect x="15.5" y="7" width="3" height="10" rx="1" fill="currentColor" fill-opacity="0.2"/><rect x="18.5" y="9" width="3" height="6" rx="1" fill="currentColor" fill-opacity="0.2"/>' },
   routines:        { c: 'var(--blue)', p: '<rect x="5" y="4" width="14" height="17" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><line x1="8.5" y1="10" x2="15.5" y2="10"/><line x1="8.5" y1="14" x2="15.5" y2="14"/><line x1="8.5" y1="17.5" x2="12.5" y2="17.5"/>' },
@@ -93,14 +94,14 @@ const ICON_DEFS = {
   skip_time:       { c: 'var(--amber)', p: '<path d="M8.5 4.2A8.5 8.5 0 0 1 19.8 15.5"/><path d="M15.5 19.8A8.5 8.5 0 0 1 4.2 8.5"/><path d="M12 7.5V12h3.5"/><line x1="3" y1="3" x2="21" y2="21"/>' },
   skip_fatigue:    { c: 'var(--amber)', p: '<rect x="2" y="7" width="16.5" height="10" rx="2.2" fill="currentColor" fill-opacity="0.2"/><line x1="21.5" y1="10.2" x2="21.5" y2="13.8"/><line x1="6" y1="10.2" x2="6" y2="13.8"/>' },
   skip_pain:       { c: 'var(--red)', p: '<path d="M7.5 17.5 L5.5 12.2 L7.8 11.4 L5.2 6"/><path d="M13 18.5 L11 13.2 L13.3 12.4 L10.7 7"/><path d="M18.5 17.5 L16.5 12.2 L18.8 11.4 L16.2 6"/>' },
-  skip_unexpected: { c: 'var(--amber)', p: '<path d="M10.3 3.9 2.2 17.8A2 2 0 0 0 3.9 20.8h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="9.5" x2="12" y2="13.8"/><circle cx="12" cy="17.1" r="1.05" fill="currentColor" stroke="none"/>' },
+  skip_unexpected: { c: 'var(--amber)', p: _WARN_ICON_P },
   skip_nope:       { c: 'var(--muted)', p: '<path d="M17 2.5h2.5A1.5 1.5 0 0 1 21 4v8a1.5 1.5 0 0 1-1.5 1.5H17"/><path d="M17 13.5l-3.2 6.6a1.8 1.8 0 0 1-3.3-.8V14.5H5.4a2 2 0 0 1-1.95-2.45l1.3-6A2 2 0 0 1 6.7 4.5H17v9Z" fill="currentColor" fill-opacity="0.2"/>' },
   bolt:            { c: 'var(--amber)', p: '<polygon points="13 2.5 4.5 13.5 11.5 13.5 10.5 21.5 19.5 10.5 12.5 10.5 13 2.5" fill="currentColor" fill-opacity="0.2"/>' },
   link:            { c: 'var(--blue)', p: '<path d="M10 13a4.5 4.5 0 0 0 6.4.4l2.4-2.4a4.5 4.5 0 0 0-6.4-6.4L11 6"/><path d="M14 11a4.5 4.5 0 0 0-6.4-.4L5.2 13a4.5 4.5 0 0 0 6.4 6.4L13 18"/>' },
   unlink:          { c: 'var(--muted)', p: '<path d="M14.5 9.5l3.5-3.5a3.5 3.5 0 0 0-5-5L10.5 3.5"/><path d="M9.5 14.5L6 18a3.5 3.5 0 0 0 5 5l2.5-2.5"/><line x1="7" y1="7" x2="4.5" y2="4.5"/><line x1="17" y1="17" x2="19.5" y2="19.5"/><line x1="16" y1="6" x2="18.5" y2="4"/><line x1="8" y1="18" x2="5.5" y2="20"/>' },
   stopwatch:       { c: 'var(--amber)', p: '<circle cx="12" cy="13.5" r="7.5" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="13.5" x2="15" y2="10.5"/><line x1="9.5" y1="3" x2="14.5" y2="3"/><line x1="12" y1="3" x2="12" y2="6"/>' },
   hourglass:       { c: 'var(--amber)', p: '<line x1="6" y1="3" x2="18" y2="3"/><line x1="6" y1="21" x2="18" y2="21"/><path d="M7.5 3v3.5a4.5 4.5 0 0 0 4.5 4.5 4.5 4.5 0 0 0 4.5-4.5V3" fill="currentColor" fill-opacity="0.2"/><path d="M7.5 21v-3.5a4.5 4.5 0 0 1 4.5-4.5 4.5 4.5 0 0 1 4.5 4.5V21" fill="currentColor" fill-opacity="0.2"/>' },
-  note:            { c: 'var(--blue)', p: '<path d="M14.5 3.5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-5.5-5.5Z" fill="currentColor" fill-opacity="0.2"/><polyline points="14 3.5 14 9 19.5 9"/><line x1="8" y1="13" x2="15" y2="13"/><line x1="8" y1="16.5" x2="13" y2="16.5"/>' },
+  note:            { c: 'var(--muted)', p: '<path d="M14.5 3.5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-5.5-5.5Z" fill="currentColor" fill-opacity="0.2"/><polyline points="14 3.5 14 9 19.5 9"/><line x1="8" y1="13" x2="15" y2="13"/><line x1="8" y1="16.5" x2="13" y2="16.5"/>' },
   pin:             { c: 'var(--amber)', p: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6a1 1 0 0 1 1-1h.5V3h-9v2H8a1 1 0 0 1 1 1v4.76Z" fill="currentColor" fill-opacity="0.2"/>' },
   comment:         { c: 'var(--blue)', p: '<path d="M20 11.5a7.5 7.5 0 0 1-10.7 6.8L4 20l1.7-4.8A7.5 7.5 0 1 1 20 11.5Z" fill="currentColor" fill-opacity="0.2"/><line x1="8.5" y1="10.5" x2="15.5" y2="10.5"/><line x1="8.5" y1="13.8" x2="13" y2="13.8"/>' },
   trophy:          { c: 'var(--amber)', p: '<path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" fill="currentColor" fill-opacity="0.2"/><path d="M7 6H4.5a1.5 1.5 0 0 0-1.5 1.5V8a3 3 0 0 0 3 3h1"/><path d="M17 6h2.5A1.5 1.5 0 0 1 21 7.5V8a3 3 0 0 1-3 3h-1"/><line x1="12" y1="14" x2="12" y2="18.5"/><path d="M8 20.5h8"/><path d="M9.5 18.5h5"/>' },
@@ -113,23 +114,21 @@ const ICON_DEFS = {
   edit:            { c: 'var(--muted)', p: '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4.5 1.5L5 15 16.5 3.5Z" fill="currentColor" fill-opacity="0.2"/>' },
   trash:           { c: 'var(--red)', p: '<polyline points="4 6.5 20 6.5"/><path d="M18.5 6.5l-1 13a2 2 0 0 1-2 1.8h-7a2 2 0 0 1-2-1.8l-1-13" fill="currentColor" fill-opacity="0.2"/><path d="M9.5 6.5V4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2.5"/>' },
   trend:           { c: 'var(--green)', p: '<polyline points="3 17 9 11 13 15 21 7"/><polyline points="16 7 21 7 21 12"/>' },
-  diag:            { c: 'var(--purple)', p: '<path d="M14 3.5H6.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h4.5" fill="currentColor" fill-opacity="0.2"/><polyline points="14 3.5 14 8 18.5 8"/><path d="M14 3.5 18.5 8v2"/><line x1="8" y1="11.5" x2="11.5" y2="11.5"/><line x1="8" y1="15" x2="10" y2="15"/><circle cx="15.5" cy="15.5" r="3.2" fill="currentColor" fill-opacity="0.2"/><line x1="18" y1="18" x2="20.5" y2="20.5"/>' },
-  skip_rank:       { c: 'var(--amber)', p: '<polygon points="5 5 14 12 5 19 5 5" fill="currentColor" fill-opacity="0.2"/><line x1="18.5" y1="5.5" x2="18.5" y2="18.5"/>' },
   clock:           { c: 'var(--blue)', p: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity="0.2"/><polyline points="12 7.5 12 12 15.5 14"/>' },
-  cross_context:   { c: 'var(--blue)', p: '<polygon points="12 3 3 8 12 13 21 8 12 3" fill="currentColor" fill-opacity="0.2"/><polyline points="3 13 12 18 21 13"/><polyline points="3 17.5 12 22.5 21 17.5"/>' },
-  asymmetry:       { c: 'var(--purple)', p: '<polyline points="7 8 3 12 7 16"/><line x1="3" y1="12" x2="21" y2="12"/><polyline points="17 8 21 12 17 16"/>' },
   scale:           { c: 'var(--blue)', p: '<rect x="3.5" y="4" width="17" height="16" rx="3" fill="currentColor" fill-opacity="0.2"/><path d="M7.5 11.5a5 5 0 0 1 9 0"/><line x1="12" y1="11.5" x2="14.2" y2="8.5"/>' },
   volume_bar:      { c: 'var(--green)', p: '<path d="M5 17.5V11"/><path d="M9.5 17.5V6.5"/><path d="M14.5 17.5V9.5"/><path d="M19 17.5V13"/><line x1="3" y1="19.5" x2="21" y2="19.5"/>' },
   search:          { c: 'var(--blue)', p: '<circle cx="10.8" cy="10.8" r="6.8" fill="currentColor" fill-opacity="0.2"/><line x1="16" y1="16" x2="20.5" y2="20.5"/>' },
   cloud:           { c: 'var(--blue)', p: '<path d="M6.8 18.5h10.7a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.7 8.8 4.2 4.2 0 0 0 6.8 18.5Z" fill="currentColor" fill-opacity="0.2"/>' },
   backup:          { c: 'var(--green)', p: '<path d="M5 4h11l3 3v12a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 19V5.5A1.5 1.5 0 0 1 5 4Z" fill="currentColor" fill-opacity="0.2"/><rect x="8" y="4" width="7" height="4.5" rx="0.5"/><rect x="7.5" y="13" width="9" height="7.5" rx="0.8"/>' },
   merge:           { c: 'var(--green)', p: '<circle cx="6.5" cy="6" r="2.2" fill="currentColor" fill-opacity="0.2"/><circle cx="17.5" cy="6" r="2.2" fill="currentColor" fill-opacity="0.2"/><circle cx="12" cy="18.5" r="2.2" fill="currentColor" fill-opacity="0.2"/><path d="M6.5 8.2v2.3a4 4 0 0 0 4 4h1.5v1.8"/><path d="M17.5 8.2v2.3a4 4 0 0 1-4 4H12"/>' },
-  display:         { c: 'var(--amber)', p: '<circle cx="12" cy="12" r="4" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="3" x2="12" y2="5.2"/><line x1="12" y1="18.8" x2="12" y2="21"/><line x1="3" y1="12" x2="5.2" y2="12"/><line x1="18.8" y1="12" x2="21" y2="12"/><line x1="5.6" y1="5.6" x2="7.2" y2="7.2"/><line x1="16.8" y1="16.8" x2="18.4" y2="18.4"/><line x1="18.4" y1="5.6" x2="16.8" y2="7.2"/><line x1="7.2" y1="16.8" x2="5.6" y2="18.4"/>' },
   device:          { c: 'var(--muted)', p: '<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.2" fill="currentColor" fill-opacity="0.2"/><line x1="10.5" y1="17.8" x2="13.5" y2="17.8"/>' },
   changelog:       { c: 'var(--muted)', p: '<rect x="4" y="3.5" width="16" height="17" rx="2" fill="currentColor" fill-opacity="0.2"/><line x1="8" y1="8.5" x2="16" y2="8.5"/><line x1="8" y1="12.5" x2="16" y2="12.5"/><line x1="8" y1="16.5" x2="13" y2="16.5"/>' },
   upload:          { c: 'var(--green)', p: '<path d="M12 16V4"/><polyline points="7 9 12 4 17 9"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
   download:        { c: 'var(--blue)', p: '<path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
-  warn:            { c: 'var(--amber)', p: '<path d="M10.3 3.9 2.2 17.8A2 2 0 0 0 3.9 20.8h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="9.5" x2="12" y2="13.8"/><circle cx="12" cy="17.1" r="1.05" fill="currentColor" stroke="none"/>' }
+  warn:            { c: 'var(--amber)', p: _WARN_ICON_P },
+  archive:         { c: 'var(--muted)', p: '<rect x="3" y="4" width="18" height="4.5" rx="1.2" fill="currentColor" fill-opacity="0.2"/><path d="M5 8.5v9.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5"/><line x1="9.5" y1="13" x2="14.5" y2="13"/>' },
+  refresh:         { c: 'var(--blue)', p: '<path d="M20 11a8 8 0 0 0-14.6-4.5L3.5 8.5"/><polyline points="3.5 4 3.5 8.5 8 8.5"/><path d="M4 13a8 8 0 0 0 14.6 4.5l1.9-2"/><polyline points="20.5 20 20.5 15.5 16 15.5"/>' },
+  history:         { c: 'var(--muted)', p: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><polyline points="3.5 4 3.5 8.5 8 8.5"/><polyline points="12 7.5 12 12 15 13.8"/>' }
 };
 
 function svgIcon(name, size = 15, color = null, extraCls = '') {
@@ -221,7 +220,27 @@ function phaseIcon(ph, size = 14) {
   const pm = PHASE_META[ph] || PHASE_META.main;
   return svgIcon(pm.iconKey, size, pm.color);
 }
-function isMainLikePhase(ph) { return ph === 'main' || ph === 'extras'; }
+function getEffectiveSetDisplayNum(sets, sIdx) {
+  if (!Array.isArray(sets) || sIdx < 0 || sIdx >= sets.length) return (sIdx || 0) + 1;
+  let eff = 0;
+  for (let i = 0; i <= sIdx; i++) {
+    if ((sets[i]?.st || 'E') !== 'W') eff++;
+  }
+  return eff || 1;
+}
+function getSetDisplayLabel(sets, sIdx) {
+  const s = Array.isArray(sets) ? sets[sIdx] : null;
+  const st = s?.st || 'E';
+  if (st === 'W') {
+    let wNum = 0;
+    for (let i = 0; i <= sIdx; i++) {
+      if ((sets[i]?.st || 'E') === 'W') wNum++;
+    }
+    return `Aproximación ${wNum || 1}`;
+  }
+  const num = getEffectiveSetDisplayNum(sets, sIdx);
+  return st === 'E' ? `Serie ${num}` : `Serie ${num} [${st}]`;
+}
 function isEffectiveWorkBlock(block, cfg = null, st = state) {
   const ph = getBlockPhase(block, st);
   if (ph === 'main' || ph === 'extras') return true;
@@ -521,10 +540,8 @@ function defaultSettings() {
     driveCsvId: '',
     driveJsonId: '',
     lastDriveSync: null,
-    lastWeeklyBackupWeek: '',
     lastWeeklyBackupTs: null,
-    lastBackupDate: '',
-    lastBackupTs: null
+    lastBackupDate: ''
   };
 }
 
@@ -1691,7 +1708,7 @@ function formatSetBrief(s, exCfg, opts = {}) {
   if (m.d) parts.push(`${fmtDec(s.d ?? 0)}${du}`);
   if (m.t) {
     if (exCfg?.uni && (s.tL || s.tR)) {
-      parts.push(`I:${formatTimeForInput(s.tL||s.t||'0:00')} / D:${formatTimeForInput(s.tR||s.t||'0:00')}`);
+      parts.push(`Izq ${formatTimeForInput(s.tL||s.t||'0:00')} / Der ${formatTimeForInput(s.tR||s.t||'0:00')}`);
     } else {
       parts.push(tDisp);
     }
@@ -1965,7 +1982,7 @@ function runOledConfirm() {
   if (cb) cb();
 }
 
-function openPromptModal({ title = 'Ingresar valor', icon = null, label = '', placeholder = '', defaultValue = '', inputType = 'text', inputMode = 'text', confirmLabel = 'Guardar ✓', cancelLabel = 'Cancelar', reopenAfter = null, onConfirm }) {
+function openPromptModal({ title = 'Ingresar valor', icon = null, label = '', placeholder = '', defaultValue = '', inputType = 'text', inputMode = 'text', confirmLabel = 'Guardar', cancelLabel = 'Cancelar', reopenAfter = null, onConfirm }) {
   _oledPromptCb = onConfirm;
   _oledPromptCancelCb = reopenAfter;
   const hasBack = document.getElementById('modalBg').classList.contains('open');
@@ -2135,7 +2152,7 @@ async function boot() {
   applyWakeLock();
   if (typeof restorePersistedTimer === 'function') restorePersistedTimer();
   renderAll();
-  if (recoveredFromBackup) showToast('Datos recuperados desde respaldo interno ✓', null, 4500);
+  if (recoveredFromBackup) showToast('Datos recuperados desde copia de seguridad interna ✓', null, 4500);
 
   // Register Service Worker if hosted over HTTPS / localhost
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

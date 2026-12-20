@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.2 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.21.3 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -102,7 +102,7 @@ function renderWorkoutView() {
 
   if (!blocks.length && Object.keys(state.workouts).length === 0) {
     html += `
-      <div class="card" style="border-color:rgba(16,185,129,.45);background:linear-gradient(180deg,var(--green-bg) 0%,var(--surface) 100%)">
+      <div class="card card-welcome">
         <div style="font-size:14px;font-weight:800;margin-bottom:8px;">FitNotes+ · Datos locales</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <label class="chip-btn green" style="cursor:pointer;padding:9px 12px">
@@ -130,8 +130,8 @@ function renderWorkoutView() {
             <div class="ds-actions" style="margin-top:0">
               <button class="chip-btn green" onclick="openLoadRoutineModal()">${svgIcon('routines', 14)} Rutinas</button>
               <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
-              ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>` : ''}
             </div>
+            ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<div class="ds-note-row"><button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button></div>` : ''}
           </div>
         `;
       }
@@ -175,8 +175,8 @@ function renderWorkoutView() {
           ${(!activeRts.length || archivedCnt > 0) ? `<button class="chip-btn green" onclick="openLoadRoutineModal()">${svgIcon('routines', 14)} Rutinas</button>` : ''}
           <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
           ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()">${svgIcon('pending_pull', 14)} Pendientes</button>` : ''}
-          ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>` : ''}
         </div>
+        ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<div class="ds-note-row"><button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button></div>` : ''}
       </div>
     `;
     container.innerHTML = html;
@@ -208,8 +208,8 @@ function renderWorkoutView() {
           <button class="chip-btn green" onclick="openSessionRoutinesMenu()">${svgIcon('routines', 14)} Rutinas</button>
           <button class="chip-btn blue" onclick="openAddExerciseModal('auto')">+ Ejercicio</button>
           ${findLastSessionWithPending(currentDate) ? `<button class="chip-btn blue" onclick="openPendingToExtrasModal()" title="Elegir ejercicios pendientes de días anteriores y mandarlos a Extras">${svgIcon('pending_pull', 14)} Pendientes</button>` : ''}
-          ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button>` : ''}
         </div>
+        ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<div class="ds-note-row"><button class="chip-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota</button></div>` : ''}
       </div>
     `;
   }
@@ -254,20 +254,20 @@ function openSessionRoutinesMenu() {
   const hasPastDays = Object.keys(state.workouts).some(d => d !== currentDate && (state.workouts[d] || []).length > 0);
   openModal('Rutinas de la sesión', `
     ${totalSets && hasUpdatableRt ? `
-      <button class="menu-sheet-btn" style="border-color:rgba(59,130,246,.45);color:var(--ink-blue)" onclick="closeModal();openUpdateTemplateModal();">
+      <button class="menu-sheet-btn" onclick="closeModal();openUpdateTemplateModal();">
         <span>↻ Actualizar rutina${linkedRt ? ` (${esc(linkedRt.name)})` : ' existente'}</span>
-        <span>›</span>
+        <span style="color:var(--muted)">›</span>
       </button>
     ` : ''}
     ${totalSets ? `
-      <button class="menu-sheet-btn" style="border-color:rgba(245,158,11,.45);color:var(--ink-amber)" onclick="closeModal();saveDayAsRoutine();">
+      <button class="menu-sheet-btn" onclick="closeModal();saveDayAsRoutine();">
         <span>${svgIcon('star', 15)} Guardar sesión como nueva rutina</span>
-        <span>›</span>
+        <span style="color:var(--muted)">›</span>
       </button>
     ` : ''}
-    <button class="menu-sheet-btn" style="border-color:rgba(16,185,129,.45);color:var(--ink-green)" onclick="closeModal();openLoadRoutineModal();">
+    <button class="menu-sheet-btn" onclick="closeModal();openLoadRoutineModal();">
       <span>${svgIcon('routines', 15)} Cargar otra rutina en este día</span>
-      <span>›</span>
+      <span style="color:var(--muted)">›</span>
     </button>
     ${hasPastDays ? `
       <button class="menu-sheet-btn" onclick="closeModal();openCopyDayModal();">
@@ -299,11 +299,11 @@ function renderPhaseSection(pKey, indices, blocks) {
         <button class="phase-head-btn" onclick="togglePhaseCollapse('${pKey}', ${isCol ? 'true' : 'false'})">
           <span>${isCol ? '▸' : '▾'}</span>
           ${phaseIcon(pKey, 15)}<span>${pm.label}</span>
-          <span class="phase-badge" style="color:${allSecDone ? 'var(--green)' : 'var(--muted)'}">${indices.length ? `${dn}/${tot}${allSecDone ? ' ✓' : ''}` : '0'}</span>
+          <span class="phase-badge" style="color:${allSecDone ? 'var(--ink-green)' : 'var(--muted)'}">${indices.length ? `${dn}/${tot}${allSecDone ? ' ✓' : ''}` : '0'}</span>
         </button>
         ${hasPendingHandsFree ? `
           <div style="display:flex;gap:5px;align-items:center" class="lock-guard">
-            <button class="phase-add-btn" style="color:var(--ink-green);border-color:rgba(16,185,129,.45)" onclick="startPhaseHandsFreeSequence('${pKey}', true)" title="Correr ejercicios con temporizador pendientes de esta sección">▶ Temporizador</button>
+            <button class="phase-add-btn accent-green" onclick="startPhaseHandsFreeSequence('${pKey}', true)" title="Correr ejercicios con temporizador pendientes de esta sección">▶ Temporizador</button>
           </div>
         ` : ''}
       </div>
@@ -509,18 +509,24 @@ function openCardActionsModal(bIdx) {
   const ph = getBlockPhase(block);
   const pm = PHASE_META[ph];
   const cfg = state.exercises[block.ex] || { type: 'wr' };
-  const m = getExMetrics(cfg);
+  const allDone = block.sets.length > 0 && block.sets.every(s => s.done);
   openModal(`⋮ ${block.ex}`, `
     ${inSS ? `
       <button class="menu-sheet-btn" onclick="closeModal();addSetToBlock(${bIdx});">
         <span>+ 1 serie solo a este ejercicio</span>
-        <span style="color:var(--blue)">+</span>
+        <span style="color:var(--ink-blue)">+</span>
       </button>
     ` : ''}
     ${isEffectiveWorkBlock(block, cfg) ? `
       <button class="menu-sheet-btn" onclick="closeModal();addWarmupSetsToBlock(${bIdx});">
         <span>+ Aproximación (1 serie W al inicio)</span>
-        <span style="color:var(--amber)">+</span>
+        <span style="color:var(--ink-amber)">+</span>
+      </button>
+    ` : ''}
+    ${!allDone ? `
+      <button class="menu-sheet-btn" onclick="closeModal();toggleInlineCardPanel('skip',${bIdx});">
+        <span>${svgIcon('tag', 15)} ${block.skipReason ? 'Cambiar motivo pendiente' : 'Motivo pendiente'}</span>
+        <span style="color:var(--muted)">›</span>
       </button>
     ` : ''}
     <button class="menu-sheet-btn" onclick="openSmartSwapModal(${bIdx})">
@@ -563,9 +569,9 @@ function openExerciseNoteModal(exName) {
   openModal(`Ajuste · ${exName}`, `
     <form onsubmit="event.preventDefault();saveExerciseNote(${jsArg(exName)}, document.getElementById('exQuickNoteIn').value);">
       <input type="text" id="exQuickNoteIn" enterkeyhint="done" style="width:100%" value="${esc(cfg.note || '')}" placeholder="Ej: Banco 30°, asiento en 5, polea altura 13" />
-      <div id="exQuickNoteActions" style="display:flex;gap:8px;margin-top:12px">
-        ${cfg.note ? `<button type="button" class="chip-btn red" onclick="saveExerciseNote(${jsArg(exName)}, '')">Borrar</button>` : ''}
-        <button type="submit" class="chip-btn green" style="flex:1;justify-content:center;padding:10px">Guardar ajuste ✓</button>
+      <div id="exQuickNoteActions" class="modal-foot">
+        ${cfg.note ? `<button type="button" class="chip-btn red" onclick="saveExerciseNote(${jsArg(exName)}, '')">Borrar</button>` : `<button type="button" class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
+        <button type="submit" class="chip-btn green" style="flex:2;justify-content:center;padding:10px">Guardar ajuste</button>
       </div>
     </form>
   `, { icon: 'pin' });
@@ -658,7 +664,7 @@ function openSupersetGroupMenu(ssKey) {
   const ph = getBlockPhase(blocks[idxs[0]]);
   openModal(`Superserie ${ssKey}`, `
     <div style="margin-bottom:10px">
-      <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:5px">Integrantes y orden (${idxs.length})</div>
+      <div class="sec-sub-hdr" style="margin-top:0">Integrantes y orden</div>
       ${idxs.map((bIdx, pos) => `
         <div class="list-item ss-ord-item" data-sspos="${pos}" style="border-left:3px solid ${col};padding:8px 10px;gap:8px">
           <div style="min-width:0;flex:1">
@@ -670,9 +676,9 @@ function openSupersetGroupMenu(ssKey) {
       `).join('')}
     </div>
     ${renderInlinePhaseChips(ph, 'ss', ssKey)}
-    <button class="menu-sheet-btn" style="border-color:rgba(16,185,129,.45);color:var(--ink-green)" onclick="openSupersetAddMemberModal(${jsArg(ssKey)})">
+    <button class="menu-sheet-btn" onclick="openSupersetAddMemberModal(${jsArg(ssKey)})">
       <span>+ Sumar ejercicio (del catálogo o del día)</span>
-      <span>›</span>
+      <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="dissolveSuperset(${jsArg(ssKey)})">
       <span>${svgIcon('unlink', 15)} Desarmar superserie (dejar sueltos)</span>
@@ -692,7 +698,7 @@ function openSupersetAddMemberModal(ssKey) {
   openModal(`+ Sumar a Superserie ${ssKey}`, `
     ${looseToday.length ? `
       <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:10px">
-        <div style="font-weight:700;font-size:12px;margin-bottom:6px">Ejercicios ya cargados hoy</div>
+        <div class="sec-sub-hdr" style="margin-top:0">Ejercicios ya cargados hoy</div>
         <div style="max-height:150px;overflow-y:auto">
           ${looseToday.map(({ b, i }) => `
             <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 2px;border-bottom:1px solid var(--line-hair)">
@@ -703,7 +709,7 @@ function openSupersetAddMemberModal(ssKey) {
         </div>
       </div>
     ` : ''}
-    <div style="font-weight:700;font-size:12px;margin-bottom:6px">O elegir directo desde tu catálogo</div>
+    <div class="sec-sub-hdr" style="margin-top:0">O elegir directo desde tu catálogo</div>
     <input type="text" id="ssAddCatSearch" style="width:100%;margin-bottom:8px" placeholder="Buscar ejercicio del catálogo..." oninput="debounceFn('ssCat', renderSupersetCatalogList, 200)" />
     <div id="ssAddCatList" style="max-height:34dvh;overflow-y:auto"></div>
   `, { key: `ssAdd_${ssKey}`, reopen: () => openSupersetAddMemberModal(ssKey) });
@@ -724,7 +730,7 @@ function renderSupersetCatalogList() {
         <div style="font-weight:700;font-size:12.5px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
         <div style="font-size:11.5px;color:var(--muted)">${esc(e.cat)} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest, 90))}</div>
       </div>
-      <button class="chip-btn green" style="padding:4px 9px;font-size:11px" onclick="addCatalogExToSuperset(${jsArg(e.name)},${jsArg(ssKey)})">+ Sumar</button>
+      <button class="chip-btn blue" style="padding:4px 9px;font-size:11px" onclick="addCatalogExToSuperset(${jsArg(e.name)},${jsArg(ssKey)})">+ Sumar</button>
     </div>
   `).join('') || '<div class="empty-state">Sin coincidencias</div>';
 }
@@ -855,7 +861,7 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
         <span class="unit-lbl">reps</span>
       `);
     }
-    if (s.p) rowParts.push(`<span class="mini-tag" style="color:var(--amber)">+${s.p}p</span>`);
+    if (s.p) rowParts.push(`<span class="mini-tag" style="color:var(--ink-amber)">+${s.p}p</span>`);
   } else {
     if (m.w) {
       rowParts.push(`
@@ -890,7 +896,7 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
           <span class="unit-lbl">reps</span>
         `);
       }
-      if (s.p) rowParts.push(`<span class="mini-tag" style="color:var(--amber)">+${s.p}p</span>`);
+      if (s.p) rowParts.push(`<span class="mini-tag" style="color:var(--ink-amber)">+${s.p}p</span>`);
     }
   }
 
@@ -982,7 +988,7 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
 
   return `
     <div class="set-row ${showRir ? '' : 'no-rir'} ${s.done ? 'done' : ''} ${st === 'W' ? 'warmup' : ''}" data-bidx="${bIdx}" data-sidx="${sIdx}">
-      <button class="stype-btn ${st}" onclick="cycleSetType(${bIdx},${sIdx})" title="${SET_TYPE_INFO[st].label}">${st === 'E' ? (sIdx + 1) : st}</button>
+      <button class="stype-btn ${st}" onclick="cycleSetType(${bIdx},${sIdx})" title="${SET_TYPE_INFO[st].label}">${st === 'E' ? getEffectiveSetDisplayNum(block.sets, sIdx) : st}</button>
       <div class="set-main">
         ${opts.showExLabel ? `<div class="ss-ex-mini"><span class="cat-dot" style="background:${getCatColor(cfg.cat)}"></span><span>${esc(block.ex)}</span></div>` : ''}
         <div class="set-inputs">${rowParts.join('')}</div>
@@ -1011,7 +1017,7 @@ function renderExHistoryFooterHtml(exName, cfg, blockPhase = 'main') {
   if (minimal) {
     return `
       <button class="ex-hist-foot ex-hist-btn" onclick="openExerciseHistoryModal(${jsArg(exName)})" title="Ver historial y progreso">
-        <span class="ex-hist-min">${svgIcon('trend', 13)}<span>Historial</span></span>
+        <span class="ex-hist-min">${svgIcon('history', 13)}<span>Historial</span></span>
         <span class="ex-hist-chev">›</span>
       </button>
     `;
@@ -1101,7 +1107,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
         <div class="ex-collapsed-wrap">
           <button class="ex-collapsed-bar" onclick="toggleSupersetCollapse(${jsArg(ssKey)})" title="Tocá para desplegar">
             <div class="ex-collapsed-left">
-              ${allDone ? '<span style="color:var(--green);font-weight:900">✓</span>' : '<span class="ex-chev">▸</span>'}
+              ${allDone ? '<span style="color:var(--ink-green);font-weight:900">✓</span>' : '<span class="ex-chev">▸</span>'}
               <span class="mini-tag ss-tag" style="--ss-color:${col}">SS-${esc(ssKey)}</span>
               <span class="ex-collapsed-title">${esc(titleNames)}</span>
             </div>
@@ -1132,7 +1138,6 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
   const membersHeaderHtml = members.map(m => {
     const mDone = m.block.sets.filter(s => s.done).length;
     const mAllDone = m.block.sets.length > 0 && mDone === m.block.sets.length;
-    const mHf = isExerciseHandsFree(m.cfg);
     const mSkip = (!mAllDone && m.block.skipReason) ? getSkipReasonMeta(m.block.skipReason) : null;
     const mSkipPanel = (_inlineCardPanel && _inlineCardPanel.kind === 'skip' && _inlineCardPanel.bIdx === m.bIdx) ? renderInlineCardPanelHtml(m.bIdx) : '';
     return `
@@ -1140,9 +1145,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
         <div class="ss-member-row">
           <span class="cat-dot" style="background:${getCatColor(m.cfg.cat)}"></span>
           <span class="ss-member-name">${esc(m.block.ex)}</span>
-          ${(mHf && blockPhase !== 'cooldown') ? `<span class="mini-tag auto-tag" style="padding:1px 5px;font-size:10px">${svgIcon('bolt', 11)} Temporizador</span>` : ''}
           <span class="ss-member-cnt">${mDone}/${m.block.sets.length}</span>
-          ${(!mAllDone && !mSkip) ? `<button class="ss-member-menu-btn lock-guard" onclick="toggleInlineCardPanel('skip',${m.bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
           <button class="ss-member-menu-btn lock-guard" onclick="openCardActionsModal(${m.bIdx})" title="Opciones de ${esc(m.block.ex)}">⋮</button>
         </div>
         ${m.cfg.note ? `<button class="ex-note-bar ex-note-btn ss-member-note lock-guard" onclick="openExerciseNoteModal(${jsArg(m.block.ex)})" title="Tocá para editar ajuste">${svgIcon('pin', 12)}<span>${esc(m.cfg.note)}</span></button>` : ''}
@@ -1243,7 +1246,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
         <div class="ex-collapsed-wrap">
           <button class="ex-collapsed-bar" onclick="toggleBlockCollapse(${bIdx})" title="Tocá para desplegar">
             <div class="ex-collapsed-left">
-              ${allDone ? '<span style="color:var(--green);font-weight:900">✓</span>' : '<span class="ex-chev">▸</span>'}
+              ${allDone ? '<span style="color:var(--ink-green);font-weight:900">✓</span>' : '<span class="ex-chev">▸</span>'}
               <span class="cat-dot" style="background:${color}"></span>
               <span class="ex-collapsed-title">${esc(block.ex)}</span>
               ${hasPrInBlock ? `<span class="pr-badge">${svgIcon('trophy', 11)} PR</span>` : ''}
@@ -1287,7 +1290,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
       sportTurnHtml = `
         <div class="sport-turn-bar running lock-guard">
           <button style="display:flex;align-items:center;gap:6px;text-align:left" onclick="openEditSportTimesModal(${bIdx})">
-            <span style="display:inline-flex;align-items:center;gap:4px;color:var(--green);font-weight:800;font-variant-numeric:tabular-nums">${svgIcon('stopwatch', 13, 'var(--green)')}<strong id="sportClock_${bIdx}">${cTxt}</strong></span>
+            <span style="display:inline-flex;align-items:center;gap:4px;color:var(--ink-green);font-weight:800;font-variant-numeric:tabular-nums">${svgIcon('clock', 13, 'var(--ink-green)')}<strong id="sportClock_${bIdx}">${cTxt}</strong></span>
             <span style="color:var(--muted);font-size:11px">Inicio ${formatClockHHMM(block.startTs)}</span>
           </button>
           <button class="sb-btn finish" onclick="finishSportTurn(${bIdx})">⏹ Finalizar</button>
@@ -1324,10 +1327,9 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
               ${ssMeta ? `<button class="mini-tag ss-tag lock-guard" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">${svgIcon('link', 11, ssMeta.color)} ${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>` : ''}
               <span class="mini-tag">${esc(cfg.cat)}</span>
               ${!hideRestInSS ? `<button class="mini-tag rest-tag lock-guard" onclick="toggleInlineCardPanel('rest',${bIdx})" title="Descanso solo hoy">${svgIcon('stopwatch', 11)} ${formatSec(blockRest)}</button>` : ''}
-              ${(isAuto && blockPhase !== 'cooldown') ? `<span class="mini-tag auto-tag" title="Encadena series y descansos solos en Modo entrenamiento">${svgIcon('bolt', 11)} Temporizador</span>` : ''}
               ${bwMode === 'weighted' ? `<span class="mini-tag bw">Lastre · ${fmtDec(bwKg)}kg</span>` : ''}
               ${bwMode === 'assisted' ? `<span class="mini-tag bw">Asistido · ${fmtDec(bwKg)}kg</span>` : ''}
-              ${cfg.uni ? `<span class="mini-tag uni">I/D</span>` : ''}
+              ${cfg.uni ? `<span class="mini-tag uni">Izq/Der</span>` : ''}
               ${cfg.repRange ? `<span class="mini-tag">Meta ${esc(cfg.repRange)}</span>` : ''}
               ${!allDone && skipMeta ? renderSkipTagHtml(skipMeta, { onclick: `toggleInlineCardPanel('skip',${bIdx})` }) : ''}
             </div>
@@ -1347,7 +1349,6 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
           <button class="add-set-btn" onclick="addSetToBlock(${bIdx})">+ Serie</button>
         </div>
         <div class="ex-foot-right">
-          ${!allDone && !skipMeta ? `<button class="sm-link lock-guard" onclick="toggleInlineCardPanel('skip',${bIdx})" title="Motivo pendiente">${svgIcon('tag', 13)}</button>` : ''}
           ${(m.t && blockPhase !== 'cooldown') ? `<button class="chip-btn green lock-guard" style="padding:5px 8px;font-size:11px" onclick="startExerciseTimer(${bIdx}, {openTrainingMode: ${isAuto ? 'true' : 'false'}})">▶ Temporizador</button>` : ''}
           ${(!hideRestInSS && blockRest > 0) ? `<button class="sm-link lock-guard" onclick="startRestTimer(${blockRest},${jsArg(block.ex)},${bIdx},false)">${svgIcon('stopwatch', 13)} Descanso</button>` : ''}
         </div>
