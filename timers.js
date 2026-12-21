@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.3 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.21.4 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -115,10 +115,19 @@ function oledAdjustSet(bIdx, sIdx, field, delta) {
   const blk = (state.workouts[currentDate] || [])[bIdx];
   const s = blk?.sets?.[sIdx];
   if (!s) return;
+  const cfg = state.exercises[blk.ex] || { type: 'wr' };
   if (field === 'w') {
     s.w = Math.max(0, Math.round(((Number(s.w) || 0) + delta) * 100) / 100);
   } else if (field === 'r') {
-    s.r = Math.max(0, (parseInt(s.r, 10) || 0) + delta);
+    if (cfg.uni) {
+      const baseL = s.rL != null ? parseInt(s.rL, 10) : (parseInt(s.r, 10) || 0);
+      const baseR = s.rR != null ? parseInt(s.rR, 10) : (parseInt(s.r, 10) || 0);
+      s.rL = Math.max(0, baseL + delta);
+      s.rR = Math.max(0, baseR + delta);
+      s.r = Math.round((s.rL + s.rR) / 2);
+    } else {
+      s.r = Math.max(0, (parseInt(s.r, 10) || 0) + delta);
+    }
   }
   if (s.done) recalculateExercisePRs(blk.ex);
   markDayUpdated(currentDate, bIdx);
@@ -383,8 +392,8 @@ function onOledSleepActionBtn() {
 
 function buildOledContextNote(blk, setObj, cfg) {
   const parts = [];
-  if (cfg?.note) parts.push(`📌 ${cfg.note}`);
-  if (setObj?.com) parts.push(`💬 ${setObj.com}`);
+  if (cfg?.note) parts.push(cfg.note);
+  if (setObj?.com) parts.push(setObj.com);
   return parts.join(' · ');
 }
 
@@ -489,7 +498,7 @@ function updateOledSleepDisplay() {
 
     if (timer.mode === 'prep') {
       el.classList.add('hf-prep');
-      st.textContent = `Preparate${timer.isUniTimer ? ' · Izq' : ''}${pauseTag}`;
+      st.textContent = `Preparate${timer.isUniTimer ? ' · izq' : ''}${pauseTag}`;
       nxt.textContent = `${timer.exerciseName || ''} · ${roundLbl}${seqBadge}`;
     } else if (timer.mode === 'seq_gap') {
       el.classList.add('hf-rest');
@@ -497,7 +506,7 @@ function updateOledSleepDisplay() {
       nxt.textContent = `Sigue: ${timer.exerciseName || ''} · ${roundLbl}${seqBadge}`;
     } else if (timer.mode === 'switch_side') {
       el.classList.add('hf-switch');
-      st.textContent = `Cambiá de lado · Der${pauseTag}`;
+      st.textContent = `Cambiá de lado · der${pauseTag}`;
       nxt.textContent = `${timer.exerciseName || ''} · ${roundLbl}${seqBadge}`;
     } else {
       el.classList.add('hf-work');
@@ -796,7 +805,7 @@ function finishTimedExerciseSet() {
     if (isEffectiveWorkBlock(blk, _blkCfg) && !isW) {
       recalculateExercisePRs(blk.ex);
     }
-    if (blk.sets.every(x => x.done)) blk._expanded = false;
+    if (blk.sets.every(x => x.done)) { blk._expanded = false; delete blk.skipReason; }
     checkAutoCollapsePhase(dt, ph);
     if (!isLastInSupersetRound(dayBlocks, bIdx, sIdx)) shouldChainRest = false;
     markDayUpdated(dt, bIdx);
@@ -1036,10 +1045,10 @@ function tickTimer() {
     else if (timer.mode === 'switch_side') barCard.classList.add('switch-mode');
     clk.textContent = formatSec(ceilRem);
     title.innerHTML = timer.mode === 'switch_side'
-      ? `⇄ Cambiá de lado (Der)...${esc(pauseTag)}`
+      ? `⇄ Cambiá de lado (der)...${esc(pauseTag)}`
       : (timer.mode === 'seq_gap'
           ? `${svgIcon('stopwatch', 13, 'var(--blue)')} Descanso · sigue ${timer.seqPos + 1}/${timer.seqQueue.length}${esc(pauseTag)}`
-          : `${svgIcon('hourglass', 13)} Preparate${timer.isUniTimer ? ' (Izq)' : ''}...${esc(pauseTag)}`);
+          : `${svgIcon('hourglass', 13)} Preparate${timer.isUniTimer ? ' (izq)' : ''}...${esc(pauseTag)}`);
     const blkBar = (state.workouts[timer.date || currentDate] || [])[timer.blockIdx];
     sub.textContent = `${timer.exerciseName} · ${blkBar ? getSetDisplayLabel(blkBar.sets, timer.setIdx ?? 0) : `Serie ${(timer.setIdx ?? 0) + 1}`}`;
     bar.style.width = (timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100) + '%';
@@ -1065,7 +1074,7 @@ function tickTimer() {
     sub.textContent = timer.exerciseName;
     bar.style.width = (timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100) + '%';
     goBtn.className = 'rb-btn go';
-    goBtn.textContent = (timer.mode === 'exercise' && timer.isUniTimer) ? '⇄ Pasar a Der' : 'Terminar';
+    goBtn.textContent = (timer.mode === 'exercise' && timer.isUniTimer) ? '⇄ Pasar a der' : 'Terminar';
     goBtn.onclick = () => {
       if (timer.mode === 'exercise' && timer.isUniTimer) beginSwitchSidePrep();
       else finishTimedExerciseSet();
@@ -1504,7 +1513,7 @@ function renderFinishSessionModal() {
         ` : ''}
       </div>
     ` : ''}
-    <div style="display:flex;gap:8px">
+    <div class="modal-foot">
       <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Seguir entrenando</button>
       <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="commitFinishSessionModal()">Finalizar sesión</button>
     </div>
@@ -1544,6 +1553,7 @@ function finalizeSessionNow(iso) {
   const dm = ensureDayMeta(iso);
   if (!dm.sessionStartTs) dm.sessionStartTs = Date.now();
   dm.sessionEndTs = Date.now();
+  dm.updatedAt = Date.now();
   if (timer.mode === 'rest') stopTimer();
   invalidatePrevCache();
   persistState();
@@ -1566,7 +1576,7 @@ function buildActivityExtraLinesHtml(iso, extraCls = '') {
     rows.push(`<div class="dh-act-row ${extraCls}"><span><strong>Natación</strong>${parts.length ? ` · ${esc(parts.join(' · '))}` : ''}</span></div>`);
   }
   if (act.climbMin > 0) {
-    rows.push(`<div class="dh-act-row ${extraCls}"><span><strong>Escalada</strong> · ${esc(formatDurationReadable(act.climbMin))}</span></div>`);
+    rows.push(`<div class="dh-act-row ${extraCls}"><span><strong>Boulder</strong> · ${esc(formatDurationReadable(act.climbMin))}</span></div>`);
   }
   return rows.join('');
 }
@@ -1613,7 +1623,7 @@ function renderDayTopSummaryHtml(iso = currentDate) {
     } else if (dm.sessionStartTs) {
       gymTxt = `Gym · Inicio ${formatClockHHMM(dm.sessionStartTs)}`;
     } else {
-      gymTxt = isLocked ? 'Gym · Sin horario' : 'Cargar horario de Gym';
+      gymTxt = isLocked ? 'Gym · Sin horario' : 'Cargar horario de gym';
     }
     const leftHtml = isLocked
       ? `<span class="dh-gym-val"><span>${esc(gymTxt)}</span></span>`
@@ -1625,7 +1635,7 @@ function renderDayTopSummaryHtml(iso = currentDate) {
     actRows.push(`<span class="dh-act-val"><span><strong>Natación</strong>${parts.length ? ` · ${esc(parts.join(' · '))}` : ''}</span></span>`);
   }
   if (act.climbMin > 0) {
-    actRows.push(`<span class="dh-act-val"><span><strong>Escalada</strong> · ${esc(formatDurationReadable(act.climbMin))}</span></span>`);
+    actRows.push(`<span class="dh-act-val"><span><strong>Boulder</strong> · ${esc(formatDurationReadable(act.climbMin))}</span></span>`);
   }
   if (!actRows.length) {
     actRows.push(`<span class="dh-gym-val"><span>Sin horario</span></span>`);
@@ -1743,14 +1753,23 @@ function renderSessionBar() {
   }
 
   if (isPast) {
+    const pastNoteTxt = String(dm.note || '').trim();
+    const pastNoteHtml = pastNoteTxt
+      ? (isLocked
+          ? `<div class="dh-note-line sb-note-row"><span>${esc(pastNoteTxt)}</span></div>`
+          : `<button class="dh-note-btn sb-note-row" onclick="openDayNoteModal('${iso}')" title="Tocá para editar nota"><span>${esc(pastNoteTxt)}</span></button>`)
+      : '';
     slot.innerHTML = `
-      <div class="session-bar ${isLocked ? 'locked' : 'done'}">
-        <div class="sb-left">
-          <span class="sb-meta">${isLocked ? 'Día pasado bloqueado' : 'Día pasado abierto para editar'}</span>
+      <div class="session-bar ${isLocked ? 'locked' : 'done'}" style="flex-direction:column;align-items:stretch">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+          <div class="sb-left">
+            <span class="sb-meta">${isLocked ? 'Día pasado bloqueado' : 'Día pasado abierto para editar'}</span>
+          </div>
+          <div class="sb-actions">
+            <button class="sb-btn ${isLocked ? '' : 'unlock'} lock-icon-btn" onclick="togglePastDateUnlock()" title="${isLocked ? 'Bloqueado · Tocá para editar' : 'Abierto · Tocá para bloquear'}" aria-label="${isLocked ? 'Desbloquear día' : 'Bloquear día'}">${svgIcon(isLocked ? 'lock' : 'unlock', 15)}</button>
+          </div>
         </div>
-        <div class="sb-actions">
-          <button class="sb-btn ${isLocked ? '' : 'unlock'} lock-icon-btn" onclick="togglePastDateUnlock()" title="${isLocked ? 'Bloqueado · Tocá para editar' : 'Abierto · Tocá para bloquear'}" aria-label="${isLocked ? 'Desbloquear día' : 'Bloquear día'}">${svgIcon(isLocked ? 'lock' : 'unlock', 15)}</button>
-        </div>
+        ${pastNoteHtml}
       </div>
     `;
     return;
@@ -1780,17 +1799,24 @@ function renderSessionBar() {
   ` : '';
 
   if (!dm.sessionStartTs) {
+    const isFuture = iso > todayISO();
+    if (isFuture && !rtRowHtml && !extraActHtml && !progHtml && !noteRowHtml) {
+      slot.innerHTML = '';
+      return;
+    }
     slot.innerHTML = `
       <div class="session-bar" style="flex-direction:column;align-items:stretch">
         ${rtRowHtml}
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-          <div class="sb-left">
-            <span class="sb-meta">Sesión sin iniciar</span>
+        ${!isFuture ? `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+            <div class="sb-left">
+              <span class="sb-meta">Sesión sin iniciar</span>
+            </div>
+            <div class="sb-actions">
+              <button class="sb-btn start" onclick="startSessionExplicit('${iso}')">▶ Empezar sesión</button>
+            </div>
           </div>
-          <div class="sb-actions">
-            <button class="sb-btn start" onclick="startSessionExplicit('${iso}')">▶ Empezar sesión</button>
-          </div>
-        </div>
+        ` : ''}
         ${extraActHtml}
         ${progHtml}
         ${noteRowHtml}

@@ -289,7 +289,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; letter-spacing: -.3px; }
 .brand-badge {
   background: var(--green-bg); color: var(--green); border: 1px solid rgba(16,185,129,.35);
-  font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 700; padding: 2px 6px; border-radius: 999px;
 }
 .sync-pill {
   display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted);
@@ -337,8 +337,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 10px 12px; margin-bottom: 10px;
 }
-.ds-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-.ds-note-row { display: flex; margin-top: 6px; }
 .chip-btn {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 6px 10px; border-radius: 9px; font-size: 12px; font-weight: 600;
@@ -451,8 +449,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   color: var(--muted); border: 1px solid var(--border); font-weight: 600;
 }
 .mini-tag.bw { color: var(--ink-blue); border-color: rgba(59,130,246,.35); }
-.mini-tag.uni { color: var(--ink-purple); border-color: rgba(168,85,247,.35); }
-.mini-tag.rest-tag { color: var(--ink-amber); border-color: rgba(245,158,11,.35); cursor: pointer; }
 
 .ex-tools { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .ex-tbtn {
@@ -506,7 +502,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 }
 .num-in.sm { width: 48px; }
 .num-in.time-in { width: 76px; }
-.unit-lbl { font-size: 11px; color: var(--dim); font-weight: 600; }
+.unit-lbl { font-size: 11.5px; color: var(--dim); font-weight: 600; }
 
 .set-sub {
   grid-column: 2 / -1;
@@ -526,7 +522,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 }
 
 .rir-select {
-  height: 34px; padding: 0 4px; font-size: 11px; font-weight: 700;
+  height: 34px; padding: 0 4px; font-size: 11.5px; font-weight: 700;
   border-radius: 8px; background: var(--surface2); border: 1px solid var(--border);
   color: var(--muted); width: 52px; text-align: center;
 }
@@ -679,7 +675,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 
 .prog-up {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 18px; height: 18px; border-radius: 50%; font-size: 11px; font-weight: 900;
+  width: 18px; height: 18px; border-radius: 50%; font-size: 11.5px; font-weight: 900;
   background: var(--green-bg); color: var(--green); border: 1px solid rgba(16,185,129,.45);
   flex-shrink: 0;
 }
@@ -1305,7 +1301,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   text-transform: uppercase; letter-spacing: .35px; margin-bottom: 4px;
 }
 .dh-sec-lbl.miss { color: var(--ink-red); }
-.dh-sec-lbl.pr { color: var(--ink-amber); }
+.dh-sec-lbl.pr { color: var(--ink-amber); text-transform: none; }
 .dh-miss-list, .dh-pr-list {
   display: flex; flex-direction: column; gap: 3px;
 }
@@ -1406,7 +1402,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   min-width: 0; flex: 1; text-align: left;
 }
 .sec-sub-hdr {
-  font-size: 11px; font-weight: 800; color: var(--muted);
+  font-size: 11.5px; font-weight: 800; color: var(--muted);
   text-transform: uppercase; letter-spacing: .35px;
   margin: 10px 0 6px;
 }
@@ -1435,7 +1431,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   list-style: none; display: flex; align-items: center; justify-content: space-between;
 }
 .extra-metrics-det > summary::-webkit-details-marker { display: none; }
-.extra-metrics-det > summary::after { content: '▾'; font-size: 11px; }
+.extra-metrics-det > summary::after { content: '▾'; font-size: 11.5px; }
 .extra-metrics-det[open] > summary::after { content: '▴'; }
 
 .arch-details {
@@ -1483,3 +1479,41 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .modal-foot { display: flex; gap: 8px; margin-top: 12px; }
 .modal-foot-sep { padding-top: 10px; border-top: 1px solid var(--border); }
 #driveStatusBox.is-error { color: var(--ink-red) !important; border-color: rgba(239,68,68,.5) !important; }
+
+/* ==================== v2.21.4 Unified Inputs, Session Footer & Modal Polish ==================== */
+.ds-foot-bar { display: flex; gap: 8px; margin-top: 8px; }
+.ds-foot-btn { flex: 1; justify-content: center; padding: 9px 10px; }
+.menu-sheet-sep { height: 1px; background: var(--line-hair); margin: 8px 0; }
+.modal-ex-meta {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 12px; color: var(--muted);
+  margin: -4px 0 10px; padding: 0 2px; line-height: 1.35;
+}
+.inline-pop-foot { margin: 0 10px 8px; }
+.rest-foot-btn { color: var(--ink-amber); }
+.add-ex-phase-strip { display: flex; flex-wrap: wrap; gap: 5px; }
+
+.unit-in-wrap {
+  display: inline-flex; align-items: center;
+  background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 0 8px 0 2px; height: 34px; width: 88px; flex-shrink: 0;
+}
+.unit-in-wrap:focus-within { border-color: var(--blue); }
+.unit-in-wrap input {
+  width: 100%; min-width: 0; height: 100%; padding: 0 4px 0 6px;
+  border: none !important; background: transparent !important;
+  text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--text);
+}
+.unit-in-wrap input:focus { outline: none; }
+.unit-in-sfx {
+  font-size: 11.5px; font-weight: 700; color: var(--dim);
+  white-space: nowrap; flex-shrink: 0; pointer-events: none;
+}
+.unit-in-wrap.compact { height: 28px; width: 72px; padding: 0 7px 0 2px; }
+.unit-in-wrap.prompt-unit-wrap { width: 100%; height: 42px; padding: 0 12px 0 4px; }
+.unit-in-wrap.prompt-unit-wrap input { text-align: left; font-size: 14px; padding-left: 8px; }
+
+.list-item.sel-blue { border-color: var(--blue); background: var(--blue-bg); }
+.list-item.sel-green { border-color: var(--green); background: var(--green-bg); }
+.cat-dot-pend { background: rgba(245,158,11,.7); }
+.mini-tag.tag-warn { color: var(--ink-amber); border-color: var(--amber); }

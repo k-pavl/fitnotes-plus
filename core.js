@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.3 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.21.4 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -75,9 +75,9 @@ const SET_TYPES = ['W','E','D','M','F'];
 const SET_TYPE_INFO = {
   W: { label: 'Aproximación', short: 'W', desc: 'Series livianas para entrar en calor. Se excluyen de Músculos y récords.' },
   E: { label: 'Efectiva', short: 'E', desc: 'Series principales de trabajo (en pantalla se numeran 1, 2, 3...).' },
-  D: { label: 'Drop Set', short: 'D', desc: 'Al terminar, bajás peso de inmediato y seguís sin descansar.' },
+  D: { label: 'Drop set', short: 'D', desc: 'Al terminar, bajás peso de inmediato y seguís sin descansar.' },
   M: { label: 'Myo-rep', short: 'M', desc: 'Serie exigente seguida de mini-series cortas con 10–15 s de pausa.' },
-  F: { label: 'Al Fallo', short: 'F', desc: 'Serie llevada hasta no poder completar otra repetición con buena técnica.' }
+  F: { label: 'Al fallo', short: 'F', desc: 'Serie llevada hasta no poder completar otra repetición con buena técnica.' }
 };
 /* -------------------- Duotone Semantic SVG Icon Registry (v2.15) -------------------- */
 const _WARN_ICON_P = '<path d="M10.3 3.9 2.2 17.8A2 2 0 0 0 3.9 20.8h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="9.5" x2="12" y2="13.8"/><circle cx="12" cy="17.1" r="1.05" fill="currentColor" stroke="none"/>';
@@ -1478,7 +1478,7 @@ function getBlockPhase(block, st = state) {
   const cats = (st && Array.isArray(st.categories) && st.categories.length) ? st.categories : defaultCategories();
   const catObj = cfg ? cats.find(c => c.name === cfg.cat) : null;
   if (catObj && catObj.defaultPhase && PHASE_META[catObj.defaultPhase]) return catObj.defaultPhase;
-  if (cfg && (cfg.cat === 'Escalada' || cfg.cat === 'Natación')) return 'sport';
+  if (cfg && (cfg.cat === 'Escalada' || cfg.cat === 'Boulder' || cfg.cat === 'Natación')) return 'sport';
   if (cfg && cfg.cat === 'Movilidad') return 'warmup';
   if (cfg && cfg.cat === 'Estiramiento') return 'cooldown';
   return 'main';
@@ -1491,7 +1491,7 @@ function getBlockRestSec(block) {
 }
 function isClimbingEx(cfg, block) {
   const c = cfg || (block?.ex ? state?.exercises?.[block.ex] : null);
-  return c?.cat === 'Escalada';
+  return c?.cat === 'Escalada' || c?.cat === 'Boulder';
 }
 function isSwimmingEx(cfg, block) {
   const c = cfg || (block?.ex ? state?.exercises?.[block.ex] : null);
@@ -1607,7 +1607,7 @@ function buildDayDurationSummary(iso, opts = {}) {
     const sParts = [swimDistTxt, swimMin > 0 ? formatDurationReadable(swimMin) : ''].filter(Boolean);
     parts.push(`Natación ${sParts.join(' · ')}`);
   }
-  if (climbMin > 0) parts.push(`Escalada ${formatDurationReadable(climbMin)}`);
+  if (climbMin > 0) parts.push(`Boulder ${formatDurationReadable(climbMin)}`);
   return parts.join(' · ');
 }
 function getOrderedDayBlocks(blocks, st = state) {
@@ -1708,7 +1708,7 @@ function formatSetBrief(s, exCfg, opts = {}) {
   if (m.d) parts.push(`${fmtDec(s.d ?? 0)}${du}`);
   if (m.t) {
     if (exCfg?.uni && (s.tL || s.tR)) {
-      parts.push(`Izq ${formatTimeForInput(s.tL||s.t||'0:00')} / Der ${formatTimeForInput(s.tR||s.t||'0:00')}`);
+      parts.push(`izq ${formatTimeForInput(s.tL||s.t||'0:00')} / der ${formatTimeForInput(s.tR||s.t||'0:00')}`);
     } else {
       parts.push(tDisp);
     }
@@ -1968,8 +1968,8 @@ function openConfirmModal({ title = 'Confirmar', icon = null, message = '', conf
   _oledConfirmCb = onConfirm;
   const hasBack = document.getElementById('modalBg').classList.contains('open');
   openModal(title, `
-    <div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:14px">${esc(message)}</div>
-    <div style="display:flex;gap:8px">
+    <div style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:2px">${esc(message)}</div>
+    <div class="modal-foot">
       <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="${hasBack ? 'modalGoBack()' : 'closeModal()'}">${esc(cancelLabel)}</button>
       <button class="chip-btn ${danger ? 'red' : 'green'}" style="flex:1.4;justify-content:center;padding:10px" onclick="runOledConfirm()">${esc(confirmLabel)}</button>
     </div>
@@ -1982,16 +1982,18 @@ function runOledConfirm() {
   if (cb) cb();
 }
 
-function openPromptModal({ title = 'Ingresar valor', icon = null, label = '', placeholder = '', defaultValue = '', inputType = 'text', inputMode = 'text', confirmLabel = 'Guardar', cancelLabel = 'Cancelar', reopenAfter = null, onConfirm }) {
+function openPromptModal({ title = 'Ingresar valor', icon = null, label = '', help = '', unit = '', placeholder = '', defaultValue = '', inputType = 'text', inputMode = 'text', confirmLabel = 'Guardar', cancelLabel = 'Cancelar', reopenAfter = null, onConfirm }) {
   _oledPromptCb = onConfirm;
   _oledPromptCancelCb = reopenAfter;
   const hasBack = document.getElementById('modalBg').classList.contains('open');
+  const inpHtml = unit
+    ? `<div class="unit-in-wrap prompt-unit-wrap"><input id="oledPromptInput" type="${esc(inputType)}" inputmode="${esc(inputMode)}" value="${esc(defaultValue)}" placeholder="${esc(placeholder)}" onkeydown="if(event.key==='Enter'){event.preventDefault();runOledPrompt();}" /><span class="unit-in-sfx">${esc(unit)}</span></div>`
+    : `<input id="oledPromptInput" type="${esc(inputType)}" inputmode="${esc(inputMode)}" style="width:100%;padding:10px;font-size:14px" value="${esc(defaultValue)}" placeholder="${esc(placeholder)}" onkeydown="if(event.key==='Enter'){event.preventDefault();runOledPrompt();}" />`;
   openModal(title, `
-    ${label ? `<div class="field-lbl" style="margin-bottom:6px">${esc(label)}</div>` : ''}
-    <input id="oledPromptInput" type="${esc(inputType)}" inputmode="${esc(inputMode)}" style="width:100%;padding:10px;font-size:14px;margin-bottom:14px"
-      value="${esc(defaultValue)}" placeholder="${esc(placeholder)}"
-      onkeydown="if(event.key==='Enter'){event.preventDefault();runOledPrompt();}" />
-    <div style="display:flex;gap:8px">
+    ${label ? `<div class="field-lbl" style="margin-bottom:${help ? '2px' : '6px'}">${esc(label)}</div>` : ''}
+    ${help ? `<div class="field-help" style="margin-bottom:8px">${esc(help)}</div>` : ''}
+    ${inpHtml}
+    <div class="modal-foot">
       <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="cancelOledPrompt()">${esc(cancelLabel)}</button>
       <button class="chip-btn green" style="flex:1.5;justify-content:center;padding:10px" onclick="runOledPrompt()">${esc(confirmLabel)}</button>
     </div>

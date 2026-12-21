@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.3 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.21.4 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -26,8 +26,14 @@ function renderSettingsView() {
           </select>
         </div>
         <div class="field-row">
-          <div class="field-lbl">Tope de sesión (minutos · 0 = sin tope)</div>
-          <input type="number" class="num-in" value="${s.sessionLimitMin || 0}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';markSettingsUpdated();persistState();tickSessionClock();" />
+          <div>
+            <div class="field-lbl">Tope de sesión</div>
+            <div class="field-help">0 = sin tope</div>
+          </div>
+          <div class="unit-in-wrap">
+            <input type="number" min="0" value="${s.sessionLimitMin || 0}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';markSettingsUpdated();persistState();tickSessionClock();" />
+            <span class="unit-in-sfx">min</span>
+          </div>
         </div>
         <div class="field-row">
           <div class="field-lbl">Peso corporal base (${fmtDec(curBw, 1)} kg)</div>
@@ -42,20 +48,32 @@ function renderSettingsView() {
       <div class="card">
         <div class="card-title">Descansos y temporizador</div>
         <div class="field-row">
-          <div class="field-lbl">Descanso por defecto (segundos)</div>
-          <input type="number" class="num-in" value="${s.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);markSettingsUpdated();persistState();" />
+          <div class="field-lbl">Descanso por defecto</div>
+          <div class="unit-in-wrap">
+            <input type="number" min="0" value="${s.defaultRestSec}" onchange="state.settings.defaultRestSec=Math.max(10,+this.value||90);markSettingsUpdated();persistState();" />
+            <span class="unit-in-sfx">s</span>
+          </div>
         </div>
         <div class="field-row">
-          <div class="field-lbl">Aviso extra al pasarse (segundos)</div>
-          <input type="number" class="num-in" value="${s.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);markSettingsUpdated();persistState();" />
+          <div class="field-lbl">Aviso extra al pasarse</div>
+          <div class="unit-in-wrap">
+            <input type="number" min="0" value="${s.overtimeGraceSec}" onchange="state.settings.overtimeGraceSec=Math.max(5,+this.value||30);markSettingsUpdated();persistState();" />
+            <span class="unit-in-sfx">s</span>
+          </div>
         </div>
         <div class="field-row">
-          <div class="field-lbl">Preparación temporizador (segundos)</div>
-          <input type="number" class="num-in" value="${s.exPrepSec ?? 5}" onchange="state.settings.exPrepSec=Math.max(0,+this.value||0);markSettingsUpdated();persistState();" />
+          <div class="field-lbl">Preparación del temporizador</div>
+          <div class="unit-in-wrap">
+            <input type="number" min="0" value="${s.exPrepSec ?? 5}" onchange="state.settings.exPrepSec=Math.max(0,+this.value||0);markSettingsUpdated();persistState();" />
+            <span class="unit-in-sfx">s</span>
+          </div>
         </div>
         <div class="field-row">
-          <div class="field-lbl">Cambio de lado unilateral (segundos)</div>
-          <input type="number" class="num-in" value="${s.uniSwitchSec ?? 5}" onchange="state.settings.uniSwitchSec=Math.max(0,+this.value||0);markSettingsUpdated();persistState();" />
+          <div class="field-lbl">Cambio de lado unilateral</div>
+          <div class="unit-in-wrap">
+            <input type="number" min="0" value="${s.uniSwitchSec ?? 5}" onchange="state.settings.uniSwitchSec=Math.max(0,+this.value||0);markSettingsUpdated();persistState();" />
+            <span class="unit-in-sfx">s</span>
+          </div>
         </div>
         <div class="field-row">
           <div class="field-lbl">Encadenar descanso tras temporizador</div>
@@ -109,7 +127,7 @@ function renderSettingsView() {
       <div class="desktop-grid">
         <div class="card">
           <div class="card-title">
-            <span>Google Drive (Celular ↔ PC)</span>
+            <span>Google Drive (celular ↔ PC)</span>
             <button class="help-q-btn" onclick="openDriveGuideModal()" title="Cómo configurar Google Drive">?</button>
           </div>
           <div class="field-row">
@@ -155,7 +173,7 @@ function renderSettingsView() {
         <div class="card span-2">
           <div class="card-title">
             <span>Aplicación</span>
-            <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.21.3</span>
+            <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.21.4</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="chip-btn blue" onclick="checkAppUpdateNow()">${svgIcon('refresh', 14)} Buscar actualización</button>
@@ -233,6 +251,15 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.21.4',
+      items: [
+        'Sesión, tarjetas y descanso: descanso unificado en un único botón al pie (sin chip arriba y oculto en Natación/Boulder) que despliega Descanso de hoy justo debajo con botón ▶ Iniciar; cabeceras despejadas sin grupo muscular ni Izq/Der; menús ⋮ limpios con grupo principal y secundarios debajo del nombre; barra inferior simétrica (Editar sesión / Sesión + Nota del día) con modal organizado en Ejercicios y Rutinas y Borrar ejercicios del día con confirmación, sincronización en Drive y ↩ Deshacer; nota visible también en días pasados vacíos.',
+        'Campos y formularios: unidades (s, min, kg, %) integradas adentro de los inputs en Ajustes, Editar ejercicio, Editor de rutina, Descanso de hoy y Corporal; etiquetas sin paréntesis redundantes; eliminación de prefijos (+, ?, ⋮, ⇄, ↻) en títulos de modales; paridad de buscadores (✕ en vivo, Mostrar todos y + Crear ejercicio) en Reemplazar ejercicio, Editor de rutina y Sumar a superserie.',
+        'Correcciones funcionales y de datos: ±1 rep en Modo entrenamiento OLED ahora actualiza ambos lados en unilaterales; guardado atómico al final de toggleSetDone(); actualización de dayMeta.updatedAt al finalizar sesión; reloj en vivo oculto en días futuros; limpieza de motivo pendiente al terminar por temporizador automático; actualización de Progreso al eliminar ejercicio del catálogo y conteo de sesiones sin aproximaciones W; SupersetRound efectivo en CSV; historial completo para superseries musculares en Entrada en calor; importador IA con soporte para izq/der.',
+        'Ortografía, vocabulario y pulido visual: unificación de mayúsculas/minúsculas según normas del español sin puntos en abreviaturas (izq, der, vs, Ej:), PRs con s minúscula, Boulder en toda la interfaz (compatible con historial en Escalada), piso tipográfico de 11,5 px, notas OLED sin emojis de color, últimos estilos inline migrados a CSS y pies de modal unificados con .modal-foot.'
+      ]
+    },
     {
       v: 'v2.21.3',
       items: [
@@ -511,15 +538,15 @@ function openChangelogModal() {
 }
 
 function openDriveGuideModal() {
-  openModal('? Cómo obtener tu Google Client ID (gratis)', `
+  openModal('Cómo obtener tu Google Client ID (gratis)', `
     <div style="font-size:12.5px;color:var(--muted);line-height:1.5">
       <p style="margin-top:0">Este código se configura una sola vez en tu cuenta de Google Cloud (plan gratuito, sin tarjeta) y te permite guardar <strong>FitNotesPlus_Export.csv</strong> y <strong>FitNotesPlus_State.json</strong> dentro de la carpeta automática <strong>FitNotes+</strong> en tu propio Drive.</p>
       <ol style="padding-left:18px;margin:8px 0">
-        <li style="margin-bottom:6px">Entrá a <code>console.cloud.google.com</code> → creá un proyecto (ej. <em>FitNotesPlus</em>).</li>
+        <li style="margin-bottom:6px">Entrá a <code>console.cloud.google.com</code> → creá un proyecto (ej: <em>FitNotesPlus</em>).</li>
         <li style="margin-bottom:6px">En <strong>APIs &amp; Services → Library</strong>, buscá y activá <strong>Google Drive API</strong>.</li>
         <li style="margin-bottom:6px">En <strong>OAuth consent screen → Audience</strong>, elegí <em>External</em> y tocá <strong>Publish app</strong> (o agregá tu Gmail en <em>Test users</em>).</li>
-        <li style="margin-bottom:6px">En <strong>Clients / Credentials → Create OAuth client ID → Web application</strong>, agregá en <em>Authorized JavaScript origins</em> solo la base de tu enlace (ej. <code>https://tuusuario.github.io</code>, sin barra final).</li>
-        <li style="margin-bottom:6px">Copiá el <strong>Client ID</strong> (termina en <code>.apps.googleusercontent.com</code>), pegalo en Ajustes junto con tu Gmail predeterminado y tocá <strong>Conectar y Subir ahora</strong>.</li>
+        <li style="margin-bottom:6px">En <strong>Clients / Credentials → Create OAuth client ID → Web application</strong>, agregá en <em>Authorized JavaScript origins</em> solo la base de tu enlace (ej: <code>https://tuusuario.github.io</code>, sin barra final).</li>
+        <li style="margin-bottom:6px">Copiá el <strong>Client ID</strong> (termina en <code>.apps.googleusercontent.com</code>), pegalo en Ajustes junto con tu Gmail predeterminado y tocá <strong>Subir ahora</strong>.</li>
       </ol>
       <button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px;margin-top:8px" onclick="closeModal()">Entendido</button>
     </div>
@@ -569,7 +596,7 @@ function buildCSVString() {
         const dist = m.d && s.d != null ? s.d : (['dt','d'].includes(cfg.type) ? '0.0' : '');
         const dUnit = dist !== '' ? du : '';
         const tm = s.t || '';
-        const ssRound = ssGroup ? (sIdx + 1) : '';
+        const ssRound = ssGroup ? ((s.st || 'E') === 'W' ? 'W' : getEffectiveSetDisplayNum(b.sets, sIdx)) : '';
         const bwCsv = bwMode === 'weighted' ? bwKg : (bwMode === 'assisted' ? -bwKg : '');
         const sportDet = [
           s.grade ? `Grado:${s.grade}` : '',
@@ -670,7 +697,7 @@ async function checkAppUpdateNow() {
       await Promise.all(keys.map(k => caches.delete(k)));
     }
     const url = new URL(location.href);
-    url.searchParams.set('v', '2.21.3_' + Date.now());
+    url.searchParams.set('v', '2.21.4_' + Date.now());
     location.replace(url.toString());
   } catch (e) {
     location.reload();
@@ -815,7 +842,7 @@ function resetDriveSyncLock() {
   driveTokenExp = 0;
   try { localStorage.removeItem(SS_TOKEN_KEY); sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
   updateSyncBadge();
-  setDriveLog('Conexión reiniciada. Tocá "Conectar y Subir ahora" para reintentar.');
+  setDriveLog('Conexión reiniciada. Tocá "Subir ahora" para reintentar.');
   showToast('Conexión de Drive reiniciada ✓');
 }
 
@@ -1442,9 +1469,9 @@ function mergeStates(localSt, remoteRaw) {
   merged.deleted = mergedDel;
 
   // Granular block-level workout merge per date (never drops one device's exercises when both edited the same day)
-  const allDates = new Set([...Object.keys(loc.workouts || {}), ...Object.keys(rem.workouts || {})]);
+  const allDates = new Set([...Object.keys(loc.workouts || {}), ...Object.keys(rem.workouts || {}), ...Object.keys(loc.dayMeta || {}), ...Object.keys(rem.dayMeta || {})]);
   merged.workouts = {};
-  merged.dayMeta = { ...(rem.dayMeta || {}), ...(loc.dayMeta || {}) };
+  merged.dayMeta = {};
   allDates.forEach(dt => {
     const lbArr = Array.isArray(loc.workouts?.[dt]) ? loc.workouts[dt] : [];
     const rbArr = Array.isArray(rem.workouts?.[dt]) ? rem.workouts[dt] : [];
@@ -1497,6 +1524,10 @@ function mergeStates(localSt, remoteRaw) {
           if (src.sessionEndTs) newerMeta.sessionEndTs = src.sessionEndTs;
         }
       }
+      newerMeta.updatedAt = Math.max(lDayTs, rDayTs);
+      merged.dayMeta[dt] = newerMeta;
+    } else if (dayDelTs <= Math.max(lDayTs, rDayTs) && (Object.keys(lm).length || Object.keys(rm).length)) {
+      const newerMeta = rDayTs > lDayTs ? { ...rm } : (lDayTs > rDayTs ? { ...lm } : { ...rm, ...lm });
       newerMeta.updatedAt = Math.max(lDayTs, rDayTs);
       merged.dayMeta[dt] = newerMeta;
     } else {
