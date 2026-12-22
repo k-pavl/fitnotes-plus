@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.4 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.21.5 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -109,7 +109,7 @@ function renderWorkoutView() {
             ${svgIcon('upload', 14)} Cargar mi historial (.json)
             <input type="file" accept=".json,application/json" style="display:none" onchange="restoreBackupJSON(this)" />
           </label>
-          <button class="chip-btn blue" style="padding:9px 12px" onclick="openAddExerciseModal('auto')">+ Empezar desde cero</button>
+          <button class="chip-btn blue" style="padding:9px 12px" onclick="openAddExerciseModal('auto')">+ Iniciar desde cero</button>
         </div>
       </div>
     `;
@@ -136,7 +136,7 @@ function renderWorkoutView() {
       }
       container.innerHTML = html;
       syncTopbarTimerClass();
-      if (timer.mode !== 'idle') tickTimer();
+      if (timer.mode !== 'idle') tickTimer(false);
       return;
     }
 
@@ -146,7 +146,7 @@ function renderWorkoutView() {
     html += `
       <div class="card lock-guard" style="padding:14px">
         <div class="card-title" style="margin-bottom:6px">
-          <span>Día libre · Empezar sesión</span>
+          <span>Día libre · Iniciar sesión</span>
         </div>
         ${activeRts.length ? `
           <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px">Cargá una rutina en 1 toque:</div>
@@ -177,7 +177,7 @@ function renderWorkoutView() {
     `;
     container.innerHTML = html;
     syncTopbarTimerClass();
-    if (timer.mode !== 'idle') tickTimer();
+    if (timer.mode !== 'idle') tickTimer(false);
     if (prevScrollY > 0) window.scrollTo(0, prevScrollY);
     return;
   }
@@ -210,7 +210,7 @@ function renderWorkoutView() {
 
   container.innerHTML = html;
   syncTopbarTimerClass();
-  if (timer.mode !== 'idle') tickTimer();
+  if (timer.mode !== 'idle') tickTimer(false);
 
   if (pendingScrollBlockIdx == null && prevScrollY > 0 && Math.abs((window.scrollY || 0) - prevScrollY) > 2) {
     window.scrollTo(0, prevScrollY);
@@ -318,7 +318,7 @@ function openSessionMenu() {
     ${hasBlocks ? `
       <div class="menu-sheet-sep"></div>
       <button class="menu-sheet-btn danger" onclick="confirmClearDayWorkouts('${currentDate}')">
-        <span>${svgIcon('trash', 15)} Borrar ejercicios del día</span>
+        <span>${svgIcon('trash', 15)} Eliminar ejercicios del día</span>
         <span>✕</span>
       </button>
     ` : ''}
@@ -331,10 +331,10 @@ function confirmClearDayWorkouts(iso = currentDate) {
   let totalSets = 0;
   blocks.forEach(b => totalSets += (b.sets || []).length);
   openConfirmModal({
-    title: 'Borrar ejercicios del día',
+    title: 'Eliminar ejercicios del día',
     icon: 'trash',
-    message: `¿Borrar todo lo registrado el ${formatDateDMY4(iso)} (${blocks.length} ${blocks.length === 1 ? 'ejercicio' : 'ejercicios'}, ${totalSets} ${totalSets === 1 ? 'serie' : 'series'}, vínculo de rutina, horarios y nota del día)?`,
-    confirmLabel: 'Borrar ejercicios del día',
+    message: `¿Eliminar todo lo registrado el ${formatDateDMY4(iso)} (${blocks.length} ${blocks.length === 1 ? 'ejercicio' : 'ejercicios'}, ${totalSets} ${totalSets === 1 ? 'serie' : 'series'}, vínculo de rutina, horarios y nota del día)?`,
+    confirmLabel: 'Eliminar ejercicios del día',
     danger: true,
     onConfirm: () => clearDayWorkouts(iso)
   });
@@ -343,7 +343,7 @@ function confirmClearDayWorkouts(iso = currentDate) {
 function clearDayWorkouts(iso = currentDate) {
   const blocks = state.workouts[iso] || [];
   if (!blocks.length && !state.dayMeta?.[iso]) return;
-  saveUndoSnapshot('Día borrado', iso);
+  saveUndoSnapshot('Día eliminado', iso);
   const affectedEx = new Set();
   blocks.forEach(b => {
     if (b?.ex) affectedEx.add(b.ex);
@@ -364,7 +364,7 @@ function clearDayWorkouts(iso = currentDate) {
   invalidatePrevCache();
   persistState();
   renderAll();
-  showToast(`Día ${formatDateDMY4(iso)} borrado`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
+  showToast(`Día ${formatDateDMY4(iso)} eliminado`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function renderPhaseSection(pKey, indices, blocks) {
@@ -373,7 +373,7 @@ function renderPhaseSection(pKey, indices, blocks) {
   indices.forEach(i => {
     const blk = blocks[i];
     const cfg = state.exercises[blk.ex] || {};
-    const hf = isExerciseHandsFree(cfg);
+    const hf = isExerciseHandsFree(cfg) || (pKey === 'cooldown' && getExMetrics(cfg).t);
     blk.sets.forEach(s => {
       tot++;
       if (s.done) dn++;
@@ -599,11 +599,12 @@ function openCardActionsModal(bIdx) {
   const pm = PHASE_META[ph];
   const cfg = state.exercises[block.ex] || { type: 'wr', cat: '' };
   const allDone = block.sets.length > 0 && block.sets.every(s => s.done);
-  const secList = (isVolumeCategory(cfg.cat) && Array.isArray(cfg.sec) && cfg.sec.length) ? cfg.sec : [];
+  const isMuscle = isVolumeCategory(cfg.cat);
+  const secList = (isMuscle && Array.isArray(cfg.sec) && cfg.sec.length) ? cfg.sec : [];
   const exMetaHtml = cfg.cat ? `
     <div class="modal-ex-meta">
-      <span class="cat-dot" style="background:${getCatColor(cfg.cat)}"></span>
-      <span><strong>${esc(cfg.cat)}</strong>${secList.length ? ` · Secundarios: ${esc(secList.join(', '))}` : ''}</span>
+      <div>${isMuscle ? 'Primario' : 'Categoría'}: <strong>${esc(cfg.cat)}</strong></div>
+      ${secList.length ? `<div>${secList.length === 1 ? 'Secundario' : 'Secundarios'}: <strong>${esc(secList.join(', '))}</strong></div>` : ''}
     </div>
   ` : '';
   openModal(block.ex, `
@@ -632,7 +633,7 @@ function openCardActionsModal(bIdx) {
     </button>
     ${inSS ? `
       <button class="menu-sheet-btn" onclick="unlinkFromSuperset(${bIdx})">
-        <span>↗ Sacar de la superserie (dejar suelto)</span>
+        <span>↗ Quitar de la superserie (dejar suelto)</span>
         <span style="color:var(--muted)">›</span>
       </button>
     ` : `
@@ -667,7 +668,7 @@ function openExerciseNoteModal(exName) {
     <form onsubmit="event.preventDefault();saveExerciseNote(${jsArg(exName)}, document.getElementById('exQuickNoteIn').value);">
       <input type="text" id="exQuickNoteIn" enterkeyhint="done" style="width:100%" value="${esc(cfg.note || '')}" placeholder="Ej: Banco 30°, asiento en 5, polea altura 13" />
       <div id="exQuickNoteActions" class="modal-foot">
-        ${cfg.note ? `<button type="button" class="chip-btn red" onclick="saveExerciseNote(${jsArg(exName)}, '')">Borrar</button>` : `<button type="button" class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
+        ${cfg.note ? `<button type="button" class="chip-btn red" onclick="saveExerciseNote(${jsArg(exName)}, '')">Eliminar</button>` : `<button type="button" class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
         <button type="submit" class="chip-btn green" style="flex:2;justify-content:center;padding:10px">Guardar ajuste</button>
       </div>
     </form>
@@ -695,7 +696,7 @@ function saveExerciseNote(exName, text) {
   persistState();
   closeModal();
   renderAll();
-  showToast(clean ? 'Ajuste guardado ✓' : 'Ajuste borrado');
+  showToast(clean ? 'Ajuste guardado ✓' : 'Ajuste eliminado');
 }
 
 function renderBlocksWithUnifiedSupersets(indices, blocks) {
@@ -774,7 +775,7 @@ function openSupersetGroupMenu(ssKey) {
     </div>
     ${renderInlinePhaseChips(ph, 'ss', ssKey)}
     <button class="menu-sheet-btn" onclick="openSupersetAddMemberModal(${jsArg(ssKey)})">
-      <span>+ Sumar ejercicio (del catálogo o del día)</span>
+      <span>+ Agregar ejercicio (del catálogo o del día)</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="dissolveSuperset(${jsArg(ssKey)})">
@@ -794,7 +795,7 @@ function openSupersetAddMemberModal(ssKey) {
   const looseToday = blocks.map((b, i) => ({ b, i })).filter(x => x.b.ss !== ssKey);
   _ssAddTarget = ssKey;
   _ssAddShowAll = false;
-  openModal(`Sumar a superserie ${ssKey}`, `
+  openModal(`Agregar a superserie ${ssKey}`, `
     ${looseToday.length ? `
       <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:10px">
         <div class="sec-sub-hdr" style="margin-top:0">Ejercicios ya cargados hoy</div>
@@ -802,7 +803,7 @@ function openSupersetAddMemberModal(ssKey) {
           ${looseToday.map(({ b, i }) => `
             <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 2px;border-bottom:1px solid var(--line-hair)">
               <span style="font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(b.ex)} ${b.ss ? `<span class="mini-tag">SS-${esc(b.ss)}</span>` : ''}</span>
-              <button class="chip-btn blue" style="padding:4px 9px;font-size:11.5px;flex-shrink:0" onclick="addIdxToSuperset(${i},${jsArg(ssKey)})">+ Vincular</button>
+              <button class="chip-btn blue" style="padding:4px 9px;font-size:11.5px;flex-shrink:0" onclick="addIdxToSuperset(${i},${jsArg(ssKey)})">+ Agregar</button>
             </div>
           `).join('')}
         </div>
@@ -850,7 +851,7 @@ function renderSupersetCatalogList() {
         <div style="font-weight:700;font-size:12.5px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
         <div style="font-size:11.5px;color:var(--muted)">${esc(e.cat)} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest, 90))}</div>
       </div>
-      <button class="chip-btn blue" style="padding:4px 9px;font-size:11.5px" onclick="addCatalogExToSuperset(${jsArg(e.name)},${jsArg(ssKey)})">+ Sumar</button>
+      <button class="chip-btn blue" style="padding:4px 9px;font-size:11.5px" onclick="addCatalogExToSuperset(${jsArg(e.name)},${jsArg(ssKey)})">+ Agregar</button>
     </div>
   `).join('') || (!createRow ? '<div class="empty-state">Sin coincidencias</div>' : '')) + moreBtn;
 }
@@ -873,7 +874,7 @@ function addCatalogExToSuperset(exName, ssKey) {
   persistState();
   closeModal();
   renderAll();
-  showToast(`"${exName}" sumado a la superserie ${ssKey} ✓`);
+  showToast(`"${exName}" agregado a la superserie ${ssKey} ✓`);
 }
 
 function setSupersetPhase(ssKey, phase) {
@@ -1104,7 +1105,7 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
   }
 
   const rowScale = (s.rir !== '' && s.rir != null) ? (getSetEffortScale(s) || effMode) : effMode;
-  const rirOptions = rowScale === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '10', '9', '8', '7', '6'];
+  const rirOptions = rowScale === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '6', '7', '8', '9', '10'];
 
   return `
     <div class="set-row ${showRir ? '' : 'no-rir'} ${s.done ? 'done' : ''} ${st === 'W' ? 'warmup' : ''}" data-bidx="${bIdx}" data-sidx="${sIdx}">
@@ -1126,7 +1127,7 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
           ${s.done && s.pr ? `<span class="pr-badge">${svgIcon('trophy', 11)} PR ${esc(s.pr)}</span>` : ''}
           ${s.com ? `<span class="comment-chip" onclick="openSetDetailModal(${bIdx},${sIdx})">${svgIcon('comment', 12)} <span>${esc(s.com)}</span></span>` : ''}
         </div>
-        <button class="set-detail-btn" onclick="openSetDetailModal(${bIdx},${sIdx})" title="Detalles / borrar serie">•••</button>
+        <button class="set-detail-btn" onclick="openSetDetailModal(${bIdx},${sIdx})" title="Detalles / eliminar serie">•••</button>
       </div>
     </div>
   `;
@@ -1332,7 +1333,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
           <button class="add-set-btn" onclick="addRoundToSuperset(${jsArg(ssKey)})">+ Ronda</button>
         </div>
         <div class="ex-foot-right">
-          ${blockPhase !== 'sport' ? `<button class="sm-link rest-foot-btn lock-guard" onclick="toggleInlineCardPanel('rest',${lastIdx})" title="Descanso al final de cada ronda">${svgIcon('stopwatch', 13)} ${restSec === 0 ? '0 s' : formatSec(restSec)}</button>` : ''}
+          ${(blockPhase !== 'sport' && blockPhase !== 'cooldown') ? `<button class="sm-link rest-foot-btn lock-guard" onclick="toggleInlineCardPanel('rest',${lastIdx})" title="Descanso al final de cada ronda">${svgIcon('stopwatch', 13)} ${restSec === 0 ? '0 s' : formatSec(restSec)}</button>` : ''}
         </div>
       </div>
       ${renderInlineCardPanelHtml(lastIdx, 'rest')}
@@ -1471,7 +1472,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
         </div>
         <div class="ex-foot-right">
           ${(m.t && blockPhase !== 'cooldown') ? `<button class="chip-btn green lock-guard" style="padding:5px 8px;font-size:11.5px" onclick="startExerciseTimer(${bIdx}, {openTrainingMode: ${isAuto ? 'true' : 'false'}})">▶ Temporizador</button>` : ''}
-          ${(!hideRestInSS && !isSport) ? `<button class="sm-link rest-foot-btn lock-guard" onclick="toggleInlineCardPanel('rest',${bIdx})" title="Descanso entre series">${svgIcon('stopwatch', 13)} ${blockRest === 0 ? '0 s' : formatSec(blockRest)}</button>` : ''}
+          ${(!hideRestInSS && !isSport && blockPhase !== 'cooldown') ? `<button class="sm-link rest-foot-btn lock-guard" onclick="toggleInlineCardPanel('rest',${bIdx})" title="Descanso entre series">${svgIcon('stopwatch', 13)} ${blockRest === 0 ? '0 s' : formatSec(blockRest)}</button>` : ''}
         </div>
       </div>
       ${renderInlineCardPanelHtml(bIdx, 'rest')}
@@ -1628,7 +1629,7 @@ function openQuickStepper(inputEl, kind, bIdx, sIdx, field) {
   bar.innerHTML = steps.map(d => {
     const lbl = (d > 0 ? '+' : '−') + String(Math.abs(d)).replace('.', ',');
     return `<button class="qs-btn ${d>0?'pos':'neg'}" onmousedown="event.preventDefault()" ontouchstart="event.preventDefault();applyQuickStep(${d})" onclick="applyQuickStep(${d})">${lbl}</button>`;
-  }).join('') + `<button class="qs-close" onmousedown="event.preventDefault()" onclick="hideQuickStepper()">✓</button>`;
+  }).join('');
   bar.classList.add('open');
   positionQuickStepper();
   setTimeout(positionQuickStepper, 120);
@@ -1676,6 +1677,8 @@ function applyQuickStep(delta) {
     const next = Math.max(0, cur + delta);
     ctx.inputEl.value = next;
     if (ctx.field === 'rL' || ctx.field === 'rR') {
+      const other = ctx.field === 'rL' ? 'rR' : 'rL';
+      if (s[other] == null && s.r != null) s[other] = s.r;
       s[ctx.field] = next;
       const L = s.rL ?? next, R = s.rR ?? next;
       s.r = Math.round((L + R) / 2);
@@ -1744,6 +1747,25 @@ function restoreUndoSnapshot() {
     showToast(`Restaurado (${snap.label || 'cambio'}) ✓`);
   }
 }
+function buildPropagateActionForSet(dt, bIdx, sIdx) {
+  if (!pendingPropagate || pendingPropagate.date !== dt || pendingPropagate.bIdx !== bIdx || pendingPropagate.sIdx !== sIdx) return null;
+  const block = (state.workouts[dt] || [])[bIdx];
+  const srcSet = block?.sets?.[sIdx];
+  if (!block || !srcSet) return null;
+  const srcIsW = (srcSet.st || 'E') === 'W';
+  const fieldsSnap = { ...pendingPropagate.fields };
+  const keys = Object.keys(fieldsSnap);
+  if (!keys.length) return null;
+  const hasRem = block.sets.some((ns, i) => i > sIdx && !ns.done && ((ns.st || 'E') === 'W') === srcIsW && keys.some(k => ns[k] !== fieldsSnap[k]));
+  if (!hasRem) return null;
+  const lblMap = { w: 'peso', r: 'reps', rL: 'reps izq', rR: 'reps der', t: 'tiempo', tL: 'tiempo izq', tR: 'tiempo der' };
+  const names = [...new Set(keys.map(k => lblMap[k] || k))];
+  const btnLbl = names.length <= 2 ? `Aplicar (${names.join(' y ')})` : 'Aplicar cambios';
+  return {
+    label: btnLbl,
+    onClick: () => propagateSetFields(dt, bIdx, sIdx, fieldsSnap)
+  };
+}
 function offerPropagateIfRemaining(bIdx, sIdx, field, val) {
   const block = (state.workouts[currentDate] || [])[bIdx];
   if (!block) return;
@@ -1751,29 +1773,23 @@ function offerPropagateIfRemaining(bIdx, sIdx, field, val) {
     pendingPropagate = { date: currentDate, bIdx, sIdx, fields: {} };
   }
   pendingPropagate.fields[field] = val;
-  const fieldsSnap = { ...pendingPropagate.fields };
-  const keys = Object.keys(fieldsSnap);
-  const hasRem = block.sets.some((ns, i) => i > sIdx && !ns.done && keys.some(k => ns[k] !== fieldsSnap[k]));
-  if (!hasRem) return;
-  const lblMap = { w: 'peso', r: 'reps', rL: 'reps izq', rR: 'reps der', t: 'tiempo', tL: 'tiempo izq', tR: 'tiempo der' };
-  const names = [...new Set(keys.map(k => lblMap[k] || k))];
-  const btnLbl = names.length <= 2 ? `Aplicar (${names.join(' y ')})` : 'Aplicar cambios';
-  const dtSnap = currentDate;
-  showToast('Serie actualizada', {
-    label: btnLbl,
-    onClick: () => propagateSetFields(dtSnap, bIdx, sIdx, fieldsSnap)
-  });
+  const act = buildPropagateActionForSet(currentDate, bIdx, sIdx);
+  if (!act) return;
+  showToast('Serie actualizada', act);
 }
 function propagateSetFields(dt, bIdx, sIdx, fieldsObj) {
   pendingPropagate = null;
   const block = (state.workouts[dt] || [])[bIdx];
-  if (!block) return;
-  const keys = Object.keys(fieldsObj || {});
+  const srcSet = block?.sets?.[sIdx];
+  if (!block || !srcSet) return;
+  const srcIsW = (srcSet.st || 'E') === 'W';
+  const mergedFields = { ...(fieldsObj || {}) };
+  const keys = Object.keys(mergedFields);
   let n = 0;
   block.sets.forEach((ns, i) => {
-    if (i > sIdx && !ns.done) {
+    if (i > sIdx && !ns.done && ((ns.st || 'E') === 'W') === srcIsW) {
       keys.forEach(field => {
-        const val = fieldsObj[field];
+        const val = mergedFields[field];
         if (field === 'rL' || field === 'rR') {
           const other = field === 'rL' ? 'rR' : 'rL';
           if (ns[other] == null && ns.r != null) ns[other] = ns.r;
@@ -1845,7 +1861,7 @@ function updateSetField(bIdx, sIdx, field, val, selectEl = null) {
       selectEl.classList.toggle('has-val', !!val);
       if (val === '') {
         const effMode = state.settings.effortMode || 'RIR';
-        const opts = effMode === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '10', '9', '8', '7', '6'];
+        const opts = effMode === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '6', '7', '8', '9', '10'];
         selectEl.title = effMode;
         selectEl.innerHTML = opts.map(v => `<option value="${v}" ${v === '' ? 'selected' : ''}>${v === '' ? effMode : v}</option>`).join('');
       }
@@ -2079,8 +2095,9 @@ function toggleSetDone(bIdx, sIdx, opts = {}) {
   }
 
   if (!opts.fromOled) {
-    if (prHit) showToast(`¡Nuevo PR (${prHit}) en ${block.ex}!`);
-    else if (ssJumpMsg) showToast(ssJumpMsg);
+    const propAct = s.done ? buildPropagateActionForSet(currentDate, bIdx, sIdx) : null;
+    if (prHit) showToast(`¡Nuevo PR (${prHit}) en ${block.ex}!`, propAct);
+    else if (ssJumpMsg) showToast(ssJumpMsg, propAct);
   } else {
     vibrate([90]);
   }

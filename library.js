@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.4 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.21.5 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -20,7 +20,7 @@ function openSetDetailModal(bIdx, sIdx) {
       <textarea rows="2" style="width:100%" placeholder="Ej: 3'' bajada, 1'' pausa..." oninput="updateSetDetailProp(${bIdx},${sIdx},'com',this.value)">${esc(s.com||'')}</textarea>
     </div>
     <div class="modal-foot">
-      <button class="chip-btn red" style="flex:1;justify-content:center" onclick="deleteSet(${bIdx},${sIdx})">${svgIcon('trash', 14)} Borrar serie</button>
+      <button class="chip-btn red" style="flex:1;justify-content:center" onclick="deleteSet(${bIdx},${sIdx})">${svgIcon('trash', 14)} Eliminar serie</button>
       <button class="chip-btn blue" style="flex:1;justify-content:center" onclick="closeModal()">Listo</button>
     </div>
   `, { key: `setDetail_${bIdx}_${sIdx}`, reopen: () => openSetDetailModal(bIdx, sIdx) });
@@ -58,18 +58,30 @@ function deleteSet(bIdx, sIdx) {
   persistState();
   closeModal();
   renderAll();
-  showToast('Serie borrada', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
+  showToast('Serie eliminada', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function setDayBlockRest(bIdx, sec) {
-  const block = (state.workouts[currentDate] || [])[bIdx];
+  const dayBlocks = state.workouts[currentDate] || [];
+  const block = dayBlocks[bIdx];
   if (!block) return;
-  block.rest = resolveRestSec(sec, 90);
+  const nextRest = resolveRestSec(sec, 90);
+  const ssMeta = getDaySupersetMeta(dayBlocks).byIdx[bIdx] || null;
+  if (ssMeta && ssMeta.size >= 2) {
+    ssMeta.idxs.forEach(i => {
+      if (dayBlocks[i]) {
+        dayBlocks[i].rest = nextRest;
+        markDayUpdated(currentDate, i);
+      }
+    });
+  } else {
+    block.rest = nextRest;
+    markDayUpdated(currentDate, bIdx);
+  }
   _inlineCardPanel = null;
-  markDayUpdated(currentDate, bIdx);
   persistState();
   renderWorkoutView();
-  showToast(`Descanso de hoy: ${formatSec(block.rest)} ✓`);
+  showToast(`Descanso de hoy: ${formatSec(nextRest)} ✓`);
 }
 
 let _exFormDraft = null;
@@ -95,7 +107,7 @@ function openExerciseFormModal(exName, addToPhaseAfterCreate = null, prefillName
     dUnit: isEdit ? getExDistUnit(orig) : 'm',
     bwMode: isEdit ? getExBwMode(orig) : 'none',
     uni: isEdit ? !!orig.uni : false,
-    autoSeq: isEdit ? !!orig.autoSeq : false,
+    autoSeq: isEdit ? !!orig.autoSeq : (defaultPh === 'cooldown'),
     rest: isEdit ? resolveRestSec(orig.rest, 90) : (defaultPh === 'cooldown' ? 5 : (defaultPh === 'warmup' ? 30 : 90)),
     defaultPhase: defaultPh,
     defaultDuration: isEdit ? (orig.defaultDuration || '') : (defaultPh === 'sport' ? '2:00:00' : ''),
@@ -110,6 +122,9 @@ function toggleDraftMetric(key) {
   const m = _exFormDraft.metrics;
   m[key] = !m[key];
   if (key === 't' && !m.t) _exFormDraft.autoSeq = false;
+  if (key === 't' && m.t && !_exFormDraft.origName && (_exFormDraft.defaultPhase === 'cooldown' || _exFormDraft.cat === 'Estiramiento')) {
+    _exFormDraft.autoSeq = true;
+  }
   renderExerciseFormModal();
 }
 
@@ -140,14 +155,19 @@ function renderExerciseFormModal() {
   const isEdit = !!d.origName;
   const isMuscleCat = isVolumeCategory(d.cat);
   const isSwimOrClimb = d.cat === 'Natación' || d.cat === 'Escalada' || d.cat === 'Boulder';
+  const isCooldownEx = d.defaultPhase === 'cooldown' || d.cat === 'Estiramiento';
   const mainMetricDefs = METRIC_DEFS.slice(0, 4);
   const extraMetricDefs = METRIC_DEFS.slice(4);
   const hasExtraMetricOn = extraMetricDefs.some(([k]) => !!m[k]);
   const addLbl = d.addToRoutineDraft
-    ? 'Crear y sumar a rutina ✓'
-    : (d.addToPhase === 'auto'
-        ? 'Crear y agregar ✓'
-        : (d.addToPhase && PHASE_META[d.addToPhase] ? `Crear y agregar a ${PHASE_META[d.addToPhase].short} ✓` : 'Crear ejercicio ✓'));
+    ? 'Crear y agregar a la rutina'
+    : (d.addToSupersetKey
+        ? `Crear y agregar a SS-${d.addToSupersetKey}`
+        : (d.swapBlockIdx != null
+            ? 'Crear y reemplazar'
+            : (d.addToPhase === 'auto'
+                ? 'Crear y agregar'
+                : (d.addToPhase && PHASE_META[d.addToPhase] ? `Crear y agregar a ${PHASE_META[d.addToPhase].short}` : 'Crear ejercicio'))));
 
   openModal(isEdit ? 'Editar ejercicio' : 'Crear ejercicio nuevo', `
     <div class="form-sec-box">
@@ -176,7 +196,7 @@ function renderExerciseFormModal() {
       ` : ''}
       <div class="field-row">
         <div class="field-lbl">Sección por defecto</div>
-        <select onchange="_exFormDraft.defaultPhase=this.value;renderExerciseFormModal();">
+        <select onchange="_exFormDraft.defaultPhase=this.value;if(this.value==='cooldown'&&!_exFormDraft.origName&&_exFormDraft.metrics.t)_exFormDraft.autoSeq=true;renderExerciseFormModal();">
           ${PHASE_LIST.map(p => `<option value="${p}" ${d.defaultPhase===p?'selected':''}>${PHASE_META[p].label}</option>`).join('')}
         </select>
       </div>
@@ -248,7 +268,7 @@ function renderExerciseFormModal() {
           <button class="switch ${d.autoSeq?'on':''}" onclick="_exFormDraft.autoSeq=!_exFormDraft.autoSeq;renderExerciseFormModal();"></button>
         </div>
       ` : ''}
-      ${!isSwimOrClimb ? `
+      ${(!isSwimOrClimb && !isCooldownEx) ? `
         <div class="field-row">
           <div>
             <div class="field-lbl">Descanso base entre series</div>
@@ -273,7 +293,7 @@ function renderExerciseFormModal() {
     </div>
 
     <div class="modal-foot modal-foot-sep">
-      ${isEdit ? `<button class="chip-btn red" onclick="deleteExerciseFromCatalog(${jsArg(d.origName)})">${svgIcon('trash', 14)} Borrar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
+      ${isEdit ? `<button class="chip-btn red" onclick="deleteExerciseFromCatalog(${jsArg(d.origName)})">${svgIcon('trash', 14)} Eliminar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
       <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveExerciseForm()">
         ${isEdit ? 'Guardar cambios' : addLbl}
       </button>
@@ -392,7 +412,7 @@ function saveExerciseForm(forceOverwrite = false) {
     }
     _currentModalEntry = null;
     addExToDraft(newName);
-    showToast(`"${newName}" creado y sumado a la rutina ✓`);
+    showToast(`"${newName}" creado y agregado a la rutina ✓`);
     return;
   }
   if (!isEdit && toSSKey) {
@@ -941,8 +961,8 @@ function _syncSelectiveImportUi() {
   if (commitBtn) {
     commitBtn.disabled = selCount === 0;
     commitBtn.textContent = ctx.kind === 'pending_extras'
-      ? `Mandar a Extras (${selCount}/${ctx.items.length})`
-      : `Cargar (${selCount}/${ctx.items.length})`;
+      ? `Traer a Extras (${selCount}/${ctx.items.length})`
+      : (ctx.kind === 'day' ? `Copiar (${selCount}/${ctx.items.length})` : `Cargar (${selCount}/${ctx.items.length})`);
   }
 }
 
@@ -1022,7 +1042,7 @@ function renderSelectiveImportModal(opts = {}) {
     <div class="modal-foot">
       <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>
       <button id="selImportCommitBtn" class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="commitSelectiveImport()" ${selCount===0?'disabled':''}>
-        ${ctx.kind === 'pending_extras' ? `Mandar a Extras (${selCount}/${ctx.items.length})` : `Cargar (${selCount}/${ctx.items.length})`}
+        ${ctx.kind === 'pending_extras' ? `Traer a Extras (${selCount}/${ctx.items.length})` : (ctx.kind === 'day' ? `Copiar (${selCount}/${ctx.items.length})` : `Cargar (${selCount}/${ctx.items.length})`)}
       </button>
     </div>
   `, { key: 'selImportModal', icon: titleIcon, replace: true, resetScroll: !!opts.resetListScroll });
@@ -1297,7 +1317,7 @@ function openAssignRoutineModal(targetDate = null) {
           <div style="font-weight:700;font-size:13px">${esc(r.name)}${isCur ? ' <span class="mini-tag" style="color:var(--ink-blue);border-color:var(--blue);margin-left:4px">Actual</span>' : ''}${archTag}</div>
           <div style="font-size:11.5px;color:var(--muted)">${totalRt} ${totalRt===1?'ejercicio':'ejercicios'}${matchTxt}</div>
         </div>
-        <button class="chip-btn ${isCur ? '' : 'green'}" onclick="setDayRoutineLink('${dt}', ${jsArg(r.id)})">${isCur ? 'Mantener' : 'Asignar'}</button>
+        <button class="chip-btn ${isCur ? '' : 'green'}" onclick="setDayRoutineLink('${dt}', ${jsArg(r.id)})">${isCur ? 'Mantener' : 'Vincular'}</button>
       </div>
     `;
   };
@@ -1423,6 +1443,14 @@ function openRoutineEditorModal(rtId) {
 function renderRoutineEditorModal() {
   const d = editingRoutineDraft;
   const isNew = !d.id;
+  const ssGroups = {};
+  d.items.forEach((it, i) => {
+    if (it.ss) {
+      if (!ssGroups[it.ss]) ssGroups[it.ss] = [];
+      ssGroups[it.ss].push(i);
+    }
+  });
+  const renderedSsHdr = new Set();
   openModal(isNew ? 'Nueva rutina' : 'Editar rutina', `
     <div style="margin-bottom:10px">
       <div class="field-lbl" style="margin-bottom:4px">Nombre de la rutina</div>
@@ -1434,16 +1462,32 @@ function renderRoutineEditorModal() {
       ${d.items.map((it, idx) => {
         const ph = getBlockPhase(it);
         const pm = PHASE_META[ph] || PHASE_META.main;
-        return `
+        const inSS = !!(it.ss && ssGroups[it.ss] && ssGroups[it.ss].length >= 2);
+        const showRest = ph !== 'sport' && ph !== 'cooldown';
+        let ssHdrHtml = '';
+        if (inSS && !renderedSsHdr.has(it.ss)) {
+          renderedSsHdr.add(it.ss);
+          const col = getSupersetColor(it.ss);
+          const grpIdxs = ssGroups[it.ss];
+          const ssRest = resolveRestSec(d.items[grpIdxs[grpIdxs.length - 1]]?.rest, 90);
+          ssHdrHtml = `
+            <div class="rt-ss-hdr" style="--ss-color:${col}">
+              <span class="rt-ss-title">${svgIcon('link', 12, col)} Superserie ${esc(it.ss)}</span>
+              ${showRest ? `<button class="rt-rest-btn" onclick="promptDraftSupersetRest(${jsArg(it.ss)})">${svgIcon('stopwatch', 12)} ${ssRest === 0 ? '0 s' : formatSec(ssRest)}</button>` : ''}
+            </div>
+          `;
+        }
+        const itemRest = resolveRestSec(it.rest, 90);
+        return `${ssHdrHtml}
         <div class="rt-edit-item" data-rtidx="${idx}" style="${it.ss ? `border-left:3px solid ${getSupersetColor(it.ss)}` : ''}">
           <div class="rt-edit-top">
             <div style="font-weight:700;font-size:13.5px;min-width:0;flex:1">${esc(it.ex)}</div>
-            <button style="color:var(--ink-amber);font-weight:700;font-size:11.5px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px" onclick="promptDraftRest(${idx})">${svgIcon('stopwatch', 12)} ${formatSec(resolveRestSec(it.rest,90))}</button>
+            ${(!inSS && showRest) ? `<button class="rt-rest-btn" onclick="promptDraftRest(${idx})">${svgIcon('stopwatch', 12)} ${itemRest === 0 ? '0 s' : formatSec(itemRest)}</button>` : ''}
             <button class="drag-handle" onpointerdown="startRoutineItemDrag(event, ${idx})" title="Arrastrar para reordenar">≡</button>
           </div>
           <div class="rt-edit-ctrls">
             <button class="chip-btn" style="padding:4px 7px;font-size:11.5px;color:${pm.color};border-color:${pm.color}" onclick="cycleDraftPhase(${idx})" title="Cambiar sección">${phaseIcon(ph, 13)}<span>${pm.short}</span></button>
-            <button class="ex-tbtn ${it.ss ? 'ss-active' : ''}" style="${it.ss ? `--ss-color:${getSupersetColor(it.ss)}` : ''}" onclick="cycleDraftSuperset(${idx})" title="Asignar / cambiar superserie (A–H)">${it.ss ? esc(it.ss) : svgIcon('link', 14)}</button>
+            <button class="ex-tbtn ${it.ss ? 'ss-active' : ''}" style="${it.ss ? `--ss-color:${getSupersetColor(it.ss)}` : ''}" onclick="cycleDraftSuperset(${idx})" title="Vincular / cambiar superserie (A–H)">${it.ss ? esc(it.ss) : svgIcon('link', 14)}</button>
             <button class="ex-tbtn" onclick="changeDraftSets(${idx},-1)" title="Menos series">−</button>
             <span style="min-width:52px;text-align:center;font-weight:700;font-size:12px;white-space:nowrap">${it.sets.length} ${it.sets.length===1?'serie':'series'}</span>
             <button class="ex-tbtn" onclick="changeDraftSets(${idx},1)" title="Más series">+</button>
@@ -1490,6 +1534,29 @@ function promptDraftRest(idx) {
     reopenAfter: () => renderRoutineEditorModal(),
     onConfirm: (val) => {
       it.rest = resolveRestSec(val, 90);
+      renderRoutineEditorModal();
+    }
+  });
+}
+
+function promptDraftSupersetRest(ssKey) {
+  const members = (editingRoutineDraft?.items || []).filter(o => o.ss === ssKey);
+  if (!members.length) return;
+  const curRest = resolveRestSec(members[members.length - 1]?.rest, 90);
+  openPromptModal({
+    title: `Descanso · Superserie ${ssKey}`,
+    icon: 'stopwatch',
+    label: 'Descanso al final de cada ronda',
+    help: '0 = continuo / EMOM',
+    unit: 's',
+    defaultValue: String(curRest),
+    inputType: 'number',
+    inputMode: 'numeric',
+    confirmLabel: 'Aplicar',
+    reopenAfter: () => renderRoutineEditorModal(),
+    onConfirm: (val) => {
+      const nextRest = resolveRestSec(val, 90);
+      editingRoutineDraft.items.forEach(o => { if (o.ss === ssKey) o.rest = nextRest; });
       renderRoutineEditorModal();
     }
   });
@@ -1552,8 +1619,13 @@ function cycleDraftSuperset(idx) {
   const nextSs = opts[(cur + 1) % opts.length];
   it.ss = nextSs;
   if (nextSs) {
-    const mate = editingRoutineDraft.items.find((o, i) => i !== idx && o.ss === nextSs);
-    if (mate) it.phase = getBlockPhase(mate);
+    const mates = editingRoutineDraft.items.filter((o, i) => i !== idx && o.ss === nextSs);
+    if (mates.length) {
+      it.phase = getBlockPhase(mates[0]);
+      it.rest = resolveRestSec(mates[mates.length - 1].rest, 90);
+    }
+  } else {
+    it.rest = resolveRestSec(state.exercises[it.ex]?.rest, 90);
   }
   renderRoutineEditorModal();
 }
@@ -1571,10 +1643,12 @@ function saveRoutineDraft() {
   if (!editingRoutineDraft.items.length) { showToast('Agregá al menos un ejercicio'); return; }
   const ssCounts = {};
   const ssFirstPhase = {};
+  const ssRestMap = {};
   editingRoutineDraft.items.forEach(it => {
     if (it.ss) {
       ssCounts[it.ss] = (ssCounts[it.ss] || 0) + 1;
       if (!ssFirstPhase[it.ss]) ssFirstPhase[it.ss] = getBlockPhase(it);
+      ssRestMap[it.ss] = resolveRestSec(it.rest, 90);
     }
   });
   const lonely = Object.entries(ssCounts).filter(([,c]) => c < 2).map(([k]) => k);
@@ -1583,7 +1657,10 @@ function saveRoutineDraft() {
     return;
   }
   editingRoutineDraft.items.forEach(it => {
-    if (it.ss && ssFirstPhase[it.ss]) it.phase = ssFirstPhase[it.ss];
+    if (it.ss) {
+      if (ssFirstPhase[it.ss]) it.phase = ssFirstPhase[it.ss];
+      if (ssRestMap[it.ss] != null) it.rest = ssRestMap[it.ss];
+    }
   });
   if (editingRoutineDraft.id) {
     const idx = state.routines.findIndex(r => r.id === editingRoutineDraft.id);
@@ -1640,7 +1717,7 @@ function openCopyDayModal() {
       <div class="field-lbl">Otra fecha</div>
       <div style="display:flex;gap:6px;align-items:center">
         <input type="date" id="copySourceDate" value="${defaultSrc}" />
-        <button class="chip-btn blue" onclick="executeCopyDay()">Traer</button>
+        <button class="chip-btn blue" onclick="executeCopyDay()">Copiar</button>
       </div>
     </div>
   `, { icon: 'copy' });

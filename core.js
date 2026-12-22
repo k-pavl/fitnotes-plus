@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.4 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.21.5 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -2046,7 +2046,7 @@ async function confirmApplyDrivePull(doMerge = true) {
   applyWakeLock();
   renderAll();
   updateSyncBadge('ok', 'Drive OK');
-  setDriveLog(`✓ Datos traídos desde Drive · ${formatTimeAR(Date.now())}`);
+  setDriveLog(`✓ Datos descargados desde Drive · ${formatTimeAR(Date.now())}`);
   showToast('Datos actualizados desde Google Drive ✓');
 }
 
@@ -2061,14 +2061,21 @@ function runToastAction() {
 function showToast(msg, action = null, durationMs = null) {
   const el = document.getElementById('toast');
   clearTimeout(toastTimer);
-  _toastActionCb = null;
-  el.classList.remove('has-action');
   if (action && action.label && action.onClick) {
     _toastActionCb = action.onClick;
-    el.innerHTML = `<span>${esc(msg)}</span><button class="toast-action-btn" onclick="runToastAction()">${esc(action.label)}</button>`;
+    const existingSpan = el.classList.contains('has-action') ? el.querySelector('span') : null;
+    const existingBtn = el.classList.contains('has-action') ? el.querySelector('button.toast-action-btn') : null;
+    if (existingSpan && existingBtn) {
+      existingSpan.textContent = msg;
+      existingBtn.textContent = action.label;
+    } else {
+      el.innerHTML = `<span>${esc(msg)}</span><button class="toast-action-btn" onclick="runToastAction()">${esc(action.label)}</button>`;
+    }
     el.classList.add('has-action', 'show');
-    toastTimer = setTimeout(() => { el.classList.remove('show', 'has-action'); _toastActionCb = null; pendingPropagate = null; }, durationMs || 4800);
+    toastTimer = setTimeout(() => { el.classList.remove('show', 'has-action'); _toastActionCb = null; pendingPropagate = null; }, durationMs || 5200);
   } else {
+    _toastActionCb = null;
+    el.classList.remove('has-action');
     el.textContent = msg;
     el.classList.add('show');
     toastTimer = setTimeout(() => el.classList.remove('show'), durationMs || 2600);

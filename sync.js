@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.4 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.21.5 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -146,10 +146,10 @@ function renderSettingsView() {
               onchange="state.settings.driveClientId=this.value.trim();persistState(false);updateSyncBadge();" />
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
-            <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">${svgIcon('cloud', 14)} Subir ahora</button>
-            <button class="chip-btn" onclick="connectAndSyncDrive('pull')">${svgIcon('download', 14)} Traer</button>
+            <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">${svgIcon('cloud', 14)} Subir</button>
+            <button class="chip-btn" onclick="connectAndSyncDrive('pull')">${svgIcon('download', 14)} Descargar</button>
             <button class="chip-btn" onclick="openDriveSnapshotsModal()">${svgIcon('backup', 14)} Copias de seguridad</button>
-            <button class="chip-btn red" onclick="resetDriveSyncLock()">↻ Destrabar</button>
+            <button class="chip-btn red" onclick="resetDriveSyncLock()">↻ Reiniciar conexión</button>
           </div>
           ${lastDriveLog ? `<div id="driveStatusBox" style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:11.5px;color:var(--muted)">${esc(lastDriveLog)}</div>` : '<div id="driveStatusBox" style="display:none"></div>'}
         </div>
@@ -161,7 +161,7 @@ function renderSettingsView() {
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="chip-btn blue" onclick="exportCSV(false)">${svgIcon('download', 14)} Exportar CSV</button>
-            <button class="chip-btn blue" onclick="exportBackupJSON()">${svgIcon('download', 14)} Copia JSON</button>
+            <button class="chip-btn blue" onclick="exportBackupJSON()">${svgIcon('download', 14)} Exportar JSON</button>
             <label class="chip-btn" style="cursor:pointer">
               ${svgIcon('upload', 14)} Restaurar JSON
               <input type="file" accept=".json" style="display:none" onchange="restoreBackupJSON(this)" />
@@ -173,7 +173,7 @@ function renderSettingsView() {
         <div class="card span-2">
           <div class="card-title">
             <span>Aplicación</span>
-            <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.21.4</span>
+            <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.21.5</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="chip-btn blue" onclick="checkAppUpdateNow()">${svgIcon('refresh', 14)} Buscar actualización</button>
@@ -208,7 +208,7 @@ async function populateSafetyBackupRescueSlot() {
     slot.innerHTML = `
       <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--line-hair);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <div style="font-size:11.5px;color:var(--muted)">Copia de seguridad automática: <strong>${esc(bkDate)}</strong> (${bkSets.toLocaleString('es-AR')} series)</div>
-        <button class="chip-btn amber" style="padding:5px 9px;font-size:11.5px" onclick="restoreSafetyBackupNow()">↩ Rescatar copia</button>
+        <button class="chip-btn amber" style="padding:5px 9px;font-size:11.5px" onclick="restoreSafetyBackupNow()">↩ Restaurar copia</button>
       </div>
     `;
   } catch (e) {}
@@ -221,7 +221,7 @@ async function restoreSafetyBackupNow() {
   Object.values(bk.workouts || {}).forEach(bs => bs.forEach(b => bkSets += (b.sets || []).length));
   const bkDate = bk._backupDate ? formatDateDMY4(bk._backupDate) : formatDateTimeAR(bk.updatedAt);
   openConfirmModal({
-    title: 'Rescatar copia automática',
+    title: 'Restaurar copia automática',
     icon: 'backup',
     message: `¿Restaurar la copia interna del ${bkDate} (${bkSets.toLocaleString('es-AR')} series)? Se conservará tu configuración local y de Google Drive.`,
     confirmLabel: 'Restaurar copia',
@@ -251,6 +251,15 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.21.5',
+      items: [
+        'Sesión, tacto y controles: corrección del solapamiento táctil entre ✓ y ••• (prioridad para completar serie y recorte del área superior de •••); barra rápida de peso/reps sin botón ✓ (se cierra al tocar afuera); menú ⋮ de ejercicio sin círculo de color y con Primario y Secundario(s) en líneas separadas; selector de RPE en orden ascendente (6 a 10) en Sesión y Modo entrenamiento.',
+        'Modo entrenamiento OLED y temporizador de Elongación: Serie X: peso × reps en una sola línea, peso y reps juntos en la primera fila de controles y RIR/RPE en su propia línea abajo; corrección del fallo recursivo que dejaba el descanso de Elongación detenido en 00:00 sin iniciar el ejercicio siguiente, persistencia en todas las fases, pausa entre estiramientos tomada de Preparación del temporizador y descanso individual oculto en Elongación (Sesión, Rutinas y Editar ejercicio).',
+        'Superseries y propagación: descanso unificado a nivel de superserie en el editor de rutinas (oculto en cada integrante y sincronizado también en Sesión, oculto en Natación/Boulder); corrección del botón Aplicar en ejercicios unilaterales y superseries (toque confiable al editar el lado D, preservado al marcar ✓ en superseries, protección del lado opuesto en el stepper y separación entre aproximaciones W y series efectivas).',
+        'Glosario unificado en toda la app: Eliminar para borrados definitivos, Quitar para sacar del día o superserie, Agregar y Vincular sin sinónimos mezclados, Copiar y Traer a Extras, Subir / Descargar / Reiniciar conexión / Exportar JSON / Restaurar copia en Ajustes → Datos, y acciones Iniciar / Finalizar con avisos neutros (Preparación y Cambio de lado) en cronómetros y Modo entrenamiento.'
+      ]
+    },
     {
       v: 'v2.21.4',
       items: [
@@ -546,7 +555,7 @@ function openDriveGuideModal() {
         <li style="margin-bottom:6px">En <strong>APIs &amp; Services → Library</strong>, buscá y activá <strong>Google Drive API</strong>.</li>
         <li style="margin-bottom:6px">En <strong>OAuth consent screen → Audience</strong>, elegí <em>External</em> y tocá <strong>Publish app</strong> (o agregá tu Gmail en <em>Test users</em>).</li>
         <li style="margin-bottom:6px">En <strong>Clients / Credentials → Create OAuth client ID → Web application</strong>, agregá en <em>Authorized JavaScript origins</em> solo la base de tu enlace (ej: <code>https://tuusuario.github.io</code>, sin barra final).</li>
-        <li style="margin-bottom:6px">Copiá el <strong>Client ID</strong> (termina en <code>.apps.googleusercontent.com</code>), pegalo en Ajustes junto con tu Gmail predeterminado y tocá <strong>Subir ahora</strong>.</li>
+        <li style="margin-bottom:6px">Copiá el <strong>Client ID</strong> (termina en <code>.apps.googleusercontent.com</code>), pegalo en Ajustes junto con tu Gmail predeterminado y tocá <strong>Subir</strong>.</li>
       </ol>
       <button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px;margin-top:8px" onclick="closeModal()">Entendido</button>
     </div>
@@ -697,7 +706,7 @@ async function checkAppUpdateNow() {
       await Promise.all(keys.map(k => caches.delete(k)));
     }
     const url = new URL(location.href);
-    url.searchParams.set('v', '2.21.4_' + Date.now());
+    url.searchParams.set('v', '2.21.5_' + Date.now());
     location.replace(url.toString());
   } catch (e) {
     location.reload();
@@ -814,11 +823,11 @@ function onSyncPillClick() {
   openModal('Google Drive', `
     <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Última sincronización: <strong>${esc(lastTxt)}</strong></div>
     <button class="menu-sheet-btn" onclick="closeModal();connectAndSyncDrive('push');">
-      <span>${svgIcon('cloud', 15)} Subir ahora</span>
+      <span>${svgIcon('cloud', 15)} Subir a Drive</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="closeModal();connectAndSyncDrive('pull');">
-      <span>${svgIcon('download', 15)} Traer de Drive</span>
+      <span>${svgIcon('download', 15)} Descargar de Drive</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="closeModal();openDriveSnapshotsModal();">
@@ -842,7 +851,7 @@ function resetDriveSyncLock() {
   driveTokenExp = 0;
   try { localStorage.removeItem(SS_TOKEN_KEY); sessionStorage.removeItem(SS_TOKEN_KEY); } catch (e) {}
   updateSyncBadge();
-  setDriveLog('Conexión reiniciada. Tocá "Subir ahora" para reintentar.');
+  setDriveLog('Conexión reiniciada. Tocá "Subir" para reintentar.');
   showToast('Conexión de Drive reiniciada ✓');
 }
 
@@ -1641,7 +1650,7 @@ async function syncPullFromDrive(interactive = false) {
         headers: { Authorization: 'Bearer ' + token }
       }, 25000);
     }
-    if (r.status === 401) handleDriveAuthExpired('Traer');
+    if (r.status === 401) handleDriveAuthExpired('Descargar');
     if (!r.ok) throw new Error(`Error leyendo Drive (${r.status})`);
     const remote = await r.json();
     if (!interactive) {

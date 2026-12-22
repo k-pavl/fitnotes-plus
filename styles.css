@@ -477,7 +477,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .set-row {
   display: grid;
   grid-template-columns: 28px 1fr auto auto;
-  align-items: center; column-gap: 6px; row-gap: 2px;
+  align-items: center; column-gap: 6px; row-gap: 4px;
   padding: 6px 4px 4px; border-radius: 10px;
   border-bottom: 1px solid var(--line-subtle);
 }
@@ -529,6 +529,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .rir-select.has-val { color: var(--text); border-color: rgba(59,130,246,.5); }
 
 .check-btn {
+  position: relative; z-index: 2;
   width: 40px; height: 36px; border-radius: 10px;
   background: var(--surface2); border: 1.5px solid var(--border);
   color: var(--dim); font-size: 17px; font-weight: 800;
@@ -824,10 +825,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .qs-btn:active { background: var(--blue); color: #fff; }
 .qs-btn.pos { border-color: rgba(16,185,129,.45); color: var(--ink-green); }
 .qs-btn.neg { border-color: rgba(239,68,68,.38); color: var(--ink-red); }
-.qs-close {
-  width: 30px; height: 34px; border-radius: 8px; background: var(--surface3);
-  color: var(--muted); font-size: 13px; font-weight: 800; flex-shrink: 0;
-}
 
 /* ==================== v2.10 Styles ==================== */
 .vol-track-inner { width: 100%; height: 100%; border-radius: 99px; overflow: hidden; display: flex; }
@@ -899,9 +896,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .ss-round-hdr:first-child { border-top: none; margin-top: 0; padding-top: 2px; }
 .ss-ex-mini { font-size: 12px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 5px; margin-bottom: 2px; }
 .sleep-edit-row {
-  display: none; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;
-  margin-top: 16px; padding: 8px 10px; border-radius: 12px;
-  background: #07090d; border: 1px solid #18202c; max-width: 340px;
+  display: none; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  margin-top: 16px; padding: 9px 10px; border-radius: 12px;
+  background: #07090d; border: 1px solid #18202c; width: min(92vw, 350px);
 }
 .sleep-edit-row.open { display: flex; }
 .sleep-ed-btn {
@@ -1252,7 +1249,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   content: ''; position: absolute; top: -4px; bottom: -4px; left: -5px; right: -4px;
 }
 .set-detail-btn::after {
-  content: ''; position: absolute; top: -8px; bottom: -8px; left: -8px; right: -6px;
+  content: ''; position: absolute; top: 0; bottom: -6px; left: -10px; right: -6px;
 }
 .sb-btn.lock-icon-btn::after {
   content: ''; position: absolute; top: -6px; bottom: -6px; left: -5px; right: -5px;
@@ -1485,9 +1482,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .ds-foot-btn { flex: 1; justify-content: center; padding: 9px 10px; }
 .menu-sheet-sep { height: 1px; background: var(--line-hair); margin: 8px 0; }
 .modal-ex-meta {
-  display: flex; align-items: center; gap: 7px;
+  display: flex; flex-direction: column; gap: 2px;
   font-size: 12px; color: var(--muted);
-  margin: -4px 0 10px; padding: 0 2px; line-height: 1.35;
+  margin: -4px 0 10px; padding: 0 2px; line-height: 1.38;
 }
 .inline-pop-foot { margin: 0 10px 8px; }
 .rest-foot-btn { color: var(--ink-amber); }
@@ -1517,3 +1514,31 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .list-item.sel-green { border-color: var(--green); background: var(--green-bg); }
 .cat-dot-pend { background: rgba(245,158,11,.7); }
 .mini-tag.tag-warn { color: var(--ink-amber); border-color: var(--amber); }
+
+/* ==================== v2.21.5 OLED 2-Row Controls & Routine Superset Rest Header ==================== */
+#oledSleep .sleep-ex-line { color: #8b9bb0; font-size: 15px; font-weight: 700; margin-bottom: 2px; }
+#oledSleep .sleep-set-line { color: #68768a; font-size: 15px; font-weight: 600; white-space: nowrap; }
+#oledSleep .sleep-eff-line { color: #5b687a; font-size: 13px; font-weight: 700; margin-top: 3px; }
+.sleep-ed-main {
+  display: flex; align-items: center; justify-content: center;
+  gap: 6px; flex-wrap: nowrap; width: 100%;
+}
+.sleep-r-grp { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.sleep-ed-main .sleep-ed-btn { padding: 6px 8px; min-width: 32px; white-space: nowrap; }
+.sleep-ed-rir-row { display: flex; justify-content: center; width: 100%; }
+.sleep-ed-rir-row .sleep-ed-sel { min-width: 96px; text-align: center; }
+
+.rt-ss-hdr {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin: 8px 0 4px; padding: 5px 9px; border-radius: 9px;
+  background: var(--surface2); border: 1px solid var(--border);
+  border-left: 3px solid var(--ss-color, var(--cyan));
+}
+.rt-ss-title {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 12px; font-weight: 800; color: var(--ss-color, var(--text));
+}
+.rt-rest-btn {
+  color: var(--ink-amber); font-weight: 700; font-size: 11.5px;
+  white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;
+}

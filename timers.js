@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.4 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.21.5 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
 let oledLoopId = null;
@@ -181,17 +181,18 @@ function renderOledEditRow(bIdx, sIdx) {
     }
     return;
   }
-  const rirOpts = effMode === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '10', '9', '8', '7', '6'];
-  let h = '';
+  const rirOpts = effMode === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '6', '7', '8', '9', '10'];
+  let mainH = '';
   if (m.w) {
-    h += `<div class="sleep-w-grp"><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'w',-${wStep})" aria-label="Restar peso">−</button><button class="sleep-ed-btn step-mid" onclick="cycleOledWeightStep()" title="Tocá para cambiar salto (1,25 / 2,5 / 5 kg)">±${esc(fmtDec(wStep))}</button><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'w',${wStep})" aria-label="Sumar peso">+</button></div>`;
+    mainH += `<div class="sleep-w-grp"><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'w',-${wStep})" aria-label="Restar peso">−</button><button class="sleep-ed-btn step-mid" onclick="cycleOledWeightStep()" title="Tocá para cambiar salto (1,25 / 2,5 / 5 kg)">±${esc(fmtDec(wStep))}</button><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'w',${wStep})" aria-label="Sumar peso">+</button></div>`;
   }
   if (m.r) {
-    h += `<button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'r',-1)">−1 rep</button>`;
-    h += `<button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'r',1)">+1 rep</button>`;
+    mainH += `<div class="sleep-r-grp"><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'r',-1)">−1 rep</button><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'r',1)">+1 rep</button></div>`;
   }
+  let h = '';
+  if (mainH) h += `<div class="sleep-ed-main">${mainH}</div>`;
   if (showRir) {
-    h += `<select class="sleep-ed-sel" onchange="oledSetRir(${bIdx},${sIdx},this.value)">${rirOpts.map(v => `<option value="${v}" ${String(s.rir||'')===v?'selected':''}>${v===''?effMode:effMode+' '+v}</option>`).join('')}</select>`;
+    h += `<div class="sleep-ed-rir-row"><select class="sleep-ed-sel" onchange="oledSetRir(${bIdx},${sIdx},this.value)">${rirOpts.map(v => `<option value="${v}" ${String(s.rir||'')===v?'selected':''}>${v===''?effMode:effMode+' '+v}</option>`).join('')}</select></div>`;
   }
   row.dataset.editKey = targetKey;
   row.innerHTML = h;
@@ -235,7 +236,9 @@ function buildHandsFreeQueue(dt, startBIdx, startSIdx, restrictPhase = null) {
       if (!blk || !blk.sets[it.sIdx] || blk.sets[it.sIdx].done) continue;
       if (getBlockPhase(blk) !== restrictPhase) continue;
       const cfg = state.exercises[blk.ex] || {};
-      if (isExerciseHandsFree(cfg)) queue.push({ bIdx: it.bIdx, sIdx: it.sIdx });
+      if (isExerciseHandsFree(cfg) || (restrictPhase === 'cooldown' && getExMetrics(cfg).t)) {
+        queue.push({ bIdx: it.bIdx, sIdx: it.sIdx });
+      }
     }
     return queue;
   }
@@ -376,7 +379,7 @@ function onOledSleepActionBtn() {
     updateOledSleepDisplay();
     return;
   }
-  if (isExerciseHandsFree(next.cfg)) {
+  if (isExerciseHandsFree(next.cfg) || (getBlockPhase(next.block) === 'cooldown' && getExMetrics(next.cfg).t)) {
     if (getBlockPhase(next.block) === 'cooldown') {
       startPhaseHandsFreeSequence('cooldown', true);
     } else {
@@ -450,13 +453,16 @@ function updateOledSleepDisplay() {
       clk.textContent = formatSec(elapsed);
       st.textContent = `En serie · ${blk.ex}`;
       const setLbl = getSetDisplayLabel(blk.sets, oledActiveSet.sIdx);
+      const briefCore = formatSetBrief(setObj, cfg, { hideEffort: true });
+      const effLine = ((setObj.st || 'E') !== 'W' && setObj.rir !== '' && setObj.rir != null)
+        ? `${getSetEffortScale(setObj) || (state?.settings?.effortMode || 'RIR')} ${setObj.rir}` : '';
       const ctxNote = buildOledContextNote(blk, setObj, cfg);
-      nxt.innerHTML = `${esc(`${setLbl}: ${formatSetBrief(setObj, cfg)}`)}${ctxNote ? `<div class="sleep-ctx-note">${esc(ctxNote)}</div>` : ''}`;
+      nxt.innerHTML = `<div class="sleep-set-line">${esc(`${setLbl}: ${briefCore}`)}</div>${effLine ? `<div class="sleep-eff-line">${esc(effLine)}</div>` : ''}${ctxNote ? `<div class="sleep-ctx-note">${esc(ctxNote)}</div>` : ''}`;
       renderOledEditRow(oledActiveSet.bIdx, oledActiveSet.sIdx);
       if (btn) {
         btn.style.display = 'inline-block';
         btn.className = 'sleep-btn finish-set';
-        btn.textContent = 'Terminé la serie';
+        btn.textContent = 'Finalizar serie';
       }
       return;
     }
@@ -498,7 +504,7 @@ function updateOledSleepDisplay() {
 
     if (timer.mode === 'prep') {
       el.classList.add('hf-prep');
-      st.textContent = `Preparate${timer.isUniTimer ? ' · izq' : ''}${pauseTag}`;
+      st.textContent = `Preparación${timer.isUniTimer ? ' · izq' : ''}${pauseTag}`;
       nxt.textContent = `${timer.exerciseName || ''} · ${roundLbl}${seqBadge}`;
     } else if (timer.mode === 'seq_gap') {
       el.classList.add('hf-rest');
@@ -506,7 +512,7 @@ function updateOledSleepDisplay() {
       nxt.textContent = `Sigue: ${timer.exerciseName || ''} · ${roundLbl}${seqBadge}`;
     } else if (timer.mode === 'switch_side') {
       el.classList.add('hf-switch');
-      st.textContent = `Cambiá de lado · der${pauseTag}`;
+      st.textContent = `Cambio de lado · der${pauseTag}`;
       nxt.textContent = `${timer.exerciseName || ''} · ${roundLbl}${seqBadge}`;
     } else {
       el.classList.add('hf-work');
@@ -548,15 +554,18 @@ function updateOledSleepDisplay() {
 
   if (nextInfo) {
     const setLbl = getSetDisplayLabel(nextInfo.block.sets, nextInfo.sIdx);
-    const isAuto = isExerciseHandsFree(nextInfo.cfg);
+    const isAuto = isExerciseHandsFree(nextInfo.cfg) || (getBlockPhase(nextInfo.block) === 'cooldown' && getExMetrics(nextInfo.cfg).t);
+    const briefCore = formatSetBrief(nextInfo.set, nextInfo.cfg, { hideEffort: true });
+    const effLine = ((nextInfo.set.st || 'E') !== 'W' && nextInfo.set.rir !== '' && nextInfo.set.rir != null)
+      ? `${getSetEffortScale(nextInfo.set) || (state?.settings?.effortMode || 'RIR')} ${nextInfo.set.rir}` : '';
     const ctxNote = buildOledContextNote(nextInfo.block, nextInfo.set, nextInfo.cfg);
-    nxt.innerHTML = `${esc(`Siguiente: ${nextInfo.block.ex} · ${setLbl} (${formatSetBrief(nextInfo.set, nextInfo.cfg)})`)}${ctxNote ? `<div class="sleep-ctx-note">${esc(ctxNote)}</div>` : ''}`;
+    nxt.innerHTML = `<div class="sleep-ex-line">${esc(`Siguiente: ${nextInfo.block.ex}`)}</div><div class="sleep-set-line">${esc(`${setLbl}: ${briefCore}`)}</div>${effLine ? `<div class="sleep-eff-line">${esc(effLine)}</div>` : ''}${ctxNote ? `<div class="sleep-ctx-note">${esc(ctxNote)}</div>` : ''}`;
     if (!isAuto && (timer.mode === 'rest' || timer.mode === 'idle')) renderOledEditRow(nextInfo.bIdx, nextInfo.sIdx);
     else clearEditRow();
     if (btn) {
       btn.style.display = 'inline-block';
       btn.className = 'sleep-btn';
-      btn.textContent = isAuto ? '▶ Iniciar temporizador' : '▶ Empezar serie';
+      btn.textContent = isAuto ? '▶ Iniciar temporizador' : '▶ Iniciar serie';
     }
   } else {
     clearEditRow();
@@ -724,7 +733,9 @@ function startExerciseTimer(bIdx, opts = {}) {
     timer.mode = 'prep';
     timer.startTs = Date.now();
     timer.targetSec = prepSec;
-    tickTimer();
+    persistActiveTimer();
+    ensureTimerLoop();
+    tickTimer(false);
   }
 }
 
@@ -749,7 +760,9 @@ function beginActiveTimedExercise() {
   timer.prepLastBeep = -1;
   playBeep('ex_start');
   vibrate([120, 60, 180]);
-  tickTimer();
+  persistActiveTimer();
+  ensureTimerLoop();
+  tickTimer(false);
 }
 
 function beginSwitchSidePrep() {
@@ -766,7 +779,9 @@ function beginSwitchSidePrep() {
   timer.prepLastBeep = -1;
   playBeep('ex_switch');
   vibrate([140, 70, 140]);
-  tickTimer();
+  persistActiveTimer();
+  ensureTimerLoop();
+  tickTimer(false);
 }
 
 function beginRightTimedExercise() {
@@ -778,90 +793,105 @@ function beginRightTimedExercise() {
   timer.prepLastBeep = -1;
   playBeep('ex_start');
   vibrate([120, 60, 180]);
-  tickTimer();
+  persistActiveTimer();
+  ensureTimerLoop();
+  tickTimer(false);
 }
 
+let _finishingTimedSet = false;
 function finishTimedExerciseSet() {
-  const bIdx = timer.blockIdx;
-  const sIdx = timer.setIdx;
-  const exName = timer.exerciseName;
-  const dt = timer.date || currentDate;
-  const baseRestSec = resolveRestSec(timer.chainRestSec, resolveRestSec(state.settings.defaultRestSec, 90));
-  const wasSeq = !!timer.seqActive;
+  if (_finishingTimedSet) return;
+  _finishingTimedSet = true;
+  try {
+    const bIdx = timer.blockIdx;
+    const sIdx = timer.setIdx;
+    const exName = timer.exerciseName;
+    const dt = timer.date || currentDate;
+    const baseRestSec = resolveRestSec(timer.chainRestSec, resolveRestSec(state.settings.defaultRestSec, 90));
+    const wasSeq = !!timer.seqActive;
 
-  let shouldChainRest = !!state.settings.chainRestAfterExTimer && !wasSeq && baseRestSec > 0;
-  let isW = false;
-  if (dt && bIdx != null && sIdx != null && state.workouts[dt]?.[bIdx]?.sets?.[sIdx]) {
-    const dayBlocks = state.workouts[dt];
-    const blk = dayBlocks[bIdx];
-    const stObj = blk.sets[sIdx];
-    stObj.done = true;
-    isW = (stObj.st || 'E') === 'W';
-    const ph = getBlockPhase(blk);
-    const _blkCfg = state.exercises[blk.ex] || {};
-    if (ph === 'sport') { if (!isActivityTotalTimeBlock(_blkCfg, blk)) startSportTurnIfNeeded(blk, dt); }
-    else startSessionClockIfNeeded(dt);
-    if (!isEffectiveWorkBlock(blk, _blkCfg)) shouldChainRest = false;
-    if (isEffectiveWorkBlock(blk, _blkCfg) && !isW) {
-      recalculateExercisePRs(blk.ex);
-    }
-    if (blk.sets.every(x => x.done)) { blk._expanded = false; delete blk.skipReason; }
-    checkAutoCollapsePhase(dt, ph);
-    if (!isLastInSupersetRound(dayBlocks, bIdx, sIdx)) shouldChainRest = false;
-    markDayUpdated(dt, bIdx);
-    invalidatePrevCache();
-    persistState();
-  }
-
-  if (wasSeq) {
-    timer.seqPos++;
-    if (timer.seqPos < timer.seqQueue.length) {
-      const nextItem = timer.seqQueue[timer.seqPos];
-      const nextBlk = (state.workouts[dt] || [])[nextItem.bIdx];
-      const prevBlk = (state.workouts[dt] || [])[bIdx];
-      const gapSec = prevBlk ? getBlockRestSec(prevBlk) : 0;
-      renderAll();
-      if (gapSec > 0 && nextBlk) {
-        playBeep('seq_rest');
-        vibrate([140, 70, 140]);
-        timer.mode = 'seq_gap';
-        timer.startTs = Date.now();
-        timer.paused = false;
-        timer.pausedAt = 0;
-        timer.targetSec = gapSec;
-        timer.exerciseName = nextBlk.ex;
-        timer.blockIdx = nextItem.bIdx;
-        timer.setIdx = nextItem.sIdx;
-        timer.prepLastBeep = -1;
-        tickTimer();
-      } else if (nextBlk) {
-        // 0s rest (EMOM / continuous): jump directly to next work round with audio cue
-        startExerciseTimer(nextItem.bIdx, { sIdx: nextItem.sIdx, date: dt, keepSequence: true, skipPrep: true });
-      } else {
-        stopTimer();
+    let shouldChainRest = !!state.settings.chainRestAfterExTimer && !wasSeq && baseRestSec > 0;
+    let isW = false;
+    if (dt && bIdx != null && sIdx != null && state.workouts[dt]?.[bIdx]?.sets?.[sIdx]) {
+      const dayBlocks = state.workouts[dt];
+      const blk = dayBlocks[bIdx];
+      const stObj = blk.sets[sIdx];
+      stObj.done = true;
+      isW = (stObj.st || 'E') === 'W';
+      const ph = getBlockPhase(blk);
+      const _blkCfg = state.exercises[blk.ex] || {};
+      if (ph === 'sport') { if (!isActivityTotalTimeBlock(_blkCfg, blk)) startSportTurnIfNeeded(blk, dt); }
+      else startSessionClockIfNeeded(dt);
+      if (!isEffectiveWorkBlock(blk, _blkCfg)) shouldChainRest = false;
+      if (isEffectiveWorkBlock(blk, _blkCfg) && !isW) {
+        recalculateExercisePRs(blk.ex);
       }
+      if (blk.sets.every(x => x.done)) { blk._expanded = false; delete blk.skipReason; }
+      checkAutoCollapsePhase(dt, ph);
+      if (!isLastInSupersetRound(dayBlocks, bIdx, sIdx)) shouldChainRest = false;
+      markDayUpdated(dt, bIdx);
+      invalidatePrevCache();
+      persistState();
+    }
+
+    if (wasSeq) {
+      timer.seqPos++;
+      if (timer.seqPos < timer.seqQueue.length) {
+        const nextItem = timer.seqQueue[timer.seqPos];
+        const nextBlk = (state.workouts[dt] || [])[nextItem.bIdx];
+        const prevBlk = (state.workouts[dt] || [])[bIdx];
+        const isCooldownGap = prevBlk && getBlockPhase(prevBlk) === 'cooldown';
+        const gapSec = isCooldownGap
+          ? Math.max(0, Number(state.settings.exPrepSec ?? 5))
+          : (prevBlk ? getBlockRestSec(prevBlk) : 0);
+        if (gapSec > 0 && nextBlk) {
+          timer.mode = 'seq_gap';
+          timer.startTs = Date.now();
+          timer.paused = false;
+          timer.pausedAt = 0;
+          timer.targetSec = gapSec;
+          timer.exerciseName = nextBlk.ex;
+          timer.blockIdx = nextItem.bIdx;
+          timer.setIdx = nextItem.sIdx;
+          timer.prepLastBeep = -1;
+          playBeep('seq_rest');
+          vibrate([140, 70, 140]);
+          persistActiveTimer();
+          ensureTimerLoop();
+          renderAll();
+          tickTimer(false);
+        } else if (nextBlk) {
+          startExerciseTimer(nextItem.bIdx, { sIdx: nextItem.sIdx, date: dt, keepSequence: true, skipPrep: true });
+          renderAll();
+        } else {
+          stopTimer();
+          renderAll();
+        }
+        return;
+      }
+      playBeep('seq_finish');
+      vibrate([220, 90, 220, 90, 380]);
+      stopTimer();
+      renderAll();
+      showToast('✓ Temporizador completado');
       return;
     }
-    playBeep('seq_finish');
-    vibrate([220, 90, 220, 90, 380]);
-    stopTimer();
-    renderAll();
-    showToast('✓ Temporizador completado');
-    return;
-  }
 
-  playBeep('ex_done');
-  vibrate([200, 90, 200, 90, 320]);
+    playBeep('ex_done');
+    vibrate([200, 90, 200, 90, 320]);
 
-  if (shouldChainRest) {
-    const restSec = isW ? Math.max(5, Math.round(baseRestSec / 2)) : baseRestSec;
-    startRestTimer(restSec, exName, bIdx, isW);
-    renderAll();
-    showToast(`✓ Serie completada · Descanso ${formatSec(restSec)}`);
-  } else {
-    stopTimer();
-    renderAll();
-    showToast('✓ Serie completada');
+    if (shouldChainRest) {
+      const restSec = isW ? Math.max(5, Math.round(baseRestSec / 2)) : baseRestSec;
+      startRestTimer(restSec, exName, bIdx, isW);
+      renderAll();
+      showToast(`✓ Serie completada · Descanso ${formatSec(restSec)}`);
+    } else {
+      stopTimer();
+      renderAll();
+      showToast('✓ Serie completada');
+    }
+  } finally {
+    _finishingTimedSet = false;
   }
 }
 
@@ -969,6 +999,7 @@ function adjustTimer(delta) {
   if (timer.mode === 'rest' && (timer.targetSec - (nowTs - timer.startTs) / 1000) > 0) {
     timer.overtimeAlerted = false;
   }
+  persistActiveTimer();
   tickTimer();
   updateOledSleepDisplay();
 }
@@ -996,13 +1027,13 @@ function renderRestBarHtml() {
         <button class="rb-btn" id="rbPlusBtn" onclick="adjustTimer(15)">+15s</button>
         <button class="rb-btn" id="rbPauseBtn" style="display:none" onclick="toggleTimerPause()">⏸</button>
         <button class="rb-btn" onclick="enterOledSleep()" title="Modo entrenamiento">${svgIcon('bolt', 14, 'var(--bolt-sleep)')}</button>
-        <button class="rb-btn go" id="rbGoBtn" onclick="startNextSetFromTimer()">▶ Arranqué serie</button>
+        <button class="rb-btn go" id="rbGoBtn" onclick="startNextSetFromTimer()">▶ Iniciar serie</button>
       </div>
     </div>
   `;
 }
 
-function tickTimer() {
+function tickTimer(allowAdvance = true) {
   const slot = document.getElementById('restTimerSlot');
   syncTopbarTimerClass();
   if (timer.mode === 'idle') {
@@ -1045,21 +1076,21 @@ function tickTimer() {
     else if (timer.mode === 'switch_side') barCard.classList.add('switch-mode');
     clk.textContent = formatSec(ceilRem);
     title.innerHTML = timer.mode === 'switch_side'
-      ? `⇄ Cambiá de lado (der)...${esc(pauseTag)}`
+      ? `⇄ Cambio de lado (der)...${esc(pauseTag)}`
       : (timer.mode === 'seq_gap'
           ? `${svgIcon('stopwatch', 13, 'var(--blue)')} Descanso · sigue ${timer.seqPos + 1}/${timer.seqQueue.length}${esc(pauseTag)}`
-          : `${svgIcon('hourglass', 13)} Preparate${timer.isUniTimer ? ' (izq)' : ''}...${esc(pauseTag)}`);
+          : `${svgIcon('hourglass', 13)} Preparación${timer.isUniTimer ? ' (izq)' : ''}...${esc(pauseTag)}`);
     const blkBar = (state.workouts[timer.date || currentDate] || [])[timer.blockIdx];
     sub.textContent = `${timer.exerciseName} · ${blkBar ? getSetDisplayLabel(blkBar.sets, timer.setIdx ?? 0) : `Serie ${(timer.setIdx ?? 0) + 1}`}`;
     bar.style.width = (timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100) + '%';
     goBtn.className = 'rb-btn go';
-    goBtn.textContent = '▶ Arrancar ya';
+    goBtn.textContent = '▶ Iniciar ahora';
     goBtn.onclick = () => skipExercisePrep();
     if (!timer.paused && ceilRem <= 3 && ceilRem >= 1 && timer.prepLastBeep !== ceilRem) {
       timer.prepLastBeep = ceilRem;
       playBeep('tick');
     }
-    if (!timer.paused && rem <= 0) {
+    if (allowAdvance && !timer.paused && rem <= 0) {
       skipExercisePrep();
       return;
     }
@@ -1074,7 +1105,7 @@ function tickTimer() {
     sub.textContent = timer.exerciseName;
     bar.style.width = (timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100) + '%';
     goBtn.className = 'rb-btn go';
-    goBtn.textContent = (timer.mode === 'exercise' && timer.isUniTimer) ? '⇄ Pasar a der' : 'Terminar';
+    goBtn.textContent = (timer.mode === 'exercise' && timer.isUniTimer) ? '⇄ Pasar a der' : 'Finalizar';
     goBtn.onclick = () => {
       if (timer.mode === 'exercise' && timer.isUniTimer) beginSwitchSidePrep();
       else finishTimedExerciseSet();
@@ -1083,7 +1114,7 @@ function tickTimer() {
       timer.prepLastBeep = ceilRem;
       playBeep('tick');
     }
-    if (!timer.paused && rem <= 0) {
+    if (allowAdvance && !timer.paused && rem <= 0) {
       if (timer.mode === 'exercise' && timer.isUniTimer) beginSwitchSidePrep();
       else finishTimedExerciseSet();
       return;
@@ -1102,7 +1133,7 @@ function tickTimer() {
       title.innerHTML = elapsed >= timer.targetSec + grace ? `${svgIcon('warn', 13, 'var(--ink-red-mark)')} ¡Pasado de descanso!` : '✓ Fin del descanso';
       sub.textContent = `${timer.exerciseName || 'Serie'} · Objetivo ${formatSec(timer.targetSec)}`;
       goBtn.className = 'rb-btn go-urgent';
-      goBtn.textContent = '▶ Arranqué serie';
+      goBtn.textContent = '▶ Iniciar serie';
 
       if (!timer.readyAlerted) {
         timer.readyAlerted = true;
@@ -1127,7 +1158,7 @@ function tickTimer() {
       title.innerHTML = timer.isWarmupRest ? `${svgIcon('stopwatch', 13, 'var(--blue)')} Descanso aproximación (½)` : `${svgIcon('stopwatch', 13, 'var(--blue)')} Descanso`;
       sub.textContent = `${timer.exerciseName || 'Serie'} · ${formatSec(timer.targetSec)}`;
       goBtn.className = 'rb-btn go';
-      goBtn.textContent = '▶ Arranqué serie';
+      goBtn.textContent = '▶ Iniciar serie';
     }
   }
   updateOledSleepDisplay();
@@ -1218,7 +1249,7 @@ function openDayNoteModal(iso = currentDate) {
   openModal(`Nota del día · ${formatDateDMY4(iso)}`, `
     <textarea id="dayNoteInput" rows="4" style="width:100%;font-size:13px" placeholder="Ej: Dormí 6h, molestia leve en hombro izquierdo, buena energía...">${esc(cur)}</textarea>
     <div class="modal-foot">
-      ${cur ? `<button class="chip-btn red" onclick="saveDayNote('${iso}','')">Borrar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
+      ${cur ? `<button class="chip-btn red" onclick="saveDayNote('${iso}','')">Eliminar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
       <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveDayNote('${iso}', document.getElementById('dayNoteInput').value)">Guardar nota</button>
     </div>
   `, { icon: 'note' });
@@ -1233,7 +1264,7 @@ function saveDayNote(iso, text) {
   persistState();
   closeModal();
   renderAll();
-  showToast(clean ? 'Nota guardada ✓' : 'Nota borrada');
+  showToast(clean ? 'Nota guardada ✓' : 'Nota eliminada');
 }
 
 function reopenSession(iso = currentDate) {
@@ -1302,7 +1333,7 @@ function openEditSportTimesModal(bIdx) {
       <input type="time" id="spEndIn" value="${eVal}" />
     </div>
     <div class="modal-foot">
-      <button class="chip-btn red" onclick="clearSportTimes(${bIdx})">Borrar</button>
+      <button class="chip-btn red" onclick="clearSportTimes(${bIdx})">Eliminar</button>
       <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveSportTimes(${bIdx})">Guardar horario</button>
     </div>
   `, { icon: 'clock' });
@@ -1318,7 +1349,7 @@ function clearSportTimes(bIdx) {
   persistState();
   closeModal();
   renderWorkoutView();
-  showToast('Horario borrado', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
+  showToast('Horario eliminado', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function saveSportTimes(bIdx) {
@@ -1370,7 +1401,7 @@ function clearSessionTimes(iso) {
   persistState();
   closeModal();
   renderAll();
-  showToast('Horario borrado', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
+  showToast('Horario eliminado', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function saveSessionTimes(iso) {
@@ -1473,7 +1504,7 @@ function renderFinishSessionModal() {
               <span class="mini-tag">${it.doneCount}/${it.totalCount} ✓</span>
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap">
-              <button class="chip-btn green" style="padding:5px 8px;font-size:11.5px" onclick="setFinishItemAction(${idx},'done','')">Lo terminé</button>
+              <button class="chip-btn green" style="padding:5px 8px;font-size:11.5px" onclick="setFinishItemAction(${idx},'done','')">Finalizado</button>
               ${SKIP_REASONS.map(r => `
                 <button class="chip-btn" style="padding:5px 8px;font-size:11.5px"
                   onclick="setFinishItemAction(${idx},'reason','${r.key}')">${svgIcon(r.icon, 13, r.iconCol)}<span>${esc(r.label)}</span></button>
@@ -1497,7 +1528,7 @@ function renderFinishSessionModal() {
             ${marked.map(({ it, idx }) => {
               const rm = it.action === 'reason' ? getSkipReasonMeta(it.reason) : null;
               const badgeHtml = it.action === 'done'
-                ? '<span class="mini-tag tag-ok">✓ Terminado</span>'
+                ? '<span class="mini-tag tag-ok">✓ Finalizado</span>'
                 : renderSkipTagHtml(rm, { compact: true, size: 12 });
               return `
                 <div class="finish-marked-row">
@@ -1813,7 +1844,7 @@ function renderSessionBar() {
               <span class="sb-meta">Sesión sin iniciar</span>
             </div>
             <div class="sb-actions">
-              <button class="sb-btn start" onclick="startSessionExplicit('${iso}')">▶ Empezar sesión</button>
+              <button class="sb-btn start" onclick="startSessionExplicit('${iso}')">▶ Iniciar sesión</button>
             </div>
           </div>
         ` : ''}

@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.4 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.21.5 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;
@@ -398,7 +398,7 @@ function openAddBodyMetricModal(editDate = null) {
       </div>
     </div>
     <div class="modal-foot">
-      ${isEdit ? `<button class="chip-btn red" onclick="deleteBodyMetric(${jsArg(editDate)})">${svgIcon('trash', 14)} Borrar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
+      ${isEdit ? `<button class="chip-btn red" onclick="deleteBodyMetric(${jsArg(editDate)})">${svgIcon('trash', 14)} Eliminar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
       <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveManualBodyMetric(${jsArg(editDate || '')})">Guardar medición</button>
     </div>
     ${!isEdit ? `
@@ -439,10 +439,10 @@ function importBodyMetricPaste() {
 
 function deleteBodyMetric(dt) {
   openConfirmModal({
-    title: 'Borrar medición',
+    title: 'Eliminar medición',
     icon: 'trash',
-    message: `¿Borrar la medición corporal del ${formatDateDMY4(dt)}?`,
-    confirmLabel: 'Borrar',
+    message: `¿Eliminar la medición corporal del ${formatDateDMY4(dt)}?`,
+    confirmLabel: 'Eliminar',
     danger: true,
     onConfirm: () => {
       state.bodyMetrics = (state.bodyMetrics || []).filter(x => x.date !== dt);
@@ -454,7 +454,7 @@ function deleteBodyMetric(dt) {
       persistState();
       closeModal();
       renderAll();
-      showToast('Medición borrada');
+      showToast('Medición eliminada');
     }
   });
 }
@@ -1674,7 +1674,7 @@ function renderAnalyticsBodyTab() {
                   ${x.mme != null ? ` · MME ${fmtDec(x.mme, 1)}` : ''}
                   ${x.fatPct != null ? ` · ${fmtDec(x.fatPct, 1)}%${x.weight != null ? ` (${fmtDec(x.weight * x.fatPct / 100, 1)} kg)` : ''}` : ''}
                 </button>
-                <button class="ex-tbtn" style="width:26px;height:26px;font-size:11.5px" onclick="deleteBodyMetric('${x.date}')" title="Borrar">✕</button>
+                <button class="ex-tbtn" style="width:26px;height:26px;font-size:11.5px" onclick="deleteBodyMetric('${x.date}')" title="Eliminar">✕</button>
               </div>
             `).join('')}
           </div>
@@ -1828,7 +1828,7 @@ function renderAnalyticsDiagnosticsTab() {
               ${diag.schedule.slots.map(s => `• <strong>${s.label}:</strong> ${s.sessions} ${s.sessions===1?'sesión':'sesiones'} (${s.planned ? Math.round(s.done/s.planned*100) : 0}% cumplido)`).join('<br/>')}
             </div>
           ` : ''}
-        ` : '<div style="font-size:12px;color:var(--muted)">Usá <strong>▶ Empezar</strong> y <strong>⏹ Finalizar</strong> en tus sesiones para ver promedios de duración por rutina.</div>'}
+        ` : '<div style="font-size:12px;color:var(--muted)">Usá <strong>▶ Iniciar</strong> y <strong>⏹ Finalizar</strong> en tus sesiones para ver promedios de duración por rutina.</div>'}
       </div>
 
       ${diag.asymmetries.length ? `
