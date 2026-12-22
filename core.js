@@ -1,4 +1,4 @@
-/* FitNotes+ v2.28.2 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.29.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -256,7 +256,7 @@ const METRIC_DEFS = [
   ['t',     'Tiempo (mm:ss / hh:mm:ss)'],
   ['d',     'Distancia (m / km)'],
   ['inc',   'Pendiente (%)'],
-  ['spd',   'Velocidad (km/h)'],
+  ['spd',   'Velocidad'],
   ['grade', 'Grado'],
   ['style', 'Estilo (Natación)']
 ];
@@ -647,8 +647,20 @@ function resolveRestSec(val, fallback = 90) {
   if (val != null && val !== '' && !isNaN(Number(val))) return Math.max(0, Number(val));
   return fallback;
 }
-function isExerciseHandsFree(cfg) {
-  return !!(cfg && cfg.autoSeq && getExMetrics(cfg).t);
+function isTimedExercise(cfg, blockOrPhase = null) {
+  if (!cfg || !getExMetrics(cfg).t) return false;
+  const ph = typeof blockOrPhase === 'string'
+    ? blockOrPhase
+    : (blockOrPhase ? getBlockPhase(blockOrPhase) : (cfg.defaultPhase || 'main'));
+  if (ph === 'sport' || cfg.cat === 'Natación' || cfg.cat === 'Escalada' || cfg.cat === 'Boulder') return false;
+  return true;
+}
+function isBlockContinuousTimed(blk, cfg = null) {
+  if (!blk) return false;
+  const c = cfg || state.exercises[blk.ex] || {};
+  const ph = getBlockPhase(blk);
+  if (!isTimedExercise(c, ph)) return false;
+  return ph === 'cooldown' || getBlockRestSec(blk) === 0;
 }
 
 function migrateState(loaded) {
@@ -1151,6 +1163,8 @@ function getExMetrics(cfg) {
   return typeToMetrics(cfg.type || 'wr');
 }
 function getExDistUnit(cfg) { return (cfg && cfg.dUnit === 'km') ? 'km' : 'm'; }
+const SPEED_UNITS = ['km/h', 'esc/min', 'nivel', 'rpm'];
+function getExSpeedUnit(cfg) { return (cfg && SPEED_UNITS.includes(cfg.spdUnit)) ? cfg.spdUnit : 'km/h'; }
 function getBodyMetricsForDate(iso, st = state) {
   const list = st?.bodyMetrics;
   if (!Array.isArray(list) || !list.length) return null;
@@ -1388,7 +1402,7 @@ function recalculateExercisePRs(exName, st = state) {
   const dates = Object.keys(st.workouts).sort();
 
   let priorDays = 0;
-  let bestLoad = 0, bestE1rm = 0, bestReps = 0, bestSec = 0;
+  let bestLoad = 0, bestReps = 0, bestSec = 0;
   const priorLoadReps = [];
 
   dates.forEach(dt => {
@@ -1413,7 +1427,6 @@ function recalculateExercisePRs(exName, st = state) {
           if (m.w) {
             const curLoad = getPrLoad(s);
             const curReps = Number(s.r) || 0;
-            const curE1rm = curReps > 0 ? calcEpley1RM(curLoad, curReps) : 0;
             let bestRepsAtLoad = 0;
             for (let i = 0; i < priorLoadReps.length; i++) {
               if (priorLoadReps[i].l >= curLoad - 0.01 && priorLoadReps[i].r > bestRepsAtLoad) {
@@ -1421,7 +1434,6 @@ function recalculateExercisePRs(exName, st = state) {
               }
             }
             if (curLoad > bestLoad + 0.01 && bestLoad > 0) prTag = 'Carga';
-            else if (curE1rm > bestE1rm * 1.005 && bestE1rm > 0) prTag = '1RM';
             else if (curReps > bestRepsAtLoad && bestRepsAtLoad > 0) prTag = 'Reps';
           } else if (m.r) {
             const curReps = Number(s.r) || 0;
@@ -1439,8 +1451,6 @@ function recalculateExercisePRs(exName, st = state) {
           const pl = getPrLoad(s);
           const pr = Number(s.r) || 0;
           if (pl > bestLoad) bestLoad = pl;
-          const e1 = pr > 0 ? calcEpley1RM(pl, pr) : 0;
-          if (e1 > bestE1rm) bestE1rm = e1;
           if (pl > 0 || pr > 0) priorLoadReps.push({ l: pl, r: pr });
         } else if (m.r) {
           const pr = Number(s.r) || 0;
@@ -1714,7 +1724,7 @@ function formatSetBrief(s, exCfg, opts = {}) {
     }
   }
   if (m.inc && s.inc != null && s.inc !== '') parts.push(`${fmtDec(s.inc)}%`);
-  if (m.spd && s.spd != null && s.spd !== '') parts.push(`${fmtDec(s.spd)}km/h`);
+  if (m.spd && s.spd != null && s.spd !== '') parts.push(`${fmtDec(s.spd)} ${getExSpeedUnit(exCfg)}`);
   if (s.grade) parts.push(s.grade);
   if (s.routes != null && s.routes !== '') parts.push(`${s.routes} bloques`);
   if (s.style) parts.push(s.style);
@@ -2105,11 +2115,12 @@ async function boot() {
         }
       } catch (bkErr) {}
       let needBootSave = _fullWorkoutsDirty;
-      if (!state.settings._v218PrCleaned || !state.settings._v221PrCleaned || !state.settings._v2211PrCleaned) {
+      if (!state.settings._v218PrCleaned || !state.settings._v221PrCleaned || !state.settings._v2211PrCleaned || !state.settings._v229PrNo1rmCleaned) {
         recalculateAllExercisePRs(state);
         state.settings._v218PrCleaned = true;
         state.settings._v221PrCleaned = true;
         state.settings._v2211PrCleaned = true;
+        state.settings._v229PrNo1rmCleaned = true;
         needBootSave = true;
       }
       if (needBootSave) {

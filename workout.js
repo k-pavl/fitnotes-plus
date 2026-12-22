@@ -1,4 +1,4 @@
-/* FitNotes+ v2.28.2 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.29.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -373,7 +373,7 @@ function renderPhaseSection(pKey, indices, blocks) {
   indices.forEach(i => {
     const blk = blocks[i];
     const cfg = state.exercises[blk.ex] || {};
-    const hf = isExerciseHandsFree(cfg) || (pKey === 'cooldown' && getExMetrics(cfg).t);
+    const hf = pKey === 'cooldown' ? isTimedExercise(cfg, 'cooldown') : isBlockContinuousTimed(blk, cfg);
     blk.sets.forEach(s => {
       tot++;
       if (s.done) dn++;
@@ -1073,9 +1073,10 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
   }
 
   if (m.inc || m.spd) {
+    const su = getExSpeedUnit(cfg);
     let spdCalcHint = '';
     const secVal = parseTimeToSec(s.t);
-    if (m.spd && (s.spd == null || s.spd === '') && s.d > 0 && secVal > 0) {
+    if (m.spd && su === 'km/h' && (s.spd == null || s.spd === '') && s.d > 0 && secVal > 0) {
       const distKm = du === 'km' ? Number(s.d) : Number(s.d) / 1000;
       const calcSpd = distKm / (secVal / 3600);
       if (isFinite(calcSpd) && calcSpd > 0 && calcSpd < 100) spdCalcHint = `~${fmtDec(calcSpd, 1)}`;
@@ -1083,7 +1084,7 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
     extraInputsHtml += `
       <div class="cardio-sub-inputs">
         ${m.inc ? `<span class="unit-lbl">Pendiente</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.inc))}" placeholder="0" oninput="updateCardioField(${bIdx},${sIdx},'inc',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'inc',this.value)" onblur="blurCardioField(${bIdx},${sIdx},'inc',this)" /><span class="unit-lbl">%</span>` : ''}
-        ${m.spd ? `<span class="unit-lbl" style="${m.inc?'margin-left:4px':''}">Velocidad</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.spd))}" placeholder="${spdCalcHint || '0,0'}" oninput="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onblur="blurCardioField(${bIdx},${sIdx},'spd',this)" /><span class="unit-lbl">km/h</span>` : ''}
+        ${m.spd ? `<span class="unit-lbl" style="${m.inc?'margin-left:4px':''}">Velocidad</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.spd))}" placeholder="${spdCalcHint || (su === 'km/h' ? '0,0' : '0')}" oninput="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onblur="blurCardioField(${bIdx},${sIdx},'spd',this)" /><span class="unit-lbl">${esc(su)}</span>` : ''}
       </div>
     `;
   }
@@ -1433,7 +1434,8 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
 
   const setsHtml = block.sets.map((s, sIdx) => renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, { showExLabel: false })).join('');
 
-  const isAuto = isExerciseHandsFree(cfg);
+  const isTimedCard = isTimedExercise(cfg, blockPhase);
+  const openOledOnTimer = isBlockContinuousTimed(block, cfg);
   const badgeItems = [];
   if (ssMeta) badgeItems.push(`<button class="mini-tag ss-tag lock-guard" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">${svgIcon('link', 11, ssMeta.color)} ${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>`);
   if (bwMode === 'weighted') badgeItems.push(`<span class="mini-tag bw">Lastre · ${fmtDec(bwKg)}kg</span>`);
@@ -1471,7 +1473,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
           <button class="add-set-btn" onclick="addSetToBlock(${bIdx})">+ Serie</button>
         </div>
         <div class="ex-foot-right">
-          ${(m.t && blockPhase !== 'cooldown') ? `<button class="chip-btn green lock-guard" style="padding:5px 8px;font-size:11.5px" onclick="startExerciseTimer(${bIdx}, {openTrainingMode: ${isAuto ? 'true' : 'false'}})">▶ Temporizador</button>` : ''}
+          ${(isTimedCard && blockPhase !== 'cooldown') ? `<button class="chip-btn green lock-guard" style="padding:5px 8px;font-size:11.5px" onclick="startExerciseTimer(${bIdx}, {openTrainingMode: ${openOledOnTimer ? 'true' : 'false'}})">▶ Temporizador</button>` : ''}
           ${(!hideRestInSS && !isSport && blockPhase !== 'cooldown') ? `<button class="sm-link rest-foot-btn lock-guard" onclick="toggleInlineCardPanel('rest',${bIdx})" title="Descanso entre series">${svgIcon('stopwatch', 13)} ${blockRest === 0 ? '0 s' : formatSec(blockRest)}</button>` : ''}
         </div>
       </div>

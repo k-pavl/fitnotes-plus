@@ -1,4 +1,4 @@
-/* FitNotes+ v2.28.2 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.29.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -173,7 +173,7 @@ function renderSettingsView() {
         <div class="card span-2">
           <div class="card-title">
             <span>Aplicación</span>
-            <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.28.2</span>
+            <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.29.0</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="chip-btn blue" onclick="checkAppUpdateNow()">${svgIcon('refresh', 14)} Buscar actualización</button>
@@ -251,6 +251,15 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.29.0',
+      items: [
+        'Nuevo modelo de temporizador y Modo entrenamiento OLED: se elimina el interruptor «Temporizador automático»; todo ejercicio por tiempo (excepto Natación y Boulder) corre cuenta regresiva en OLED y marca la serie completada (✓) automáticamente al llegar a 00:00. Encadena sin frenar en Elongación, en ejercicios con descanso 0 s y entre ejercicios por tiempo consecutivos dentro de una superserie, frenando al llegar a un ejercicio de peso o a un descanso (> 0 s). En unilaterales sin tiempo en el segundo lado se omite Cambio de lado.',
+        'Superseries y controles en Modo entrenamiento: al tocar Finalizar serie en un ejercicio manual que no es el último de la ronda, arranca directo el siguiente ejercicio de esa ronda; corrección del contador repetido (muestra Ronda X/Y en ejercicios sueltos y directo pos/total en secuencias de 1 serie por ejercicio como Elongación); controles de peso, repeticiones y RIR/RPE apilados en 3 filas separadas.',
+        'Barra superior y modales con pie fijo: se retira el badge de versión de la barra superior (queda en Ajustes → Datos → Aplicación), el acceso derecho pasa a la píldora ⚡ Entrenar y el pie de acción de los modales (Guardar / Eliminar / Cancelar) queda fijo abajo al scrollear formularios largos.',
+        'Métricas de cardio/deporte y PRs concretos: el bloque Más métricas se despliega automáticamente en Cardio y deportes, Velocidad suma selector de unidad (km/h, esc/min para escaladora, nivel y rpm) con soporte en Progreso y columna SpeedUnit en CSV, y se retira el PR de 1RM estimado dejando únicamente PR Carga, PR Reps y PR Tiempo (con recálculo automático del historial).'
+      ]
+    },
     {
       v: 'v2.28.2',
       items: [
@@ -577,7 +586,7 @@ function csvEsc(v) {
 
 function buildCSVString() {
   const lines = [
-    'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment,Completed,SetType,Effort,EffortScale,LeftReps,RightReps,Partials,BodyweightAddedKg,SupersetGroup,SupersetOrder,SupersetRound,Phase,InclinePct,SpeedKmh,SportDetail,SkipReason,SessionStart,SessionEnd,BodyWeightKg,BodyMMEKg,BodyFatPct,ActivityTotalTime,LeftTime,RightTime'
+    'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment,Completed,SetType,Effort,EffortScale,LeftReps,RightReps,Partials,BodyweightAddedKg,SupersetGroup,SupersetOrder,SupersetRound,Phase,InclinePct,SpeedKmh,SportDetail,SkipReason,SessionStart,SessionEnd,BodyWeightKg,BodyMMEKg,BodyFatPct,ActivityTotalTime,LeftTime,RightTime,SpeedUnit'
   ];
   Object.keys(state.workouts).sort().forEach(dt => {
     const bm = getBodyMetricsForDate(dt);
@@ -645,7 +654,8 @@ function buildCSVString() {
           bmFatCol,
           sIdx === 0 ? actTotCol : '',
           s.tL || '',
-          s.tR || ''
+          s.tR || '',
+          (s.spd != null && s.spd !== '') ? getExSpeedUnit(cfg) : ''
         ];
         lines.push(row.map(csvEsc).join(','));
       });
@@ -712,7 +722,7 @@ async function checkAppUpdateNow() {
       await Promise.all(keys.map(k => caches.delete(k)));
     }
     const url = new URL(location.href);
-    url.searchParams.set('v', '2.28.2_' + Date.now());
+    url.searchParams.set('v', '2.29.0_' + Date.now());
     location.replace(url.toString());
   } catch (e) {
     location.reload();

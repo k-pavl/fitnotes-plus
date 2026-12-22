@@ -1,4 +1,4 @@
-/* FitNotes+ v2.28.2 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.29.0 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -105,9 +105,9 @@ function openExerciseFormModal(exName, addToPhaseAfterCreate = null, prefillName
     metrics: initMetrics,
     wUnit: 'kgs',
     dUnit: isEdit ? getExDistUnit(orig) : 'm',
+    spdUnit: isEdit ? getExSpeedUnit(orig) : 'km/h',
     bwMode: isEdit ? getExBwMode(orig) : 'none',
     uni: isEdit ? !!orig.uni : false,
-    autoSeq: isEdit ? !!orig.autoSeq : (defaultPh === 'cooldown'),
     rest: isEdit ? resolveRestSec(orig.rest, 90) : (defaultPh === 'cooldown' ? 5 : (defaultPh === 'warmup' ? 30 : 90)),
     defaultPhase: defaultPh,
     defaultDuration: isEdit ? (orig.defaultDuration || '') : (defaultPh === 'sport' ? '2:00:00' : ''),
@@ -121,10 +121,6 @@ function openExerciseFormModal(exName, addToPhaseAfterCreate = null, prefillName
 function toggleDraftMetric(key) {
   const m = _exFormDraft.metrics;
   m[key] = !m[key];
-  if (key === 't' && !m.t) _exFormDraft.autoSeq = false;
-  if (key === 't' && m.t && !_exFormDraft.origName && (_exFormDraft.defaultPhase === 'cooldown' || _exFormDraft.cat === 'Estiramiento')) {
-    _exFormDraft.autoSeq = true;
-  }
   renderExerciseFormModal();
 }
 
@@ -159,6 +155,8 @@ function renderExerciseFormModal() {
   const mainMetricDefs = METRIC_DEFS.slice(0, 4);
   const extraMetricDefs = METRIC_DEFS.slice(4);
   const hasExtraMetricOn = extraMetricDefs.some(([k]) => !!m[k]);
+  const isExtraMetricCat = (!isMuscleCat && d.cat !== 'Movilidad' && d.cat !== 'Estiramiento') || d.defaultPhase === 'cardio' || d.defaultPhase === 'sport';
+  const showExtraMetricsOpen = hasExtraMetricOn || isExtraMetricCat;
   const addLbl = d.addToRoutineDraft
     ? 'Crear y agregar a la rutina'
     : (d.addToSupersetKey
@@ -196,7 +194,7 @@ function renderExerciseFormModal() {
       ` : ''}
       <div class="field-row">
         <div class="field-lbl">Sección por defecto</div>
-        <select onchange="_exFormDraft.defaultPhase=this.value;if(this.value==='cooldown'&&!_exFormDraft.origName&&_exFormDraft.metrics.t)_exFormDraft.autoSeq=true;renderExerciseFormModal();">
+        <select onchange="_exFormDraft.defaultPhase=this.value;renderExerciseFormModal();">
           ${PHASE_LIST.map(p => `<option value="${p}" ${d.defaultPhase===p?'selected':''}>${PHASE_META[p].label}</option>`).join('')}
         </select>
       </div>
@@ -212,7 +210,7 @@ function renderExerciseFormModal() {
           </label>
         `).join('')}
       </div>
-      <details class="extra-metrics-det" ${hasExtraMetricOn ? 'open' : ''}>
+      <details class="extra-metrics-det" ${showExtraMetricsOpen ? 'open' : ''}>
         <summary>Más métricas (cardio / deporte)</summary>
         <div class="metric-grid" style="margin-top:8px">
           ${extraMetricDefs.map(([k, lbl]) => `
@@ -251,6 +249,17 @@ function renderExerciseFormModal() {
           </select>
         </div>
       ` : ''}
+      ${m.spd ? `
+        <div class="field-row">
+          <div class="field-lbl">Unidad de velocidad</div>
+          <select onchange="_exFormDraft.spdUnit=this.value;renderExerciseFormModal();">
+            <option value="km/h" ${d.spdUnit==='km/h'?'selected':''}>Kilómetros/hora (km/h)</option>
+            <option value="esc/min" ${d.spdUnit==='esc/min'?'selected':''}>Escalones/min (esc/min)</option>
+            <option value="nivel" ${d.spdUnit==='nivel'?'selected':''}>Nivel</option>
+            <option value="rpm" ${d.spdUnit==='rpm'?'selected':''}>RPM</option>
+          </select>
+        </div>
+      ` : ''}
     </div>
 
     <div class="form-sec-box">
@@ -259,13 +268,6 @@ function renderExerciseFormModal() {
         <div class="field-row">
           <div class="field-lbl">Duración inicial</div>
           <input type="text" style="width:95px;text-align:center" value="${esc(d.defaultDuration)}" placeholder="0:30" oninput="_exFormDraft.defaultDuration=this.value" />
-        </div>
-        <div class="field-row">
-          <div>
-            <div class="field-lbl" style="display:flex;align-items:center;gap:5px">${svgIcon('stopwatch', 14)} Temporizador automático</div>
-            <div class="field-help">Encadena series y descansos solos en modo entrenamiento</div>
-          </div>
-          <button class="switch ${d.autoSeq?'on':''}" onclick="_exFormDraft.autoSeq=!_exFormDraft.autoSeq;renderExerciseFormModal();"></button>
         </div>
       ` : ''}
       ${(!isSwimOrClimb && !isCooldownEx) ? `
@@ -292,7 +294,7 @@ function renderExerciseFormModal() {
       </div>
     </div>
 
-    <div class="modal-foot modal-foot-sep">
+    <div class="modal-foot">
       ${isEdit ? `<button class="chip-btn red" onclick="deleteExerciseFromCatalog(${jsArg(d.origName)})">${svgIcon('trash', 14)} Eliminar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
       <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveExerciseForm()">
         ${isEdit ? 'Guardar cambios' : addLbl}
@@ -378,10 +380,10 @@ function saveExerciseForm(forceOverwrite = false) {
     metrics: cleanMetrics,
     wUnit: d.wUnit,
     dUnit: d.dUnit,
+    spdUnit: d.spdUnit || 'km/h',
     bw: d.bwMode === 'weighted',
     bwMode: d.bwMode,
     uni: !!d.uni,
-    autoSeq: !!(cleanMetrics.t && d.autoSeq),
     sec: isMuscleCat ? (d.sec || []).filter(mName => mName !== d.cat) : [],
     rest: resolveRestSec(d.rest, 90),
     defaultPhase: d.defaultPhase || 'main',
@@ -736,7 +738,7 @@ function renderAddExList() {
       <div class="list-item">
         <div style="min-width:0">
           <div style="font-weight:700;font-size:13px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
-          <div style="font-size:11.5px;color:var(--muted)">${esc(e.cat)} · ${phaseIcon(autoPhKey, 11)} ${autoPh.short} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}${isExerciseHandsFree(e)?' · Temporizador':''}</div>
+          <div style="font-size:11.5px;color:var(--muted)">${esc(e.cat)} · ${phaseIcon(autoPhKey, 11)} ${autoPh.short} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest,90))}</div>
         </div>
         <button class="chip-btn blue" onclick="addExerciseToDay(${jsArg(e.name)}, _addExPhase==='auto'?null:_addExPhase)">+ Agregar</button>
       </div>
@@ -2189,7 +2191,6 @@ function renderLibraryExerciseList() {
     if (bwm === 'weighted') tags.push('Lastre');
     else if (bwm === 'assisted') tags.push('Asistido');
     if (e.uni) tags.push('Izq/der');
-    if (isExerciseHandsFree(e)) tags.push(`${svgIcon('stopwatch', 11)} Temporizador`);
     if (e.repRange) tags.push(`Meta ${esc(e.repRange)}`);
     if (e.note) tags.push(svgIcon('pin', 11));
     return `
@@ -2376,10 +2377,10 @@ function buildGeminiUnifiedPrompt(months = _importHistMonths) {
     '3. Secciones válidas: [Calor], [Sesión], [Extras], [Cardio], [Elongación], [Otras].',
     `4. Categorías válidas en mi app: ${cats.join(', ')}.`,
     `5. Músculos válidos para sec: (0,5 serie c/u, solo en ejercicios de grupos musculares): ${muscles.join(', ')}.`,
-    '6. Métricas válidas (solo en Ejercicios: o ejercicios nuevos): Peso, Reps, Tiempo, Distancia, Pendiente, Velocidad, Grado, Estilo. Opcional: unidad: m o km, dur: 45s.',
+    '6. Métricas válidas (solo en Ejercicios: o ejercicios nuevos): Peso, Reps, Tiempo, Distancia, Pendiente, Velocidad, Grado, Estilo. Opcional: unidad: m o km, vel: km/h, esc/min, nivel o rpm, dur: 45s.',
     '7. Series y reps/tiempo en Rutina: usá "4x8", "3x8-12", "3x45s" o "2x1m". Descanso: "120s", "90s", "1m30s", "0s".',
     '8. Superseries en Rutina: líneas consecutivas con "| SS-A", "| SS-B", ... hasta SS-H.',
-    '9. Otros opcionales separados por "|": izq/der (unilateral), Lastre, Asistido, Temporizador, nota: ajuste breve.',
+    '9. Otros opcionales separados por "|": izq/der (unilateral), Lastre, Asistido, nota: ajuste breve.',
     '',
     'EJEMPLO (podés responder solo con Ejercicios:, solo con Rutina:, o ambos):',
     'Ejercicios:',
@@ -2635,8 +2636,8 @@ function parseRoutineImportText(rawText) {
 
     let hasSetsSpec = false;
     let count = 3, reps = 10, repRange = '', restSec = 90, ss = null, timeStr = null, note = '';
-    let isUni = false, bwMode = 'none', isAutoSeq = (phase === 'cooldown');
-    let secList = [], explicitMetrics = null, dUnit = 'm', defaultDuration = '';
+    let isUni = false, bwMode = 'none';
+    let secList = [], explicitMetrics = null, dUnit = 'm', spdUnit = 'km/h', defaultDuration = '';
 
     parts.slice(1).forEach(p => {
       const srClockM = p.match(/^(\d+)\s*[x×]\s*(\d+):(\d{2})$/i);
@@ -2650,6 +2651,7 @@ function parseRoutineImportText(rawText) {
       const metaM = p.match(/^meta\s*:\s*(.+)$/i);
       const durM = p.match(/^dur(?:aci[oó]n)?\s*:\s*(.+)$/i);
       const unitM = p.match(/^unidad\s*:\s*(m|km)$/i);
+      const spdUnitM = p.match(/^(?:vel(?:ocidad)?|unidad_?vel)\s*[:=]\s*(km\/h|esc\/min|nivel|rpm)$/i);
       const pLow = p.toLowerCase();
 
       if (srClockM) {
@@ -2684,6 +2686,8 @@ function parseRoutineImportText(rawText) {
         if (secVal > 0) defaultDuration = secToFitNotesTime(secVal);
       } else if (unitM) {
         dUnit = unitM[1].toLowerCase();
+      } else if (spdUnitM) {
+        spdUnit = spdUnitM[1].toLowerCase();
       } else if (restMinSecM) {
         restSec = (parseInt(restMinSecM[1], 10) || 0) * 60 + (parseInt(restMinSecM[2], 10) || 0);
       } else if (restM) {
@@ -2697,8 +2701,10 @@ function parseRoutineImportText(rawText) {
         bwMode = 'weighted';
       } else if (/^(?:asistido|asistencia)$/.test(pLow)) {
         bwMode = 'assisted';
+      } else if (/^(?:km\/h|esc\/min|nivel|rpm)$/.test(pLow)) {
+        spdUnit = pLow;
       } else if (/^(?:temporizador(?:\s+autom[aá]tico)?|manos\s*libres|auto|autoseq)$/.test(pLow)) {
-        isAutoSeq = true;
+        // Legacy token accepted silently
       }
     });
 
@@ -2723,8 +2729,7 @@ function parseRoutineImportText(rawText) {
       const tCode = metricsToLegacyType(metricsObj);
       const exObj = {
         name: exRaw, cat, type: tCode, metrics: metricsObj,
-        wUnit: 'kgs', dUnit, bw: bwMode === 'weighted', bwMode, uni: isUni,
-        autoSeq: !!(metricsObj.t && isAutoSeq),
+        wUnit: 'kgs', dUnit, spdUnit, bw: bwMode === 'weighted', bwMode, uni: isUni,
         sec: cleanSec, rest: restSec, defaultPhase: phase,
         defaultDuration: defaultDuration || timeStr || '',
         repRange: (metricsObj.r && isMuscleCat) ? repRange : '',
@@ -2778,8 +2783,7 @@ function executeImportRoutine() {
       state.exercises[ex.name] = {
         ...ex,
         metrics: ex.metrics || typeToMetrics(ex.type || 'wr'),
-        autoSeq: !!ex.autoSeq,
-        wUnit: 'kgs',
+          wUnit: 'kgs',
         updatedAt: now
       };
       clearDeletion('exercises', ex.name);
@@ -2874,7 +2878,7 @@ function renderCategoryEditorModal() {
         <input type="color" value="${esc(d.color)}" style="width:32px;height:28px;padding:1px;border-radius:6px" onchange="_catDraft.color=this.value;renderCategoryEditorModal();" title="Color personalizado" />
       </div>
     </div>
-    <div class="modal-foot modal-foot-sep">
+    <div class="modal-foot">
       ${isEdit ? `<button class="chip-btn red" onclick="openDeleteCategoryModal(${d.idx})">${svgIcon('trash', 14)} Eliminar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
       <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveCategoryDraft()">Guardar</button>
     </div>

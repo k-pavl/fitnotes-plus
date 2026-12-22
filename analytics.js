@@ -1,4 +1,4 @@
-/* FitNotes+ v2.28.2 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.29.0 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;
@@ -397,12 +397,8 @@ function openAddBodyMetricModal(editDate = null) {
         <span class="unit-in-sfx">%</span>
       </div>
     </div>
-    <div class="modal-foot">
-      ${isEdit ? `<button class="chip-btn red" onclick="deleteBodyMetric(${jsArg(editDate)})">${svgIcon('trash', 14)} Eliminar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
-      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveManualBodyMetric(${jsArg(editDate || '')})">Guardar medición</button>
-    </div>
     ${!isEdit ? `
-      <details class="extra-metrics-det" style="margin-top:12px">
+      <details class="extra-metrics-det" style="margin-top:10px">
         <summary>Pegar tabla/texto de Femmto (offline)</summary>
         <div style="margin-top:8px">
           <textarea id="bmPasteTxt" rows="3" style="width:100%;font-size:11.5px" placeholder="Ej: 2026-01-15 70,0 32,0 16,0"></textarea>
@@ -410,6 +406,10 @@ function openAddBodyMetricModal(editDate = null) {
         </div>
       </details>
     ` : ''}
+    <div class="modal-foot">
+      ${isEdit ? `<button class="chip-btn red" onclick="deleteBodyMetric(${jsArg(editDate)})">${svgIcon('trash', 14)} Eliminar</button>` : `<button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="closeModal()">Cancelar</button>`}
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="saveManualBodyMetric(${jsArg(editDate || '')})">Guardar medición</button>
+    </div>
   `, { icon: 'scale' });
 }
 
@@ -1214,8 +1214,9 @@ function getAvailableProgressMetrics(cfg) {
     opts.push({ key: 'maxT', label: 'Tiempo máximo', unit: 's', color: '#10b981' });
     opts.push({ key: 'totT', label: 'Tiempo total', unit: 's', color: '#3b82f6' });
   }
-  if ((m.d && m.t) || m.spd) {
-    opts.push({ key: 'spd', label: 'Velocidad', unit: ' km/h', color: '#f59e0b' });
+  const su = getExSpeedUnit(cfg);
+  if (m.spd || (m.d && m.t && su === 'km/h')) {
+    opts.push({ key: 'spd', label: 'Velocidad', unit: ' ' + su, color: '#f59e0b' });
   }
   if (!opts.length) opts.push({ key: 'e1rm', label: '1RM estimado', unit: ' kg', color: '#10b981' });
   return opts;
@@ -1487,8 +1488,9 @@ function renderAnalyticsProgressTab() {
         totT += setTotSec;
         const distVal = Number(s.d) || 0;
         totD += distVal;
+        const su = getExSpeedUnit(cfg);
         let spdVal = Number(s.spd) || 0;
-        if (!spdVal && distVal > 0 && setMaxSec > 0) {
+        if (!spdVal && su === 'km/h' && distVal > 0 && setMaxSec > 0) {
           const distKm = du === 'km' ? distVal : distVal / 1000;
           const calc = distKm / (setMaxSec / 3600);
           if (isFinite(calc) && calc < 100) spdVal = calc;

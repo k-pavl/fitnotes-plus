@@ -1,6 +1,7 @@
-/* FitNotes+ v2.28.2 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.29.0 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
 let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
+let oledPreferBlockIdx = null;
 let oledLoopId = null;
 
 function isEffectiveDarkTheme() {
@@ -182,17 +183,15 @@ function renderOledEditRow(bIdx, sIdx) {
     return;
   }
   const rirOpts = effMode === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '6', '7', '8', '9', '10'];
-  let mainH = '';
+  let h = '';
   if (m.w) {
-    mainH += `<div class="sleep-w-grp"><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'w',-${wStep})" aria-label="Restar peso">−</button><button class="sleep-ed-btn step-mid" onclick="cycleOledWeightStep()" title="Tocá para cambiar salto (1,25 / 2,5 / 5 kg)">±${esc(fmtDec(wStep))}</button><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'w',${wStep})" aria-label="Sumar peso">+</button></div>`;
+    h += `<div class="sleep-ed-row"><div class="sleep-w-grp"><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'w',-${wStep})" aria-label="Restar peso">−</button><button class="sleep-ed-btn step-mid" onclick="cycleOledWeightStep()" title="Tocá para cambiar salto (1,25 / 2,5 / 5 kg)">±${esc(fmtDec(wStep))}</button><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'w',${wStep})" aria-label="Sumar peso">+</button></div></div>`;
   }
   if (m.r) {
-    mainH += `<div class="sleep-r-grp"><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'r',-1)">−1 rep</button><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'r',1)">+1 rep</button></div>`;
+    h += `<div class="sleep-ed-row"><div class="sleep-r-grp"><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'r',-1)">−1 rep</button><button class="sleep-ed-btn" onclick="oledAdjustSet(${bIdx},${sIdx},'r',1)">+1 rep</button></div></div>`;
   }
-  let h = '';
-  if (mainH) h += `<div class="sleep-ed-main">${mainH}</div>`;
   if (showRir) {
-    h += `<div class="sleep-ed-rir-row"><select class="sleep-ed-sel" onchange="oledSetRir(${bIdx},${sIdx},this.value)">${rirOpts.map(v => `<option value="${v}" ${String(s.rir||'')===v?'selected':''}>${v===''?effMode:effMode+' '+v}</option>`).join('')}</select></div>`;
+    h += `<div class="sleep-ed-row"><select class="sleep-ed-sel" onchange="oledSetRir(${bIdx},${sIdx},this.value)">${rirOpts.map(v => `<option value="${v}" ${String(s.rir||'')===v?'selected':''}>${v===''?effMode:effMode+' '+v}</option>`).join('')}</select></div>`;
   }
   row.dataset.editKey = targetKey;
   row.innerHTML = h;
@@ -223,45 +222,103 @@ function getOrderedDayWorkItems(dt = currentDate) {
   return items;
 }
 
+function getNextInSameSupersetRound(dayBlocks, bIdx, sIdx) {
+  const ssMeta = getDaySupersetMeta(dayBlocks).byIdx[bIdx];
+  if (!ssMeta || ssMeta.size < 2) return null;
+  const sched = buildSupersetSchedule(ssMeta.idxs, dayBlocks);
+  for (const rnd of sched) {
+    const pos = rnd.items.findIndex(it => it.bIdx === bIdx && it.sIdx === sIdx);
+    if (pos >= 0) {
+      for (let j = pos + 1; j < rnd.items.length; j++) {
+        const it = rnd.items[j];
+        const b = dayBlocks[it.bIdx];
+        if (b && b.sets[it.sIdx] && !b.sets[it.sIdx].done) {
+          return { bIdx: it.bIdx, sIdx: it.sIdx, block: b, set: b.sets[it.sIdx], cfg: state.exercises[b.ex] || { type: 'wr' } };
+        }
+      }
+      return null;
+    }
+  }
+  return null;
+}
+
 function buildHandsFreeQueue(dt, startBIdx, startSIdx, restrictPhase = null) {
   const dayBlocks = state.workouts[dt] || [];
   const allItems = getOrderedDayWorkItems(dt);
   const queue = [];
 
-  // Phase mode (header button): chain ALL pending hands-free exercises in that phase,
-  // skipping over any manual exercises in between without cutting the sequence.
   if (restrictPhase && startBIdx == null) {
     for (const it of allItems) {
       const blk = dayBlocks[it.bIdx];
       if (!blk || !blk.sets[it.sIdx] || blk.sets[it.sIdx].done) continue;
       if (getBlockPhase(blk) !== restrictPhase) continue;
       const cfg = state.exercises[blk.ex] || {};
-      if (isExerciseHandsFree(cfg) || (restrictPhase === 'cooldown' && getExMetrics(cfg).t)) {
+      if (restrictPhase === 'cooldown' ? isTimedExercise(cfg, 'cooldown') : isBlockContinuousTimed(blk, cfg)) {
         queue.push({ bIdx: it.bIdx, sIdx: it.sIdx });
       }
     }
     return queue;
   }
 
-  // Card mode (single exercise or its superset): run only this block (or superset) and stop.
   const startBlk = dayBlocks[startBIdx];
   if (!startBlk) return queue;
-  const startSs = startBlk.ss || '';
-  let started = false;
-  for (const it of allItems) {
-    const blk = dayBlocks[it.bIdx];
-    if (!blk || !blk.sets[it.sIdx]) continue;
-    if (!started) {
-      if (it.bIdx === startBIdx && it.sIdx === startSIdx) started = true;
-      else continue;
+  const startCfg = state.exercises[startBlk.ex] || {};
+  if (!isTimedExercise(startCfg, startBlk)) return queue;
+
+  const ssMeta = getDaySupersetMeta(dayBlocks).byIdx[startBIdx] || null;
+  if (ssMeta && ssMeta.size >= 2) {
+    const ssRest = getBlockRestSec(dayBlocks[ssMeta.idxs[ssMeta.idxs.length - 1]] || startBlk);
+    const ssItems = allItems.filter(it => dayBlocks[it.bIdx]?.ss === ssMeta.ss);
+    let started = false;
+    for (const it of ssItems) {
+      const blk = dayBlocks[it.bIdx];
+      if (!blk || !blk.sets[it.sIdx]) continue;
+      if (!started) {
+        if (it.bIdx === startBIdx && it.sIdx === startSIdx) {
+          started = true;
+          queue.push({ bIdx: it.bIdx, sIdx: it.sIdx });
+        }
+        continue;
+      }
+      const prev = queue[queue.length - 1];
+      if (prev && isLastInSupersetRound(dayBlocks, prev.bIdx, prev.sIdx) && ssRest > 0) {
+        break;
+      }
+      if (blk.sets[it.sIdx].done) continue;
+      const cfg = state.exercises[blk.ex] || {};
+      if (!isTimedExercise(cfg, blk)) break;
+      queue.push({ bIdx: it.bIdx, sIdx: it.sIdx });
     }
-    const sameUnit = startSs ? (blk.ss === startSs) : (it.bIdx === startBIdx);
-    if (!sameUnit) continue;
-    if (blk.sets[it.sIdx].done) continue;
-    const cfg = state.exercises[blk.ex] || {};
-    if (isExerciseHandsFree(cfg)) queue.push({ bIdx: it.bIdx, sIdx: it.sIdx });
+    return queue;
   }
-  return queue;
+
+  if (getBlockPhase(startBlk) === 'cooldown') {
+    let started = false;
+    for (const it of allItems) {
+      const blk = dayBlocks[it.bIdx];
+      if (!blk || !blk.sets[it.sIdx]) continue;
+      if (!started) {
+        if (it.bIdx === startBIdx && it.sIdx === startSIdx) started = true;
+        else continue;
+      }
+      if (getBlockPhase(blk) !== 'cooldown') continue;
+      if (blk.sets[it.sIdx].done) continue;
+      const cfg = state.exercises[blk.ex] || {};
+      if (isTimedExercise(cfg, 'cooldown')) queue.push({ bIdx: it.bIdx, sIdx: it.sIdx });
+    }
+    return queue;
+  }
+
+  if (getBlockRestSec(startBlk) === 0) {
+    for (let i = startSIdx; i < startBlk.sets.length; i++) {
+      if (!startBlk.sets[i].done || i === startSIdx) {
+        queue.push({ bIdx: startBIdx, sIdx: i });
+      }
+    }
+    return queue;
+  }
+
+  return [{ bIdx: startBIdx, sIdx: startSIdx }];
 }
 
 function enterOledSleep() {
@@ -279,6 +336,7 @@ function wakeFromOledSleep(opts = {}) {
   const wasActive = el && el.classList.contains('active');
   if (el) el.classList.remove('active');
   oledActiveSet = null;
+  oledPreferBlockIdx = null;
   if (oledLoopId) { clearInterval(oledLoopId); oledLoopId = null; }
   if (!timer.seqActive) releaseOledWakeLock();
   if (wasActive && !opts?.fromPop && typeof _popOverlayHistoryQuiet === 'function') _popOverlayHistoryQuiet();
@@ -311,7 +369,7 @@ function stepHandsFreePhase(dir) {
   if (dir > 0) {
     if (timer.mode === 'prep' || timer.mode === 'switch_side' || timer.mode === 'seq_gap') {
       skipExercisePrep();
-    } else if (timer.mode === 'exercise' && timer.isUniTimer) {
+    } else if (timer.mode === 'exercise' && timer.isUniTimer && timer.exRightSec > 0) {
       beginSwitchSidePrep();
     } else {
       finishTimedExerciseSet();
@@ -355,7 +413,7 @@ function onOledSleepActionBtn() {
     return;
   }
   if (timer.mode === 'exercise' || timer.mode === 'exercise_r') {
-    if (timer.mode === 'exercise' && timer.isUniTimer) beginSwitchSidePrep();
+    if (timer.mode === 'exercise' && timer.isUniTimer && timer.exRightSec > 0) beginSwitchSidePrep();
     else finishTimedExerciseSet();
     updateOledSleepDisplay();
     return;
@@ -364,26 +422,39 @@ function onOledSleepActionBtn() {
   if (oledActiveSet) {
     const { bIdx, sIdx } = oledActiveSet;
     oledActiveSet = null;
-    const blk = (state.workouts[currentDate] || [])[bIdx];
+    const dayBlocks = state.workouts[currentDate] || [];
+    const blk = dayBlocks[bIdx];
+    const nextInRnd = getNextInSameSupersetRound(dayBlocks, bIdx, sIdx);
+    oledPreferBlockIdx = bIdx;
     if (blk && blk.sets[sIdx] && !blk.sets[sIdx].done) {
       toggleSetDone(bIdx, sIdx, { fromOled: true });
+    }
+    if (nextInRnd && !nextInRnd.set.done) {
+      if (isTimedExercise(nextInRnd.cfg, nextInRnd.block)) {
+        startExerciseTimer(nextInRnd.bIdx, { sIdx: nextInRnd.sIdx, date: currentDate, openTrainingMode: true });
+      } else {
+        oledActiveSet = { bIdx: nextInRnd.bIdx, sIdx: nextInRnd.sIdx, startTs: Date.now() };
+        vibrate([60]);
+      }
     }
     updateOledSleepDisplay();
     return;
   }
 
-  const preferBIdx = timer.blockIdx;
+  const preferBIdx = timer.blockIdx ?? oledPreferBlockIdx;
   if (timer.mode === 'rest') stopTimer();
   const next = getNextPendingSetForOled(preferBIdx);
   if (!next) {
+    oledPreferBlockIdx = null;
     updateOledSleepDisplay();
     return;
   }
-  if (isExerciseHandsFree(next.cfg) || (getBlockPhase(next.block) === 'cooldown' && getExMetrics(next.cfg).t)) {
+  oledPreferBlockIdx = next.bIdx;
+  if (isTimedExercise(next.cfg, next.block)) {
     if (getBlockPhase(next.block) === 'cooldown') {
       startPhaseHandsFreeSequence('cooldown', true);
     } else {
-      startHandsFreeSequence(next.bIdx, { sIdx: next.sIdx, openTrainingMode: true });
+      startExerciseTimer(next.bIdx, { sIdx: next.sIdx, date: currentDate, openTrainingMode: true });
     }
     updateOledSleepDisplay();
     return;
@@ -468,7 +539,7 @@ function updateOledSleepDisplay() {
     }
   }
 
-  const nextInfo = getNextPendingSetForOled(timer.blockIdx);
+  const nextInfo = getNextPendingSetForOled(timer.blockIdx ?? oledPreferBlockIdx);
   const editRowEl = document.getElementById('sleepEditRow');
   const clearEditRow = () => { if (editRowEl) { editRowEl.classList.remove('open'); editRowEl.innerHTML = ''; delete editRowEl.dataset.editKey; } };
 
@@ -487,6 +558,10 @@ function updateOledSleepDisplay() {
 
     const elapsed = Math.max(0, (nowTs - timer.startTs) / 1000);
     const rem = Math.max(0, timer.targetSec - elapsed);
+    if (!timer.paused && rem <= 0) {
+      tickTimer(true);
+      return;
+    }
     const pct = timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100;
     if (progFill) progFill.style.width = pct + '%';
     clk.textContent = formatSec(Math.ceil(rem));
@@ -499,26 +574,35 @@ function updateOledSleepDisplay() {
     const roundLbl = isWarmupSet
       ? getSetDisplayLabel(blkCur.sets, curSIdx)
       : `Ronda ${blkCur ? getEffectiveSetDisplayNum(blkCur.sets, curSIdx) : (curSIdx + 1)}/${effTotal}`;
-    const seqBadge = timer.seqActive && timer.seqQueue.length > 1 ? ` · ${timer.seqPos + 1}/${timer.seqQueue.length}` : '';
+    const uniqueSeqBlocks = timer.seqActive ? new Set(timer.seqQueue.map(x => x.bIdx)).size : 0;
+    let progressLbl = roundLbl;
+    if (timer.seqActive && uniqueSeqBlocks > 1 && timer.seqQueue.length > 1) {
+      progressLbl = (!isWarmupSet && effTotal <= 1)
+        ? `${timer.seqPos + 1}/${timer.seqQueue.length}`
+        : `${roundLbl} · ${timer.seqPos + 1}/${timer.seqQueue.length}`;
+    }
     const pauseTag = timer.paused ? ' (Pausa)' : '';
+    const prepSideSuffix = timer.isUniTimer ? ' · izq' : (timer.uniSideTag === 'L' ? ' · izq' : (timer.uniSideTag === 'R' ? ' · der' : ''));
 
     if (timer.mode === 'prep') {
       el.classList.add('hf-prep');
-      st.textContent = `Preparación${timer.isUniTimer ? ' · izq' : ''}${pauseTag}`;
-      nxt.textContent = `${timer.exerciseName || ''} · ${roundLbl}${seqBadge}`;
+      st.textContent = `Preparación${prepSideSuffix}${pauseTag}`;
+      nxt.textContent = `${timer.exerciseName || ''} · ${progressLbl}`;
     } else if (timer.mode === 'seq_gap') {
       el.classList.add('hf-rest');
       st.textContent = `Descanso${pauseTag}`;
-      nxt.textContent = `Sigue: ${timer.exerciseName || ''} · ${roundLbl}${seqBadge}`;
+      nxt.textContent = `Sigue: ${timer.exerciseName || ''} · ${progressLbl}`;
     } else if (timer.mode === 'switch_side') {
       el.classList.add('hf-switch');
       st.textContent = `Cambio de lado · der${pauseTag}`;
-      nxt.textContent = `${timer.exerciseName || ''} · ${roundLbl}${seqBadge}`;
+      nxt.textContent = `${timer.exerciseName || ''} · ${progressLbl}`;
     } else {
       el.classList.add('hf-work');
-      const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'Izq · ' : 'Der · ') : '';
+      const sideLbl = timer.isUniTimer
+        ? (timer.mode === 'exercise' ? 'Izq · ' : 'Der · ')
+        : (timer.uniSideTag === 'L' ? 'Izq · ' : (timer.uniSideTag === 'R' ? 'Der · ' : ''));
       st.textContent = `${sideLbl}${timer.exerciseName || 'En curso'}${pauseTag}`;
-      let nextHint = `${roundLbl}${seqBadge}`;
+      let nextHint = progressLbl;
       if (timer.seqActive && timer.seqPos + 1 < timer.seqQueue.length) {
         const nxtItem = timer.seqQueue[timer.seqPos + 1];
         const nxtBlk = (state.workouts[timer.date || currentDate] || [])[nxtItem.bIdx];
@@ -554,18 +638,18 @@ function updateOledSleepDisplay() {
 
   if (nextInfo) {
     const setLbl = getSetDisplayLabel(nextInfo.block.sets, nextInfo.sIdx);
-    const isAuto = isExerciseHandsFree(nextInfo.cfg) || (getBlockPhase(nextInfo.block) === 'cooldown' && getExMetrics(nextInfo.cfg).t);
+    const isTimed = isTimedExercise(nextInfo.cfg, nextInfo.block);
     const briefCore = formatSetBrief(nextInfo.set, nextInfo.cfg, { hideEffort: true });
     const effLine = ((nextInfo.set.st || 'E') !== 'W' && nextInfo.set.rir !== '' && nextInfo.set.rir != null)
       ? `${getSetEffortScale(nextInfo.set) || (state?.settings?.effortMode || 'RIR')} ${nextInfo.set.rir}` : '';
     const ctxNote = buildOledContextNote(nextInfo.block, nextInfo.set, nextInfo.cfg);
     nxt.innerHTML = `<div class="sleep-ex-line">${esc(`Siguiente: ${nextInfo.block.ex}`)}</div><div class="sleep-set-line">${esc(`${setLbl}: ${briefCore}`)}</div>${effLine ? `<div class="sleep-eff-line">${esc(effLine)}</div>` : ''}${ctxNote ? `<div class="sleep-ctx-note">${esc(ctxNote)}</div>` : ''}`;
-    if (!isAuto && (timer.mode === 'rest' || timer.mode === 'idle')) renderOledEditRow(nextInfo.bIdx, nextInfo.sIdx);
+    if (timer.mode === 'rest' || timer.mode === 'idle') renderOledEditRow(nextInfo.bIdx, nextInfo.sIdx);
     else clearEditRow();
     if (btn) {
       btn.style.display = 'inline-block';
       btn.className = 'sleep-btn';
-      btn.textContent = isAuto ? '▶ Iniciar temporizador' : '▶ Iniciar serie';
+      btn.textContent = isTimed ? '▶ Iniciar temporizador' : '▶ Iniciar serie';
     }
   } else {
     clearEditRow();
@@ -635,6 +719,7 @@ function startRestTimer(sec, exName, blockIdx = null, isWarmupRest = false) {
   timer.setIdx = null;
   timer.date = currentDate;
   timer.isUniTimer = false;
+  timer.uniSideTag = '';
   timer.seqActive = false;
   timer.seqQueue = [];
   timer.seqPos = 0;
@@ -655,8 +740,8 @@ function startHandsFreeSequence(startBIdx, opts = {}) {
   let sIdx = (opts.sIdx != null) ? opts.sIdx : blk.sets.findIndex(s => !s.done);
   if (sIdx < 0) sIdx = 0;
   const queue = buildHandsFreeQueue(dt, startBIdx, sIdx, opts.restrictPhase || null);
-  if (!queue.length) {
-    startExerciseTimer(startBIdx, { sIdx, date: dt, openTrainingMode: opts.openTrainingMode !== false });
+  if (queue.length <= 1) {
+    startExerciseTimer(startBIdx, { sIdx, date: dt, singleOnly: true, openTrainingMode: opts.openTrainingMode !== false });
     return;
   }
   unlockAudioCtx();
@@ -695,18 +780,49 @@ function startExerciseTimer(bIdx, opts = {}) {
   const s = block.sets[sIdx];
 
   if (!opts.keepSequence) {
-    if (isExerciseHandsFree(cfg) && !opts.singleOnly) {
-      startHandsFreeSequence(bIdx, { sIdx, date: dt, openTrainingMode: opts.openTrainingMode !== false });
-      return;
+    if (!opts.singleOnly && isTimedExercise(cfg, block)) {
+      const autoQueue = buildHandsFreeQueue(dt, bIdx, sIdx, null);
+      if (autoQueue.length > 1) {
+        startHandsFreeSequence(bIdx, { sIdx, date: dt, openTrainingMode: opts.openTrainingMode });
+        return;
+      }
     }
     timer.seqActive = false;
     timer.seqQueue = [];
     timer.seqPos = 0;
   }
 
-  const isUni = !!cfg.uni;
-  const durL = Math.max(3, parseTimeToSec(isUni ? (s?.tL || s?.t) : s?.t) || 30);
-  const durR = isUni ? Math.max(3, parseTimeToSec(s?.tR || s?.tL || s?.t) || durL) : 0;
+  let isUniDual = false;
+  let uniSideTag = '';
+  let durL = 30, durR = 0;
+  if (cfg.uni) {
+    const rawL = (s?.tL !== undefined && s?.tL !== null) ? s.tL : (s?.t || '');
+    const rawR = (s?.tR !== undefined && s?.tR !== null) ? s.tR : (s?.t || '');
+    const secL = parseTimeToSec(rawL);
+    const secR = parseTimeToSec(rawR);
+    if (secL > 0 && secR > 0) {
+      isUniDual = true;
+      durL = Math.max(3, secL);
+      durR = Math.max(3, secR);
+    } else if (secL > 0) {
+      isUniDual = false;
+      uniSideTag = 'L';
+      durL = Math.max(3, secL);
+      durR = 0;
+    } else if (secR > 0) {
+      isUniDual = false;
+      uniSideTag = 'R';
+      durL = Math.max(3, secR);
+      durR = 0;
+    } else {
+      isUniDual = false;
+      durL = 30;
+      durR = 0;
+    }
+  } else {
+    durL = Math.max(3, parseTimeToSec(s?.t) || 30);
+    durR = 0;
+  }
 
   timer.exerciseName = block.ex;
   timer.blockIdx = bIdx;
@@ -716,7 +832,8 @@ function startExerciseTimer(bIdx, opts = {}) {
   timer.pausedAt = 0;
   timer.isWarmupRest = false;
   timer.chainRestSec = getBlockRestSec(block);
-  timer.isUniTimer = isUni;
+  timer.isUniTimer = isUniDual;
+  timer.uniSideTag = uniSideTag;
   timer.exTargetSec = durL;
   timer.exRightSec = durR;
   timer.prepLastBeep = -1;
@@ -810,38 +927,49 @@ function finishTimedExerciseSet() {
     const baseRestSec = resolveRestSec(timer.chainRestSec, resolveRestSec(state.settings.defaultRestSec, 90));
     const wasSeq = !!timer.seqActive;
 
-    let shouldChainRest = !!state.settings.chainRestAfterExTimer && !wasSeq && baseRestSec > 0;
+    let canChainRest = !!state.settings.chainRestAfterExTimer && baseRestSec > 0;
     let isW = false;
+    let endedMidSuperset = false;
     if (dt && bIdx != null && sIdx != null && state.workouts[dt]?.[bIdx]?.sets?.[sIdx]) {
       const dayBlocks = state.workouts[dt];
       const blk = dayBlocks[bIdx];
       const stObj = blk.sets[sIdx];
       stObj.done = true;
+      oledPreferBlockIdx = bIdx;
       isW = (stObj.st || 'E') === 'W';
       const ph = getBlockPhase(blk);
       const _blkCfg = state.exercises[blk.ex] || {};
       if (ph === 'sport') { if (!isActivityTotalTimeBlock(_blkCfg, blk)) startSportTurnIfNeeded(blk, dt); }
       else startSessionClockIfNeeded(dt);
-      if (!isEffectiveWorkBlock(blk, _blkCfg)) shouldChainRest = false;
+      if (!isEffectiveWorkBlock(blk, _blkCfg)) canChainRest = false;
       if (isEffectiveWorkBlock(blk, _blkCfg) && !isW) {
         recalculateExercisePRs(blk.ex);
       }
       if (blk.sets.every(x => x.done)) { blk._expanded = false; delete blk.skipReason; }
       checkAutoCollapsePhase(dt, ph);
-      if (!isLastInSupersetRound(dayBlocks, bIdx, sIdx)) shouldChainRest = false;
+      if (!isLastInSupersetRound(dayBlocks, bIdx, sIdx)) {
+        canChainRest = false;
+        endedMidSuperset = true;
+      } else {
+        const hasMoreMainPending = dayBlocks.some(b => isEffectiveWorkBlock(b) && b.sets.some(x => !x.done));
+        if (!isW && !hasMoreMainPending) canChainRest = false;
+      }
       markDayUpdated(dt, bIdx);
       invalidatePrevCache();
       persistState();
     }
+    const shouldChainRest = canChainRest;
 
     if (wasSeq) {
       timer.seqPos++;
       if (timer.seqPos < timer.seqQueue.length) {
         const nextItem = timer.seqQueue[timer.seqPos];
-        const nextBlk = (state.workouts[dt] || [])[nextItem.bIdx];
-        const prevBlk = (state.workouts[dt] || [])[bIdx];
+        const dayBlocks = state.workouts[dt] || [];
+        const nextBlk = dayBlocks[nextItem.bIdx];
+        const prevBlk = dayBlocks[bIdx];
         const isCooldownGap = prevBlk && getBlockPhase(prevBlk) === 'cooldown';
-        const gapSec = isCooldownGap
+        const isSameSsRoundGap = prevBlk && nextBlk && prevBlk.ss && prevBlk.ss === nextBlk.ss && endedMidSuperset;
+        const gapSec = (isCooldownGap || isSameSsRoundGap)
           ? Math.max(0, Number(state.settings.exPrepSec ?? 5))
           : (prevBlk ? getBlockRestSec(prevBlk) : 0);
         if (gapSec > 0 && nextBlk) {
@@ -867,6 +995,23 @@ function finishTimedExerciseSet() {
           stopTimer();
           renderAll();
         }
+        return;
+      }
+      if (shouldChainRest) {
+        playBeep('ex_done');
+        vibrate([200, 90, 200, 90, 320]);
+        const restSec = isW ? Math.max(5, Math.round(baseRestSec / 2)) : baseRestSec;
+        startRestTimer(restSec, exName, bIdx, isW);
+        renderAll();
+        showToast(`✓ Serie completada · Descanso ${formatSec(restSec)}`);
+        return;
+      }
+      if (endedMidSuperset) {
+        playBeep('ex_done');
+        vibrate([200, 90, 200, 90, 320]);
+        stopTimer();
+        renderAll();
+        showToast('✓ Serie completada');
         return;
       }
       playBeep('seq_finish');
@@ -920,6 +1065,7 @@ function persistActiveTimer() {
       exTargetSec: timer.exTargetSec || 30,
       exRightSec: timer.exRightSec || 0,
       isUniTimer: !!timer.isUniTimer,
+      uniSideTag: timer.uniSideTag || '',
       isWarmupRest: !!timer.isWarmupRest,
       chainRestSec: timer.chainRestSec || 0,
       seqActive: !!timer.seqActive,
@@ -957,6 +1103,7 @@ function restorePersistedTimer() {
       exTargetSec: saved.exTargetSec || 30,
       exRightSec: saved.exRightSec || 0,
       isUniTimer: !!saved.isUniTimer,
+      uniSideTag: saved.uniSideTag || '',
       isWarmupRest: !!saved.isWarmupRest,
       chainRestSec: saved.chainRestSec || 0,
       seqActive: !!saved.seqActive,
@@ -981,6 +1128,7 @@ function stopTimer() {
   timer.blockIdx = null;
   timer.setIdx = null;
   timer.isUniTimer = false;
+  timer.uniSideTag = '';
   timer.seqActive = false;
   timer.seqQueue = [];
   timer.seqPos = 0;
@@ -1006,7 +1154,7 @@ function adjustTimer(delta) {
 
 function ensureTimerLoop() {
   if (!timer.intervalId) {
-    timer.intervalId = setInterval(tickTimer, 200);
+    timer.intervalId = setInterval(() => tickTimer(true), 200);
   }
 }
 
@@ -1079,7 +1227,7 @@ function tickTimer(allowAdvance = true) {
       ? `⇄ Cambio de lado (der)...${esc(pauseTag)}`
       : (timer.mode === 'seq_gap'
           ? `${svgIcon('stopwatch', 13, 'var(--blue)')} Descanso · sigue ${timer.seqPos + 1}/${timer.seqQueue.length}${esc(pauseTag)}`
-          : `${svgIcon('hourglass', 13)} Preparación${timer.isUniTimer ? ' (izq)' : ''}...${esc(pauseTag)}`);
+          : `${svgIcon('hourglass', 13)} Preparación${timer.isUniTimer ? ' (izq)' : (timer.uniSideTag === 'L' ? ' (izq)' : (timer.uniSideTag === 'R' ? ' (der)' : ''))}...${esc(pauseTag)}`);
     const blkBar = (state.workouts[timer.date || currentDate] || [])[timer.blockIdx];
     sub.textContent = `${timer.exerciseName} · ${blkBar ? getSetDisplayLabel(blkBar.sets, timer.setIdx ?? 0) : `Serie ${(timer.setIdx ?? 0) + 1}`}`;
     bar.style.width = (timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100) + '%';
@@ -1099,15 +1247,19 @@ function tickTimer(allowAdvance = true) {
     const ceilRem = Math.ceil(rem);
     barCard.classList.add('exercise-mode');
     clk.textContent = formatSec(ceilRem);
-    const sideLbl = timer.isUniTimer ? (timer.mode === 'exercise' ? 'Izq' : 'Der') : 'En curso';
-    const seqTxt = timer.seqActive ? ` (${timer.seqPos + 1}/${timer.seqQueue.length})` : '';
+    const sideLbl = timer.isUniTimer
+      ? (timer.mode === 'exercise' ? 'Izq' : 'Der')
+      : (timer.uniSideTag === 'L' ? 'Izq' : (timer.uniSideTag === 'R' ? 'Der' : 'En curso'));
+    const uniqueSeqB = timer.seqActive ? new Set(timer.seqQueue.map(x => x.bIdx)).size : 0;
+    const seqTxt = (timer.seqActive && uniqueSeqB > 1) ? ` (${timer.seqPos + 1}/${timer.seqQueue.length})` : '';
     title.innerHTML = `${svgIcon('stopwatch', 13, 'var(--green)')} ${esc(sideLbl + seqTxt + pauseTag)}`;
     sub.textContent = timer.exerciseName;
     bar.style.width = (timer.targetSec > 0 ? Math.min(100, (elapsed / timer.targetSec) * 100) : 100) + '%';
     goBtn.className = 'rb-btn go';
-    goBtn.textContent = (timer.mode === 'exercise' && timer.isUniTimer) ? '⇄ Pasar a der' : 'Finalizar';
+    const hasSecondSide = timer.mode === 'exercise' && timer.isUniTimer && timer.exRightSec > 0;
+    goBtn.textContent = hasSecondSide ? '⇄ Pasar a der' : 'Finalizar';
     goBtn.onclick = () => {
-      if (timer.mode === 'exercise' && timer.isUniTimer) beginSwitchSidePrep();
+      if (hasSecondSide) beginSwitchSidePrep();
       else finishTimedExerciseSet();
     };
     if (!timer.paused && ceilRem <= 3 && ceilRem >= 1 && timer.prepLastBeep !== ceilRem) {
@@ -1115,7 +1267,7 @@ function tickTimer(allowAdvance = true) {
       playBeep('tick');
     }
     if (allowAdvance && !timer.paused && rem <= 0) {
-      if (timer.mode === 'exercise' && timer.isUniTimer) beginSwitchSidePrep();
+      if (hasSecondSide) beginSwitchSidePrep();
       else finishTimedExerciseSet();
       return;
     }

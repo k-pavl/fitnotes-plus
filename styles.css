@@ -287,10 +287,6 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 }
 .topbar-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; letter-spacing: -.3px; }
-.brand-badge {
-  background: var(--green-bg); color: var(--green); border: 1px solid rgba(16,185,129,.35);
-  font-size: 11.5px; font-weight: 700; padding: 2px 6px; border-radius: 999px;
-}
 .sync-pill {
   display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--muted);
   background: var(--surface2); padding: 4px 8px; border-radius: 999px; border: 1px solid var(--border);
@@ -301,11 +297,14 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .sync-dot.err { background: var(--red); }
 
 .top-actions { display: flex; align-items: center; gap: 6px; }
-.icon-btn {
-  width: 36px; height: 36px; border-radius: 10px; background: var(--surface2);
-  border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center;
-  font-size: 16px; color: var(--text);
+.train-pill-btn {
+  height: 34px; padding: 0 11px; border-radius: 999px;
+  background: var(--surface2); border: 1px solid var(--border);
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  font-size: 12.5px; font-weight: 800; color: var(--text);
+  white-space: nowrap; flex-shrink: 0;
 }
+.train-pill-btn:active { background: var(--surface3); }
 
 /* Date Bar */
 .date-bar {
@@ -615,8 +614,10 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .modal-sheet {
   width: 100%; max-width: 540px; max-height: 86dvh; overflow-y: auto;
   background: var(--modal-sheet-bg); border-top: 1px solid var(--border);
-  border-radius: 18px 18px 0 0; padding: 14px 14px calc(20px + var(--safe-b));
+  border-radius: 18px 18px 0 0; padding: 14px 14px 0;
 }
+#modalBody { padding-bottom: calc(20px + var(--safe-b)); }
+#modalBody:has(> .modal-foot:last-child) { padding-bottom: 0; }
 .modal-head {
   display: flex; align-items: center; justify-content: space-between;
   margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
@@ -1473,8 +1474,13 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   color: var(--ink-green-hi); font-size: 12.5px; font-weight: 700;
 }
 .mini-tag.tag-ok { color: var(--ink-green); border-color: rgba(16,185,129,.45); }
-.modal-foot { display: flex; gap: 8px; margin-top: 12px; }
-.modal-foot-sep { padding-top: 10px; border-top: 1px solid var(--border); }
+.modal-foot {
+  position: sticky; bottom: 0; z-index: 6;
+  display: flex; gap: 8px; margin-top: 12px;
+  padding: 10px 0 calc(16px + var(--safe-b));
+  background: var(--modal-sheet-bg);
+  border-top: 1px solid var(--border);
+}
 #driveStatusBox.is-error { color: var(--ink-red) !important; border-color: rgba(239,68,68,.5) !important; }
 
 /* ==================== v2.21.4 Unified Inputs, Session Footer & Modal Polish ==================== */
@@ -1519,14 +1525,12 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 #oledSleep .sleep-ex-line { color: #8b9bb0; font-size: 15px; font-weight: 700; margin-bottom: 2px; }
 #oledSleep .sleep-set-line { color: #68768a; font-size: 15px; font-weight: 600; white-space: nowrap; }
 #oledSleep .sleep-eff-line { color: #5b687a; font-size: 13px; font-weight: 700; margin-top: 3px; }
-.sleep-ed-main {
-  display: flex; align-items: center; justify-content: center;
-  gap: 6px; flex-wrap: nowrap; width: 100%;
+.sleep-ed-row {
+  display: flex; align-items: center; justify-content: center; width: 100%;
 }
-.sleep-r-grp { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
-.sleep-ed-main .sleep-ed-btn { padding: 6px 8px; min-width: 32px; white-space: nowrap; }
-.sleep-ed-rir-row { display: flex; justify-content: center; width: 100%; }
-.sleep-ed-rir-row .sleep-ed-sel { min-width: 96px; text-align: center; }
+.sleep-r-grp { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.sleep-r-grp .sleep-ed-btn { padding: 7px 14px; white-space: nowrap; }
+.sleep-ed-row .sleep-ed-sel { min-width: 112px; text-align: center; }
 
 .rt-ss-hdr {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;

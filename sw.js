@@ -1,14 +1,14 @@
-const CACHE_NAME = 'fitnotes-plus-v2-28-2';
+const CACHE_NAME = 'fitnotes-plus-v2-29-0';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=2.28.2',
-  './core.js?v=2.28.2',
-  './timers.js?v=2.28.2',
-  './workout.js?v=2.28.2',
-  './library.js?v=2.28.2',
-  './analytics.js?v=2.28.2',
-  './sync.js?v=2.28.2',
+  './styles.css?v=2.29.0',
+  './core.js?v=2.29.0',
+  './timers.js?v=2.29.0',
+  './workout.js?v=2.29.0',
+  './library.js?v=2.29.0',
+  './analytics.js?v=2.29.0',
+  './sync.js?v=2.29.0',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
