@@ -1,4 +1,4 @@
-/* FitNotes+ v2.21.5 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.28.2 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -173,7 +173,7 @@ function renderSettingsView() {
         <div class="card span-2">
           <div class="card-title">
             <span>Aplicación</span>
-            <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.21.5</span>
+            <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.28.2</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
             <button class="chip-btn blue" onclick="checkAppUpdateNow()">${svgIcon('refresh', 14)} Buscar actualización</button>
@@ -252,7 +252,13 @@ function setSettingsSub(sub) {
 function openChangelogModal() {
   const releases = [
     {
-      v: 'v2.21.5',
+      v: 'v2.28.2',
+      items: [
+        'Normalización del historial bajo versionado semántico estricto (MAYOR.MENOR.PARCHE): renumeración completa de las versiones previas (v2.1.0 a v2.28.1, equivalente a la anterior v2.21.5) para diferenciar versiones menores con funciones nuevas o rediseños (2.x.0) de parches de corrección, pulido o refactorización (2.x.y).'
+      ]
+    },
+    {
+      v: 'v2.28.1',
       items: [
         'Sesión, tacto y controles: corrección del solapamiento táctil entre ✓ y ••• (prioridad para completar serie y recorte del área superior de •••); barra rápida de peso/reps sin botón ✓ (se cierra al tocar afuera); menú ⋮ de ejercicio sin círculo de color y con Primario y Secundario(s) en líneas separadas; selector de RPE en orden ascendente (6 a 10) en Sesión y Modo entrenamiento.',
         'Modo entrenamiento OLED y temporizador de Elongación: Serie X: peso × reps en una sola línea, peso y reps juntos en la primera fila de controles y RIR/RPE en su propia línea abajo; corrección del fallo recursivo que dejaba el descanso de Elongación detenido en 00:00 sin iniciar el ejercicio siguiente, persistencia en todas las fases, pausa entre estiramientos tomada de Preparación del temporizador y descanso individual oculto en Elongación (Sesión, Rutinas y Editar ejercicio).',
@@ -261,7 +267,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.21.4',
+      v: 'v2.28.0',
       items: [
         'Sesión, tarjetas y descanso: descanso unificado en un único botón al pie (sin chip arriba y oculto en Natación/Boulder) que despliega Descanso de hoy justo debajo con botón ▶ Iniciar; cabeceras despejadas sin grupo muscular ni Izq/Der; menús ⋮ limpios con grupo principal y secundarios debajo del nombre; barra inferior simétrica (Editar sesión / Sesión + Nota del día) con modal organizado en Ejercicios y Rutinas y Borrar ejercicios del día con confirmación, sincronización en Drive y ↩ Deshacer; nota visible también en días pasados vacíos.',
         'Campos y formularios: unidades (s, min, kg, %) integradas adentro de los inputs en Ajustes, Editar ejercicio, Editor de rutina, Descanso de hoy y Corporal; etiquetas sin paréntesis redundantes; eliminación de prefijos (+, ?, ⋮, ⇄, ↻) en títulos de modales; paridad de buscadores (✕ en vivo, Mostrar todos y + Crear ejercicio) en Reemplazar ejercicio, Editor de rutina y Sumar a superserie.',
@@ -270,7 +276,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.21.3',
+      v: 'v2.27.1',
       items: [
         'Resumen del día y sesión: Faltaron sin contador en título ni (hechas/totales), con viñetas (•) tanto en Faltaron (rojo) como en PRs (ámbar); series efectivas numeradas desde 1 ignorando aproximaciones W en superseries, ejercicios sueltos, detalle, Modo entrenamiento e Historial; botón Nota siempre en su propia fila inferior; etiqueta ⚡ Temporizador eliminada dejando solo ▶ Temporizador al pie; Motivo pendiente movido adentro del menú ⋮.',
         'Limpieza de pantallas y detalle funcional: se quitan contadores entre paréntesis en Tus rutinas, Catálogo, Categorías (y subtítulos), Progreso, Composición corporal, Resumen (Diagnóstico), Integrantes y orden, Aplicar a todos los pendientes e Importar con IA; Categorías muestra solo la cantidad de ejercicios; Sin usar se oculta cuando es 0; en Corporal el campo suelto Peso corporal base solo aparece cuando aún no hay mediciones.',
@@ -279,7 +285,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.21.2',
+      v: 'v2.27.0',
       items: [
         'Resumen del día: el bloque Faltaron (título, subtítulos de motivo y cada ejercicio en su propia línea, agrupados por motivo) se muestra completo en rojo, y PRs unifica título y récords en ámbar; además Vincular rutina respeta el candado en días pasados bloqueados.',
         'Pendientes vinculados e híbrido en Diagnóstico: al traer pendientes a Extras se vincula el origen para descontar esas series de las pendientes del día original dentro de la misma semana en Músculos (sin doble conteo), ocultar los ya traídos en el modal de Pendientes, evitar marcarlos como salteados si se completan después y mostrar el nuevo subbloque «Pasados de día con frecuencia (≥2)» en Diagnóstico y en el texto para la IA.',
@@ -288,7 +294,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.21.1',
+      v: 'v2.26.0',
       items: [
         'Precarga fiel de rutinas y día vacío: en hoy o días futuros vacíos aparecen directo tus rutinas activas en 1 toque; al cargar una rutina se respeta la cantidad de series efectivas de la plantilla (completando o recortando según corresponda y conservando aproximaciones W aparte); Copiar día sale de la barra inferior y pasa al menú Rutinas.',
         'Regla unificada de series: en Sesión (barra superior, secciones, tarjetas y superseries) cuentan todas las series del checklist del día incluyendo W; en Análisis (Músculos, Diagnóstico, Progreso), PRs y RIR/RPE las series W, Movilidad y Elongación quedan excluidas, mientras que los ejercicios de grupos musculares en Entrada en calor (series E/D/M/F) pasan a contar igual que Entrenamiento.',
@@ -298,7 +304,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.21.0',
+      v: 'v2.25.0',
       items: [
         'Sesión minimalista y controles inline: cabecera siempre fija arriba, bloque superior sin íconos internos con candado en la fila superior y faltantes agrupados por color, superseries sin contar series de aproximación (W), barra inferior reordenada (Rutinas · Copiar día · + Ejercicio · Pendientes · Nota) y tiras inline en tarjeta para descanso de hoy y motivo pendiente.',
         'Calendario simplificado: vista previa en 3 líneas (fecha + Ir al día ›, rutina o Sesión libre y actividades) con círculos llenos (●) para ejercicios completos y vacíos (○) para pendientes.',
@@ -309,7 +315,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.20.1',
+      v: 'v2.24.0',
       items: [
         'Cabecera única en Sesión (orden lógico: Rutina → Actividades y tiempo con distancia/tiempo en Natación y tiempo en Escalada → Series y porcentaje → Faltaron con motivo → PRs por línea → Nota): se eliminan la segunda tarjeta «Resumen del día» y el conteo/rutina repetidos al pie, y en sesiones finalizadas o pasadas el resumen scrollea con las tarjetas.',
         'Días vacíos rediseñados: los días pasados sin actividad muestran solo el aviso limpio (sin lista de rutinas), y hoy o días futuros vacíos arrancan con Copiar un día anterior en 1 toque; el menú Rutinas al pie queda simplificado en 3 opciones (Actualizar · Guardar como nueva · Cargar otra).',
@@ -321,7 +327,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.20.0',
+      v: 'v2.23.0',
       items: [
         'Paleta de modo oscuro rediseñada en 5 familias serenas + gris sobre fondo carbón (#0c0f14, reservando negro puro para Modo entrenamiento OLED) e íconos adaptativos; contraste Suave recalibrado para atenuar acentos sin bajar el brillo general.',
         'Barra superior y Resumen del día reorganizados: el horario (HH:MM–HH:MM) ahora vive arriba junto a Gym seguido de Natación/Escalada, y la tarjeta de resumen abajo queda compacta (series, actividad, PRs y nota sin duplicar el banner superior).',
@@ -334,7 +340,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.19.0',
+      v: 'v2.22.0',
       items: [
         'Backups automáticos en Google Drive cada 3 días conservando las últimas 6 copias; al abrir Backups destaca el último por defecto arriba con fecha y hora exactas y ofrece los anteriores en una lista desplegable.',
         '↩ Deshacer ampliado (guardando también horarios y metadatos del día): ahora protege cargar rutina, copiar día, traer Pendientes a Extras, reemplazar ejercicio y editar o borrar horarios de sesión.',
@@ -345,7 +351,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.18.0',
+      v: 'v2.21.0',
       items: [
         'Barra de duración en formato legible (Opción A: Gym 1h 11m · Natación 20m / Escalada 2h), sin rango horario en el día de hoy finalizado y con ocultamiento automático del título al scrollear hacia abajo (Variante A).',
         'Tarjeta «Resumen del día» directa arriba al cerrarse la sesión (sin botón extra ni en la barra superior), mostrando duración, horario editable, series, actividades, PRs y nota.',
@@ -354,7 +360,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.17.0',
+      v: 'v2.20.0',
       items: [
         'Sincronización granular con Google Drive: cada ejercicio tiene ID propio, marca de tiempo y tombstone de borrado; si editás pesas en el celular y natación o notas en la PC el mismo día, ambos bloques se combinan sin pisarse.',
         'Preferencias de entrenamiento sincronizadas (metas semanales de músculos, descansos, peso base, RIR/RPE) manteniendo tema, contraste, atenuación y pantalla encendida locales por dispositivo; token OAuth solo en sessionStorage.',
@@ -366,7 +372,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.16.6',
+      v: 'v2.19.0',
       items: [
         'Pestaña Rutinas reordenada a Rutinas · Ejercicios · Categorías (abriendo directo en Rutinas) y formulario de ejercicio nuevo con todas las métricas destildadas por defecto.',
         'Ajuste de máquina (📌) editable en 1 toque desde la tarjeta o desde ⋮; en superseries se muestra solo en el encabezado de cada integrante y nunca repetido en las rondas.',
@@ -379,7 +385,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.16.5',
+      v: 'v2.18.0',
       items: [
         'Modo claro y modo oscuro (Oscuro · Claro · Auto) en Ajustes → Pantalla y alertas, con paleta completa recalibrada para fondo claro (superficies, bordes, badges, barra de descanso, historial y gráficos SVG), manteniendo la pantalla de Modo entrenamiento siempre en negro OLED.',
         'Contraste de tipografía suavizado por defecto en ambos temas más selector de 3 niveles (Suave · Normal · Alto) en Ajustes → Pantalla y alertas.',
@@ -390,13 +396,13 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.16.4',
+      v: 'v2.17.2',
       items: [
         'Historial de ejercicios con diferenciación visual clara para registros no realizados (en el modal de Historial y en Análisis → Progreso): las sesiones sin completar muestran borde rojo atenuado, badge "No hecho", el motivo de omisión si fue cargado y las series tachadas con ✕; las sesiones parciales destacan el avance en ámbar y tachan solo las series sin hacer.'
       ]
     },
     {
-      v: 'v2.16.3',
+      v: 'v2.17.1',
       items: [
         'Tarjetas de sesión más limpias: el acceso a "Historial y progreso" pasa al menú ⋮ en todos los ejercicios (sueltos y en superserie) y "+ Ejercicio" pasa al pie de cada sección desplegada.',
         'Fechas inteligentes en "Última" y "Máx": muestran dd/mm cuando corresponden al año en curso y dd/mm/aa cuando son de un año anterior.',
@@ -405,14 +411,14 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.16.2',
+      v: 'v2.17.0',
       items: [
         'Vincular o cambiar rutina en días ya realizados (incluso días pasados bloqueados o huérfanos en "Sesión libre"): disponible en 1 toque desde el chip del pie de sesión, desde el menú Rutinas y directo desde la vista previa del Calendario, sugiriendo primero las rutinas con más ejercicios coincidentes y sin modificar los ejercicios del día ni la plantilla.',
         'Al usar "Copiar día", el día destino ahora hereda automáticamente la rutina del día origen cuando no tenía una asignada, evitando que queden sesiones huérfanas.'
       ]
     },
     {
-      v: 'v2.16.1',
+      v: 'v2.16.0',
       items: [
         'Gráficos con ejes compactos de abscisas (X) y ordenadas (Y) en Músculos, Progreso y Corporal, rango inicial en 3M por defecto y selector temporal (1S a Todo) agregado también a Composición corporal.',
         'Tiradores de arrastre (≡) movidos al borde derecho en tarjetas de sesión, superseries (abiertas y colapsadas), orden interno de superseries y editor de rutinas.',
@@ -421,7 +427,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.16',
+      v: 'v2.15.0',
       items: [
         'Manos libres unificado: se retiran "Secuencia" y "Auto" en favor de "Modo manos libres" / "Manos libres" (rayo cian). El botón de una tarjeta corre solo ese ejercicio o superserie y frena; el botón del encabezado encadena todos los manos libres de la sección sin cortarse ante ejercicios manuales. En Elongación se quitan la etiqueta y el botón repetidos de cada tarjeta, manejando todo desde el encabezado.',
         'Controles −15s / +15s integrados directo en la pantalla negra OLED (Modo entrenamiento) durante descansos y cuentas regresivas activas, sin salir de la vista.',
@@ -432,7 +438,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.15.2',
+      v: 'v2.14.2',
       items: [
         'Botón de Google Drive en la barra superior: ahora siempre sube a la nube en 1 toque cuando Drive ya está configurado (solo abre Ajustes si está en modo Local).',
         'Versión en la barra superior como texto fijo (el historial de cambios queda únicamente en Ajustes → Ver historial de versiones).',
@@ -441,7 +447,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.15.1',
+      v: 'v2.14.1',
       items: [
         'Nuevo ícono de app instalable (opción 05: hexágono con pesa centrada, sin barras) en paleta Celeste → Esmeralda sobre fondo OLED limpio, con icon.svg, icon-05.svg y PNGs 192/512 adaptables en manifest.json.',
         'Relevamiento y limpieza integral de código: eliminación de funciones muertas y wrappers redundantes (cycleBlockSkipReason, updateInlineBwTot, liveUpdateCardioField, getSupersetKindLabel, getExWeightUnit/Short, openExConfigModal, openNewExerciseModal e íconos sin uso en ICON_DEFS).',
@@ -449,7 +455,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.15',
+      v: 'v2.14.0',
       items: [
         'Migración completa a un sistema de íconos 100 % SVG en estilo Duotone semántico (trazo uniforme de 2 px con relleno sutil sobre la paleta OLED), resolviendo colisiones y diferencias entre Android y Mac, con ícono de Hoja con lupa en Diagnóstico.',
         'Tarjetas de ejercicio y superseries más limpias: se retiran «Ant:», «Copiar ant.» y «Total / Efectivo» de cada fila, se alinea «•••» al borde derecho en todas las filas (con o sin RIR/RPE) y se suma al pie de cada tarjeta «Última (dd/mm)» y «Máx (dd/mm/aa)» sobre series efectivas (mayor peso, desempate por repeticiones, excluyendo W).',
@@ -458,7 +464,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.14',
+      v: 'v2.13.1',
       items: [
         'Separación modular completa en archivos planos (index.html, styles.css, core.js, timers.js, workout.js, library.js, analytics.js, sync.js y sw.js) sin herramientas de compilación y 100 % offline-first.',
         'Auditoría de sincronización y datos: actualización de dayMeta.updatedAt en copia de días, pendientes a Extras, copiar anterior y reemplazo; limpieza de marcas de borrado al usar Deshacer.',
@@ -467,7 +473,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.13',
+      v: 'v2.13.0',
       items: [
         'Motor unificado en ⚡ Modo entrenamiento: se retiran el Timer independiente, sus presets y la métrica Intervalos / Tabata; todo corre sobre filas normales con descanso desde 0 s (EMOM), reloj grande a distancia, controles ‹ / ⏸ / › y el interruptor condicional «Secuencia manos libres» en ⚙ Editar ejercicio (preactivado al migrar tus ejercicios de Elongación e Intervalos).',
         'Edición simplificada en superseries (Opción A): cada ejercicio dentro de la superserie muestra su propio ⋮ de 1 nivel (igual que una tarjeta normal + Sacar de la superserie), y el botón 🔗 en la cabecera concentra acciones del grupo incluyendo sumar ejercicios directo desde el catálogo o desde el día.',
@@ -477,7 +483,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.12',
+      v: 'v2.12.0',
       items: [
         'Nueva sección Cardio antes de Elongación (ex Vuelta a la calma), con métricas configurables por ejercicio (Grado, Estilo de natación, Pendiente y Velocidad) apagadas por defecto.',
         'Superseries unificadas en una sola tarjeta por rondas con alineación al final en aproximaciones (W) y series efectivas, botón + Ronda y misma cola en Modo entrenamiento (⚡).',
@@ -487,7 +493,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.11',
+      v: 'v2.11.0',
       items: [
         'Navegación simplificada: botón ⚡ (Modo entrenamiento) y ⏱ (abre directo el Timer de Intervalos y Cronómetro) arriba a la derecha; barra inferior más cómoda con 5 pestañas.',
         'Funciones manos libres: nueva métrica Intervalos / Tabata (Trabajo, Descanso y Rondas) en ejercicios y secuencia continua en Vuelta a la calma con pausa de transición configurable, cambio de lado I/D y tildado automático.',
@@ -498,7 +504,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.10',
+      v: 'v2.10.0',
       items: [
         'Grupos musculares y Actividades editables desde Ajustes: arranque limpio con 11 grupos musculares (Pecho, Espalda, Hombros, Bíceps, Tríceps, Antebrazos, Abdominales, Cuádriceps, Isquiotibiales, Glúteos, Gemelos) + Movilidad y Estiramiento; migración segura que conserva todas tus categorías y actividades previas sin borrar nada.',
         'Nueva sección dinámica Extras entre Entrenamiento y Vuelta a la calma (mismo comportamiento que Entrenamiento), las 5 secciones se ocultan automáticamente cuando están vacías y atajo «Pendientes a Extras» con selección por casillas.',
@@ -510,7 +516,7 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.9',
+      v: 'v2.9.0',
       items: [
         'Inicio y finalización de sesión con hora exacta (HH:MM) editables a mano, inicio automático al marcar la primera serie y cierre guiado para pendientes con motivo 🚪 Imprevisto en 1 toque y resumen final con subida directa a Drive.',
         'Turnos independientes en el mismo día: la sesión principal de gimnasio y cada actividad en Otras actividades registran sus propios horarios de inicio y fin sin mezclarse.',
@@ -519,13 +525,13 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.8',
+      v: 'v2.8.0',
       items: [
         'Pestaña fija Timer (intervalos programables + cronómetro OLED), integración Femmto, importador rápido de rutinas, ranking de salteados y cruces de contexto, vista ancha de 2 columnas para PC y mejoras de Drive.'
       ]
     },
     {
-      v: 'v2.7 – v2.1',
+      v: 'v2.1.0 – v2.7.0',
       items: [
         'Base PWA offline-first en IndexedDB, modo ahorro OLED, colapso automático, volumen fraccional semanal, superseries, reemplazo de ejercicios, Drive rápido y exportación CSV.'
       ]
@@ -706,7 +712,7 @@ async function checkAppUpdateNow() {
       await Promise.all(keys.map(k => caches.delete(k)));
     }
     const url = new URL(location.href);
-    url.searchParams.set('v', '2.21.5_' + Date.now());
+    url.searchParams.set('v', '2.28.2_' + Date.now());
     location.replace(url.toString());
   } catch (e) {
     location.reload();
