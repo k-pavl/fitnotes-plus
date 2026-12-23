@@ -1,4 +1,4 @@
-/* FitNotes+ v2.29.0 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.30.0 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -58,7 +58,7 @@ function deleteSet(bIdx, sIdx) {
   persistState();
   closeModal();
   renderAll();
-  showToast('Serie eliminada', { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
+  showToast('Serie eliminada', { label: 'Deshacer', icon: 'undo', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function setDayBlockRest(bIdx, sec) {
@@ -112,6 +112,8 @@ function openExerciseFormModal(exName, addToPhaseAfterCreate = null, prefillName
     defaultPhase: defaultPh,
     defaultDuration: isEdit ? (orig.defaultDuration || '') : (defaultPh === 'sport' ? '2:00:00' : ''),
     repRange: isEdit ? (orig.repRange || '') : '',
+    timeGoal: isEdit ? (orig.timeGoal || '') : '',
+    distGoal: isEdit ? (orig.distGoal || '') : '',
     note: isEdit ? (orig.note || '') : '',
     sec: isEdit ? [...(orig.sec || [])] : []
   };
@@ -271,21 +273,42 @@ function renderExerciseFormModal() {
         </div>
       ` : ''}
       ${(!isSwimOrClimb && !isCooldownEx) ? `
-        <div class="field-row">
+        <div class="field-row" style="border-bottom:none;padding-bottom:6px">
           <div>
             <div class="field-lbl">Descanso base entre series</div>
             <div class="field-help">0 s = continuo / EMOM</div>
           </div>
           <div class="unit-in-wrap">
-            <input type="number" min="0" value="${d.rest}" onchange="_exFormDraft.rest=resolveRestSec(this.value,90);" />
+            <input type="number" min="0" value="${d.rest}" onchange="_exFormDraft.rest=resolveRestSec(this.value,90);renderExerciseFormModal();" />
             <span class="unit-in-sfx">s</span>
           </div>
+        </div>
+        <div class="inline-pop-chips" style="padding-bottom:8px;border-bottom:1px solid var(--line-hair)">
+          ${REST_PRESET_SECS.map(s => `<button type="button" class="chip-btn ${d.rest===s?'green':''}" onclick="_exFormDraft.rest=${s};renderExerciseFormModal();">${s===0?'0 s':formatSec(s)}</button>`).join('')}
         </div>
       ` : ''}
       ${(m.r && isMuscleCat) ? `
         <div class="field-row">
           <div class="field-lbl">Meta de repeticiones</div>
           <input type="text" style="width:110px;text-align:center" value="${esc(d.repRange)}" placeholder="8-12" oninput="_exFormDraft.repRange=this.value" />
+        </div>
+      ` : ''}
+      ${(m.t && !m.r) ? `
+        <div class="field-row">
+          <div>
+            <div class="field-lbl">Meta de tiempo</div>
+            <div class="field-help">Ej: 0:45-1:00 o 60s</div>
+          </div>
+          <input type="text" style="width:118px;text-align:center" value="${esc(d.timeGoal)}" placeholder="0:45-1:00" oninput="_exFormDraft.timeGoal=this.value" />
+        </div>
+      ` : ''}
+      ${m.d ? `
+        <div class="field-row">
+          <div class="field-lbl">Meta de distancia</div>
+          <div class="unit-in-wrap">
+            <input type="text" style="width:76px;text-align:center" value="${esc(d.distGoal)}" placeholder="${d.dUnit==='km'?'5':'2000'}" oninput="_exFormDraft.distGoal=this.value" />
+            <span class="unit-in-sfx">${esc(d.dUnit)}</span>
+          </div>
         </div>
       ` : ''}
       <div style="margin-top:8px">
@@ -389,6 +412,8 @@ function saveExerciseForm(forceOverwrite = false) {
     defaultPhase: d.defaultPhase || 'main',
     defaultDuration: defDurSec > 0 ? secToFitNotesTime(defDurSec) : '',
     repRange: (cleanMetrics.r && isMuscleCat) ? (d.repRange || '').trim() : '',
+    timeGoal: (cleanMetrics.t && !cleanMetrics.r) ? (d.timeGoal || '').trim() : '',
+    distGoal: cleanMetrics.d ? (d.distGoal || '').trim().replace(/\s*(?:km|m)$/i, '') : '',
     note: (d.note || '').trim(),
     updatedAt: now
   };
@@ -603,7 +628,7 @@ function renderSmartSwapList() {
     .filter(e => e.cat === _swapCtx.cat && e.name !== _swapCtx.ex && e.name.toLowerCase().includes(q))
     .map(e => ({ e, prev: getPreviousCompleted(e.name, currentDate) }))
     .sort((a, b) => (b.prev ? b.prev.date : '').localeCompare(a.prev ? a.prev.date : '') || a.e.name.localeCompare(b.e.name));
-  const limit = _swapCtx.showAll ? candidates.length : 35;
+  const limit = _swapCtx.showAll ? candidates.length : 25;
   const exactExists = rawQ && Object.keys(state.exercises).some(k => k.toLowerCase() === q);
   const createRow = (rawQ && !exactExists) ? `
     <div class="list-item accent-blue">
@@ -614,7 +639,7 @@ function renderSmartSwapList() {
       <button class="chip-btn blue" onclick="openExerciseFormModal(null, null, ${jsArg(rawQ)}, { swapBlockIdx: ${_swapCtx.bIdx} })">+ Crear</button>
     </div>
   ` : '';
-  const moreBtn = (!_swapCtx.showAll && candidates.length > 35)
+  const moreBtn = (!_swapCtx.showAll && candidates.length > 25)
     ? `<button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px;margin-top:6px" onclick="_swapCtx.showAll=true;renderSmartSwapList();">Mostrar todos (${candidates.length})</button>`
     : '';
   el.innerHTML = createRow + (candidates.slice(0, limit).map(({ e, prev }) => `
@@ -648,7 +673,7 @@ function applySmartSwap(bIdx, newExName) {
   persistState();
   closeModal();
   renderAll();
-  showToast(`Reemplazado por ${newExName}`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
+  showToast(`Reemplazado por ${newExName}`, { label: 'Deshacer', icon: 'undo', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 /* -------------------- Add Exercise, Routines & Copy Day -------------------- */
@@ -727,8 +752,8 @@ function renderAddExList() {
       <button class="chip-btn blue" onclick="openExerciseFormModal(null, _addExPhase||'auto', ${jsArg(rawQ)})">+ Crear</button>
     </div>
   ` : '';
-  const limit = _addExShowAll ? list.length : 60;
-  const moreBtn = (!_addExShowAll && list.length > 60)
+  const limit = _addExShowAll ? list.length : 25;
+  const moreBtn = (!_addExShowAll && list.length > 25)
     ? `<button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px;margin-top:6px" onclick="_addExShowAll=true;renderAddExList();">Mostrar todos (${list.length})</button>`
     : '';
   el.innerHTML = createHint + (list.slice(0, limit).map(e => {
@@ -1111,7 +1136,7 @@ function pullPendingIntoExtras(srcDate, chosenIdxs) {
   persistState();
   closeModal();
   renderAll();
-  showToast(`${selected.length} ${selected.length===1?'ejercicio cargado':'ejercicios cargados'} en Extras ✓`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
+  showToast(`${selected.length} ${selected.length===1?'ejercicio cargado':'ejercicios cargados'} en Extras ✓`, { label: 'Deshacer', icon: 'undo', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function loadRoutineToDate(rtId, forceLatest, chosenIdxs = null) {
@@ -1204,7 +1229,7 @@ function loadRoutineToDate(rtId, forceLatest, chosenIdxs = null) {
   const detailTxt = useLatest
     ? (matchedSameRt ? `${matchedSameRt} con tu última vez en esta rutina` : `${matchedGeneral} con últimos pesos`)
     : 'valores base';
-  showToast(`"${r.name}" (${filteredItems.length} ${filteredItems.length===1?'ejercicio':'ejercicios'} · ${detailTxt}) ✓`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
+  showToast(`"${r.name}" (${filteredItems.length} ${filteredItems.length===1?'ejercicio':'ejercicios'} · ${detailTxt}) ✓`, { label: 'Deshacer', icon: 'undo', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function buildRoutineItemsFromDay(blocks, opts = {}) {
@@ -1375,7 +1400,7 @@ function openUpdateTemplateModal() {
     ${filterHtml}
     ${linkedRt ? `
       <button class="chip-btn green" style="width:100%;justify-content:center;padding:11px;margin-bottom:${activeOthers.length ? '12px' : '2px'}" onclick="executeUpdateTemplate(${jsArg(linkedRt.id)})">
-        ↻ Sobrescribir "${esc(linkedRt.name)}" (rutina activa hoy)
+        ${svgIcon('refresh', 14, 'current')} Sobrescribir "${esc(linkedRt.name)}" (rutina activa hoy)
       </button>
     ` : ''}
     ${activeOthers.length ? `
@@ -1417,10 +1442,12 @@ function executeUpdateTemplate(rtId) {
 let editingRoutineDraft = null;
 let _rtPickerQuery = '';
 let _rtPickerShowAll = false;
+let _rtRestPanel = null;
 
 function openRoutineEditorModal(rtId) {
   _rtPickerQuery = '';
   _rtPickerShowAll = false;
+  _rtRestPanel = null;
   if (rtId) {
     const orig = state.routines.find(r => r.id === rtId);
     if (!orig) return;
@@ -1472,19 +1499,22 @@ function renderRoutineEditorModal() {
           const col = getSupersetColor(it.ss);
           const grpIdxs = ssGroups[it.ss];
           const ssRest = resolveRestSec(d.items[grpIdxs[grpIdxs.length - 1]]?.rest, 90);
+          const ssRestOpen = !!(_rtRestPanel && _rtRestPanel.kind === 'ss' && _rtRestPanel.key === it.ss);
           ssHdrHtml = `
             <div class="rt-ss-hdr" style="--ss-color:${col}">
               <span class="rt-ss-title">${svgIcon('link', 12, col)} Superserie ${esc(it.ss)}</span>
-              ${showRest ? `<button class="rt-rest-btn" onclick="promptDraftSupersetRest(${jsArg(it.ss)})">${svgIcon('stopwatch', 12)} ${ssRest === 0 ? '0 s' : formatSec(ssRest)}</button>` : ''}
+              ${showRest ? `<button class="rt-rest-btn" onclick="toggleDraftRestPanel('ss',${jsArg(it.ss)})">${svgIcon('stopwatch', 12)} ${ssRest === 0 ? '0 s' : formatSec(ssRest)}</button>` : ''}
             </div>
+            ${(showRest && ssRestOpen) ? renderDraftRestInlineHtml('ss', it.ss, ssRest, `Descanso · Superserie ${it.ss}`) : ''}
           `;
         }
         const itemRest = resolveRestSec(it.rest, 90);
+        const itemRestOpen = !!(_rtRestPanel && _rtRestPanel.kind === 'item' && _rtRestPanel.key === idx);
         return `${ssHdrHtml}
         <div class="rt-edit-item" data-rtidx="${idx}" style="${it.ss ? `border-left:3px solid ${getSupersetColor(it.ss)}` : ''}">
           <div class="rt-edit-top">
             <div style="font-weight:700;font-size:13.5px;min-width:0;flex:1">${esc(it.ex)}</div>
-            ${(!inSS && showRest) ? `<button class="rt-rest-btn" onclick="promptDraftRest(${idx})">${svgIcon('stopwatch', 12)} ${itemRest === 0 ? '0 s' : formatSec(itemRest)}</button>` : ''}
+            ${(!inSS && showRest) ? `<button class="rt-rest-btn" onclick="toggleDraftRestPanel('item',${idx})">${svgIcon('stopwatch', 12)} ${itemRest === 0 ? '0 s' : formatSec(itemRest)}</button>` : ''}
             <button class="drag-handle" onpointerdown="startRoutineItemDrag(event, ${idx})" title="Arrastrar para reordenar">≡</button>
           </div>
           <div class="rt-edit-ctrls">
@@ -1494,9 +1524,10 @@ function renderRoutineEditorModal() {
             <span style="min-width:52px;text-align:center;font-weight:700;font-size:12px;white-space:nowrap">${it.sets.length} ${it.sets.length===1?'serie':'series'}</span>
             <button class="ex-tbtn" onclick="changeDraftSets(${idx},1)" title="Más series">+</button>
             <div style="margin-left:auto;display:flex;gap:4px">
-              <button class="ex-tbtn" onclick="editingRoutineDraft.items.splice(${idx},1);renderRoutineEditorModal();" title="Quitar">✕</button>
+              <button class="ex-tbtn" onclick="_rtRestPanel=null;editingRoutineDraft.items.splice(${idx},1);renderRoutineEditorModal();" title="Quitar">✕</button>
             </div>
           </div>
+          ${(!inSS && showRest && itemRestOpen) ? renderDraftRestInlineHtml('item', idx, itemRest, 'Descanso en esta rutina') : ''}
         </div>`;
       }).join('') || '<div class="empty-state" style="padding:18px">Agregá ejercicios abajo para armar tu rutina.</div>'}
     </div>
@@ -1520,48 +1551,44 @@ function renderRoutineEditorModal() {
   renderDraftExPicker();
 }
 
-function promptDraftRest(idx) {
-  const it = editingRoutineDraft.items[idx];
-  if (!it) return;
-  openPromptModal({
-    title: `Descanso · ${it.ex}`,
-    icon: 'stopwatch',
-    label: 'Descanso para esta rutina',
-    help: '0 = continuo / EMOM',
-    unit: 's',
-    defaultValue: String(resolveRestSec(it.rest, 90)),
-    inputType: 'number',
-    inputMode: 'numeric',
-    confirmLabel: 'Aplicar',
-    reopenAfter: () => renderRoutineEditorModal(),
-    onConfirm: (val) => {
-      it.rest = resolveRestSec(val, 90);
-      renderRoutineEditorModal();
-    }
-  });
+function toggleDraftRestPanel(kind, key) {
+  if (_rtRestPanel && _rtRestPanel.kind === kind && _rtRestPanel.key === key) _rtRestPanel = null;
+  else _rtRestPanel = { kind, key };
+  renderRoutineEditorModal();
 }
 
-function promptDraftSupersetRest(ssKey) {
-  const members = (editingRoutineDraft?.items || []).filter(o => o.ss === ssKey);
-  if (!members.length) return;
-  const curRest = resolveRestSec(members[members.length - 1]?.rest, 90);
-  openPromptModal({
-    title: `Descanso · Superserie ${ssKey}`,
-    icon: 'stopwatch',
-    label: 'Descanso al final de cada ronda',
-    help: '0 = continuo / EMOM',
-    unit: 's',
-    defaultValue: String(curRest),
-    inputType: 'number',
-    inputMode: 'numeric',
-    confirmLabel: 'Aplicar',
-    reopenAfter: () => renderRoutineEditorModal(),
-    onConfirm: (val) => {
-      const nextRest = resolveRestSec(val, 90);
-      editingRoutineDraft.items.forEach(o => { if (o.ss === ssKey) o.rest = nextRest; });
-      renderRoutineEditorModal();
-    }
-  });
+function setDraftRestValue(kind, key, val, closeAfter = false) {
+  if (!editingRoutineDraft) return;
+  const sec = resolveRestSec(val, 90);
+  if (kind === 'ss') {
+    editingRoutineDraft.items.forEach(o => { if (o.ss === key) o.rest = sec; });
+  } else {
+    const it = editingRoutineDraft.items[key];
+    if (it) it.rest = sec;
+  }
+  if (closeAfter) _rtRestPanel = null;
+  renderRoutineEditorModal();
+}
+
+function renderDraftRestInlineHtml(kind, key, curRest, titleLbl) {
+  const kArg = kind === 'ss' ? jsArg(key) : Number(key);
+  return `
+    <div class="inline-pop-strip" style="margin:6px 0 4px" onclick="event.stopPropagation()">
+      <div class="inline-pop-head">
+        <span>${esc(titleLbl)}</span>
+        <div style="display:flex;align-items:center;gap:6px">
+          <div class="unit-in-wrap compact">
+            <input type="number" min="0" value="${curRest}" onchange="setDraftRestValue('${kind}',${kArg},this.value,false)" />
+            <span class="unit-in-sfx">s</span>
+          </div>
+          <button class="ex-tbtn" style="width:24px;height:24px;font-size:11.5px" onclick="toggleDraftRestPanel('${kind}',${kArg})">✕</button>
+        </div>
+      </div>
+      <div class="inline-pop-chips">
+        ${REST_PRESET_SECS.map(s => `<button class="chip-btn ${curRest===s?'green':''}" onclick="setDraftRestValue('${kind}',${kArg},${s},true)">${s===0?'0 s':formatSec(s)}</button>`).join('')}
+      </div>
+    </div>
+  `;
 }
 
 function renderDraftExPicker() {
@@ -1579,8 +1606,8 @@ function renderDraftExPicker() {
       <button class="chip-btn blue" style="padding:4px 8px;font-size:11.5px" onclick="openExerciseFormModal(null, null, ${jsArg(rawQ)}, { addToRoutineDraft: true })">Crear</button>
     </div>
   ` : '';
-  const limit = _rtPickerShowAll ? list.length : 60;
-  const moreBtn = (!_rtPickerShowAll && list.length > 60)
+  const limit = _rtPickerShowAll ? list.length : 25;
+  const moreBtn = (!_rtPickerShowAll && list.length > 25)
     ? `<button class="chip-btn blue" style="width:100%;justify-content:center;padding:8px;margin-top:6px" onclick="_rtPickerShowAll=true;renderDraftExPicker();">Mostrar todos (${list.length})</button>`
     : '';
   el.innerHTML = createRow + (list.slice(0, limit).map(e => `
@@ -1692,7 +1719,7 @@ function openCopyDayModal() {
     .filter(d => d !== currentDate && (state.workouts[d] || []).length > 0)
     .sort()
     .reverse()
-    .slice(0, 15);
+    .slice(0, 8);
   const defaultSrc = recentDates[0] || addDaysISO(currentDate, -7);
 
   openModal('Copiar un día anterior a ' + formatDateDMY4(currentDate), `
@@ -1761,7 +1788,7 @@ function pullDayIntoCurrent(srcDate, chosenIdxs = null) {
   persistState();
   closeModal();
   renderAll();
-  showToast(`Traído desde ${formatDateDMY4(srcDate)} (${src.length} ${src.length===1?'ejercicio':'ejercicios'}) ✓`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
+  showToast(`Traído desde ${formatDateDMY4(srcDate)} (${src.length} ${src.length===1?'ejercicio':'ejercicios'}) ✓`, { label: 'Deshacer', icon: 'undo', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 /* -------------------- Exercise History Modal -------------------- */
@@ -1783,7 +1810,7 @@ function renderExerciseHistoryListHtml(exName, showAll, toggleJsExpr) {
   const entries = getExerciseHistoryEntries(exName);
   if (!entries.length) return '<div class="empty-state">Sin registros</div>';
   const today = todayISO();
-  const visible = showAll ? entries : entries.slice(0, 25);
+  const visible = showAll ? entries : entries.slice(0, 8);
   return visible.map(e => {
     const totalCnt = e.sets.length;
     const doneCnt = e.sets.filter(s => s.done).length;
@@ -1829,7 +1856,7 @@ function renderExerciseHistoryListHtml(exName, showAll, toggleJsExpr) {
         </div>
       </div>
     `;
-  }).join('') + (!showAll && entries.length > 25 ? `
+  }).join('') + (!showAll && entries.length > 8 ? `
     <button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px;margin-top:4px" onclick="${toggleJsExpr}">Ver todas (${entries.length})</button>
   ` : '');
 }
@@ -2173,7 +2200,7 @@ function renderLibraryExerciseList() {
     list.sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  const limit = libraryExShowAll ? list.length : 80;
+  const limit = libraryExShowAll ? list.length : 25;
   const shown = list.slice(0, limit);
   const rowsHtml = shown.map(e => {
     const cnt = counts[e.name] || 0;
@@ -2191,7 +2218,7 @@ function renderLibraryExerciseList() {
     if (bwm === 'weighted') tags.push('Lastre');
     else if (bwm === 'assisted') tags.push('Asistido');
     if (e.uni) tags.push('Izq/der');
-    if (e.repRange) tags.push(`Meta ${esc(e.repRange)}`);
+    getExerciseGoalLabels(e).forEach(lbl => tags.push(esc(lbl)));
     if (e.note) tags.push(svgIcon('pin', 11));
     return `
       <div class="list-item tap-row">
@@ -2207,7 +2234,7 @@ function renderLibraryExerciseList() {
     `;
   }).join('');
 
-  const moreBtn = (!libraryExShowAll && list.length > 80)
+  const moreBtn = (!libraryExShowAll && list.length > 25)
     ? `<button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px;margin-top:6px" onclick="libraryExShowAll=true;renderLibraryExerciseList();">Mostrar todos (${list.length})</button>`
     : '';
   container.innerHTML = (rowsHtml || '<div class="empty-state">Sin coincidencias</div>') + moreBtn;
@@ -2733,6 +2760,8 @@ function parseRoutineImportText(rawText) {
         sec: cleanSec, rest: restSec, defaultPhase: phase,
         defaultDuration: defaultDuration || timeStr || '',
         repRange: (metricsObj.r && isMuscleCat) ? repRange : '',
+        timeGoal: (metricsObj.t && !metricsObj.r && /(?:[:sm])/i.test(repRange)) ? repRange : '',
+        distGoal: (metricsObj.d && /(?:km|m)$/i.test(repRange)) ? repRange.replace(/\s*(?:km|m)$/i, '') : '',
         note
       };
       newExMap[exRaw] = exObj;

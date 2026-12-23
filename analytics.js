@@ -1,4 +1,4 @@
-/* FitNotes+ v2.29.0 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.30.0 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;
@@ -620,15 +620,15 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
 
         if (cfg.uni) {
           workDoneSets.forEach(s => {
-            if (s.rL != null && s.rR != null && (s.rL > 0 || s.rR > 0)) {
+            if (s.rL != null && s.rR != null && Number(s.rL) > 0 && Number(s.rR) > 0) {
               if (!uniStats[b.ex]) uniStats[b.ex] = { kind: 'reps', sumL: 0, sumR: 0, n: 0 };
               uniStats[b.ex].sumL += Number(s.rL);
               uniStats[b.ex].sumR += Number(s.rR);
               uniStats[b.ex].n++;
-            } else if (s.tL || s.tR) {
+            } else if (s.tL && s.tR) {
               const secL = parseTimeToSec(s.tL);
               const secR = parseTimeToSec(s.tR);
-              if (secL > 0 || secR > 0) {
+              if (secL > 0 && secR > 0) {
                 const tKey = `${b.ex}__time`;
                 if (!uniStats[tKey]) uniStats[tKey] = { exName: b.ex, kind: 'time', sumL: 0, sumR: 0, n: 0 };
                 uniStats[tKey].sumL += secL;
@@ -1160,7 +1160,7 @@ function renderProgressExPickerList() {
   const untrained = matching.filter(e => !(counts[e.name] || 0));
   const showAll = !!q || _progShowZero || trained.length === 0;
   const visible = showAll ? matching : trained;
-  const limit = _progShowAll ? visible.length : 80;
+  const limit = _progShowAll ? visible.length : 25;
 
   const el = document.getElementById('progExList');
   if (!el) return;
@@ -1179,7 +1179,7 @@ function renderProgressExPickerList() {
     `;
   }).join('');
 
-  if (!_progShowAll && visible.length > 80) {
+  if (!_progShowAll && visible.length > 25) {
     html += `<button class="chip-btn blue" style="width:100%;justify-content:center;margin-top:6px;padding:8px" onclick="_progShowAll=true;renderProgressExPickerList()">Mostrar todos (${visible.length})</button>`;
   }
   if (!showAll && untrained.length > 0) {
@@ -1575,7 +1575,7 @@ function renderAnalyticsProgressTab() {
     </div>
 
     <div class="card">
-      <div class="card-title">Historial de sesiones</div>
+      <div class="card-title">Historial del ejercicio</div>
       ${renderExerciseHistoryListHtml(selectedChartEx, progressShowAllHist, `progressShowAllHist=true;renderAnalyticsView();`)}
     </div>
   `;
@@ -1611,7 +1611,7 @@ function renderAnalyticsBodyTab() {
   }
   const activeChart = availCharts.find(c => c.key === bodyChartMetric) || availCharts[0] || null;
   const rangeEmptyMsg = 'Menos de 2 registros en este período · probá ampliar a 6M, 1A o Todo';
-  const visibleBms = bodyShowAllList ? bms.slice().reverse() : bms.slice().reverse().slice(0, 25);
+  const visibleBms = bodyShowAllList ? bms.slice().reverse() : bms.slice().reverse().slice(0, 8);
 
   return `
     <div class="desktop-grid">
@@ -1680,7 +1680,7 @@ function renderAnalyticsBodyTab() {
               </div>
             `).join('')}
           </div>
-          ${(!bodyShowAllList && bms.length > 25) ? `<button class="chip-btn blue" style="width:100%;justify-content:center;padding:8px;margin-top:8px" onclick="bodyShowAllList=true;renderAnalyticsView()">Ver todas (${bms.length})</button>` : ''}
+          ${(!bodyShowAllList && bms.length > 8) ? `<button class="chip-btn blue" style="width:100%;justify-content:center;padding:8px;margin-top:8px" onclick="bodyShowAllList=true;renderAnalyticsView()">Ver todas (${bms.length})</button>` : ''}
         </div>
       ` : ''}
     </div>
@@ -1691,11 +1691,8 @@ function renderAnalyticsDiagnosticsTab() {
   const diag = computeDiagnosticsData(diagMonths);
   const { gripHigh, shoulderHigh, baseline } = diag.cross;
   const cc = diag.contextCross;
-  const basePullLbl = baseline.calibrated ? ` (promedio ${fmtDec(baseline.avgPullGripSets, 1)})` : '';
-  const baseClimbLbl = baseline.calibrated ? ` (promedio ${baseline.avgClimbMin})` : '';
-  const basePushLbl = baseline.calibrated ? ` (promedio ${fmtDec(baseline.avgPushShoulderSets, 1)})` : '';
-  const baseSwimLbl = baseline.calibrated ? ` (promedio ${baseline.avgSwimMin})` : '';
   const monthOpts = [1, 2, 3, 6];
+  const visibleSkipped = diagShowAllSkipped ? diag.skippedRanking : diag.skippedRanking.slice(0, 5);
 
   return `
     <div class="desktop-grid">
@@ -1705,7 +1702,7 @@ function renderAnalyticsDiagnosticsTab() {
           <button class="chip-btn blue" style="padding:5px 9px;font-size:11.5px" onclick="copyDiagnosticSummary()">${svgIcon('copy', 13)} Copiar resumen</button>
         </div>
         <div class="range-bar" style="margin-bottom:10px">
-          ${monthOpts.map(m => `<button class="range-btn ${diagMonths===m?'active':''}" onclick="diagMonths=${m};renderAnalyticsView()">${m}M</button>`).join('')}
+          ${monthOpts.map(m => `<button class="range-btn ${diagMonths===m?'active':''}" onclick="diagMonths=${m};diagShowAllSkipped=false;renderAnalyticsView()">${m}M</button>`).join('')}
         </div>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;text-align:center">
           <div style="background:var(--surface2);padding:8px 4px;border-radius:10px">
@@ -1736,12 +1733,23 @@ function renderAnalyticsDiagnosticsTab() {
 
       <div class="card">
         <div class="card-title">Fatiga y cruces de contexto</div>
-        <div style="font-size:12px;line-height:1.55">
-          <div>• <strong>Últimos 7 días · tirón/agarre:</strong> ${diag.cross.pullGripSets} series<span style="color:var(--muted)">${basePullLbl}</span> + <strong>${diag.cross.climbMin} min</strong><span style="color:var(--muted)">${baseClimbLbl}</span> boulder${diag.cross.climbUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.climbUntimed} sin tiempo)</span>` : ''} ${gripHigh ? '<span class="mini-tag tag-warn">Carga alta</span>' : '<span class="mini-tag" style="color:var(--ink-green)">OK</span>'}</div>
-          ${gripHigh ? `<div style="margin-top:5px"><button class="chip-btn" style="padding:4px 8px;font-size:11.5px" onclick="jumpToVolumeMuscle('Espalda')">${svgIcon('volume_bar', 12)} Ver Músculos · Espalda</button></div>` : ''}
-          <div style="margin-top:6px">• <strong>Últimos 7 días · empuje/hombros:</strong> ${diag.cross.pushShoulderSets} series<span style="color:var(--muted)">${basePushLbl}</span> + <strong>${diag.cross.swimMin} min</strong><span style="color:var(--muted)">${baseSwimLbl}</span> natación (${diag.cross.swimM} m)${diag.cross.swimUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.swimUntimed} sin tiempo)</span>` : ''} ${shoulderHigh ? '<span class="mini-tag tag-warn">Carga alta</span>' : '<span class="mini-tag" style="color:var(--ink-green)">OK</span>'}</div>
-          ${shoulderHigh ? `<div style="margin-top:5px"><button class="chip-btn" style="padding:4px 8px;font-size:11.5px" onclick="jumpToVolumeMuscle('Hombros')">${svgIcon('volume_bar', 12)} Ver Músculos · Hombros</button></div>` : ''}
-          ${baseline.calibrated ? `<div style="margin-top:6px;font-size:11.5px;color:var(--muted)">Calibrado contra tu promedio de ${baseline.weeks} semanas.</div>` : ''}
+        <div style="font-size:12px;line-height:1.5">
+          <div class="diag-fat-blk">
+            <div class="diag-fat-top">
+              <span><strong>Tirón y agarre (7 d):</strong> ${diag.cross.pullGripSets} series + <strong>${diag.cross.climbMin} min</strong> boulder${diag.cross.climbUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.climbUntimed} sin tiempo)</span>` : ''}</span>
+              ${gripHigh ? '<span class="mini-tag tag-warn">Carga alta</span>' : '<span class="mini-tag" style="color:var(--ink-green)">OK</span>'}
+            </div>
+            ${baseline.calibrated ? `<div class="diag-fat-sub">Promedio (${baseline.weeks} sem): ${fmtDec(baseline.avgPullGripSets, 1)} series · ${baseline.avgClimbMin} min boulder</div>` : ''}
+            ${gripHigh ? `<div style="margin-top:5px"><button class="chip-btn" style="padding:4px 8px;font-size:11.5px" onclick="jumpToVolumeMuscle('Espalda')">${svgIcon('volume_bar', 12)} Ver Músculos · Espalda</button></div>` : ''}
+          </div>
+          <div class="diag-fat-blk">
+            <div class="diag-fat-top">
+              <span><strong>Empuje y hombros (7 d):</strong> ${diag.cross.pushShoulderSets} series + <strong>${diag.cross.swimMin} min</strong> natación (${diag.cross.swimM} m)${diag.cross.swimUntimed ? ` <span style="color:var(--muted)">(+${diag.cross.swimUntimed} sin tiempo)</span>` : ''}</span>
+              ${shoulderHigh ? '<span class="mini-tag tag-warn">Carga alta</span>' : '<span class="mini-tag" style="color:var(--ink-green)">OK</span>'}
+            </div>
+            ${baseline.calibrated ? `<div class="diag-fat-sub">Promedio (${baseline.weeks} sem): ${fmtDec(baseline.avgPushShoulderSets, 1)} series · ${baseline.avgSwimMin} min natación</div>` : ''}
+            ${shoulderHigh ? `<div style="margin-top:5px"><button class="chip-btn" style="padding:4px 8px;font-size:11.5px" onclick="jumpToVolumeMuscle('Hombros')">${svgIcon('volume_bar', 12)} Ver Músculos · Hombros</button></div>` : ''}
+          </div>
           ${cc.pullAfterClimbPlan >= 3 ? `<div style="margin-top:6px;color:var(--muted)">• <strong>Tirón al día siguiente de hacer boulder:</strong> ${cc.pullAfterClimbPct}% cumplido vs ${cc.pullNormalPct ?? '—'}% días normales.</div>` : ''}
           ${cc.swimDayPlanSets >= 4 ? `<div style="margin-top:4px;color:var(--muted)">• <strong>Series salteadas en días con natación:</strong> ${cc.swimDaySkipPct}% vs ${cc.gymOnlySkipPct ?? '—'}% días solo gym.</div>` : ''}
         </div>
@@ -1763,10 +1771,7 @@ function renderAnalyticsDiagnosticsTab() {
           ${diag.stagnant.map(x => `
             <div class="diag-row-act">
               <div style="font-size:12px;color:var(--muted);min-width:0"><strong>${esc(x.ex)}</strong> (${x.count} sesiones · ${esc(x.lastBrief)})</div>
-              <div style="display:flex;gap:4px">
-                <button class="ex-tbtn" onclick="openAnalyticsForEx(${jsArg(x.ex)})" title="Ver progreso">${svgIcon('trend', 13)}</button>
-                <button class="ex-tbtn" onclick="openExerciseFormModal(${jsArg(x.ex)})" title="Editar ejercicio">${svgIcon('edit', 13)}</button>
-              </div>
+              <button class="ex-tbtn" onclick="openAnalyticsForEx(${jsArg(x.ex)})" title="Ver progreso">${svgIcon('trend', 13)}</button>
             </div>
           `).join('')}
         ` : '<div style="font-size:12px;color:var(--muted);margin-top:6px">✓ Sin estancamientos recientes.</div>'}
@@ -1774,7 +1779,7 @@ function renderAnalyticsDiagnosticsTab() {
 
       <div class="card">
         <div class="card-title">Ejercicios más salteados</div>
-        ${diag.skippedRanking.length ? diag.skippedRanking.map((x, idx) => `
+        ${visibleSkipped.length ? visibleSkipped.map((x, idx) => `
           <div class="list-item" style="padding:8px 10px">
             <div style="min-width:0;flex:1">
               <div style="font-weight:700;font-size:12.5px">${idx + 1}. ${esc(x.ex)}</div>
@@ -1785,10 +1790,10 @@ function renderAnalyticsDiagnosticsTab() {
             <div style="display:flex;align-items:center;gap:4px">
               <span class="mini-tag" style="color:${x.pct < 50 ? 'var(--ink-red)' : 'var(--ink-amber)'}">${x.done}/${x.planned}</span>
               <button class="ex-tbtn" onclick="openAnalyticsForEx(${jsArg(x.ex)})" title="Ver progreso">${svgIcon('trend', 13)}</button>
-              <button class="ex-tbtn" onclick="openExerciseFormModal(${jsArg(x.ex)})" title="Editar">${svgIcon('edit', 13)}</button>
             </div>
           </div>
         `).join('') : '<div style="font-size:12px;color:var(--muted)">✓ Sin series salteadas en este período.</div>'}
+        ${(!diagShowAllSkipped && diag.skippedRanking.length > 5) ? `<button class="chip-btn blue" style="width:100%;justify-content:center;padding:8px;margin-top:6px" onclick="diagShowAllSkipped=true;renderAnalyticsView()">Ver todos (${diag.skippedRanking.length})</button>` : ''}
         ${diag.rescheduledFrequent?.length ? `
           <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--line-hair)">
             <div class="sec-sub-hdr amber" style="margin-top:0">Pasados de día con frecuencia (≥2)</div>
@@ -1816,6 +1821,18 @@ function renderAnalyticsDiagnosticsTab() {
         ` : ''}
       </div>
 
+      ${diag.asymmetries.length ? `
+        <div class="card">
+          <div class="card-title">Asimetrías izq / der</div>
+          ${diag.asymmetries.map(x => `
+            <div class="diag-row-act">
+              <div style="font-size:12px;color:var(--muted);min-width:0"><strong>${esc(x.ex)}</strong>: izq <strong>${x.avgL}</strong> vs der <strong>${x.avgR}</strong> (−${x.pct}% ${x.weak})</div>
+              <button class="ex-tbtn" onclick="openAnalyticsForEx(${jsArg(x.ex)})" title="Ver progreso">${svgIcon('trend', 13)}</button>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+
       <div class="card">
         <div class="card-title">Duración por rutina</div>
         ${diag.schedule.timedSessionsCount ? `
@@ -1830,20 +1847,8 @@ function renderAnalyticsDiagnosticsTab() {
               ${diag.schedule.slots.map(s => `• <strong>${s.label}:</strong> ${s.sessions} ${s.sessions===1?'sesión':'sesiones'} (${s.planned ? Math.round(s.done/s.planned*100) : 0}% cumplido)`).join('<br/>')}
             </div>
           ` : ''}
-        ` : '<div style="font-size:12px;color:var(--muted)">Usá <strong>▶ Iniciar</strong> y <strong>⏹ Finalizar</strong> en tus sesiones para ver promedios de duración por rutina.</div>'}
+        ` : '<div style="font-size:12px;color:var(--muted)">Usá <strong>Iniciar sesión</strong> y <strong>Finalizar sesión</strong> para ver promedios de duración por rutina.</div>'}
       </div>
-
-      ${diag.asymmetries.length ? `
-        <div class="card">
-          <div class="card-title">Asimetrías izq / der</div>
-          ${diag.asymmetries.map(x => `
-            <div class="diag-row-act">
-              <div style="font-size:12px;color:var(--muted);min-width:0"><strong>${esc(x.ex)}</strong>: izq <strong>${x.avgL}</strong> vs der <strong>${x.avgR}</strong> (−${x.pct}% ${x.weak})</div>
-              <button class="ex-tbtn" onclick="openAnalyticsForEx(${jsArg(x.ex)})" title="Ver progreso">${svgIcon('trend', 13)}</button>
-            </div>
-          `).join('')}
-        </div>
-      ` : ''}
     </div>
   `;
 }

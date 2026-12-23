@@ -1,14 +1,14 @@
-const CACHE_NAME = 'fitnotes-plus-v2-29-0';
+const CACHE_NAME = 'fitnotes-plus-v2-30-0';
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=2.29.0',
-  './core.js?v=2.29.0',
-  './timers.js?v=2.29.0',
-  './workout.js?v=2.29.0',
-  './library.js?v=2.29.0',
-  './analytics.js?v=2.29.0',
-  './sync.js?v=2.29.0',
+  './styles.css?v=2.30.0',
+  './core.js?v=2.30.0',
+  './timers.js?v=2.30.0',
+  './workout.js?v=2.30.0',
+  './library.js?v=2.30.0',
+  './analytics.js?v=2.30.0',
+  './sync.js?v=2.30.0',
   './manifest.json',
   './icon.svg',
   './icon-192.png',
@@ -31,11 +31,28 @@ self.addEventListener('activate', event => {
   self.clients.claim();
 });
 
-// Stale-while-revalidate with ignoreSearch fallback for reliable offline boot
+// Network-first for HTML navigation (updates on 1st load when online, instant cache fallback offline);
+// Stale-while-revalidate with ignoreSearch fallback for versioned static assets.
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   if (req.url.includes('googleapis.com') || req.url.includes('accounts.google.com')) return;
+  const isNav = req.mode === 'navigate' || req.destination === 'document' || /\/(?:index\.html)?(?:\?.*)?$/.test(new URL(req.url).pathname);
+  if (isNav) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(cache =>
+        fetch(req).then(res => {
+          if (res && res.ok && res.type !== 'opaque') {
+            cache.put('./index.html', res.clone()).catch(() => {});
+          }
+          return res;
+        }).catch(() =>
+          cache.match(req).then(exact => exact || cache.match('./index.html') || cache.match('./'))
+        )
+      )
+    );
+    return;
+  }
   event.respondWith(
     caches.open(CACHE_NAME).then(cache =>
       cache.match(req).then(exact => exact || cache.match(req, { ignoreSearch: true })).then(cached => {

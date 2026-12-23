@@ -1,4 +1,4 @@
-/* FitNotes+ v2.29.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.30.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -96,7 +96,6 @@ const ICON_DEFS = {
   skip_pain:       { c: 'var(--red)', p: '<path d="M7.5 17.5 L5.5 12.2 L7.8 11.4 L5.2 6"/><path d="M13 18.5 L11 13.2 L13.3 12.4 L10.7 7"/><path d="M18.5 17.5 L16.5 12.2 L18.8 11.4 L16.2 6"/>' },
   skip_unexpected: { c: 'var(--amber)', p: _WARN_ICON_P },
   skip_nope:       { c: 'var(--muted)', p: '<path d="M17 2.5h2.5A1.5 1.5 0 0 1 21 4v8a1.5 1.5 0 0 1-1.5 1.5H17"/><path d="M17 13.5l-3.2 6.6a1.8 1.8 0 0 1-3.3-.8V14.5H5.4a2 2 0 0 1-1.95-2.45l1.3-6A2 2 0 0 1 6.7 4.5H17v9Z" fill="currentColor" fill-opacity="0.2"/>' },
-  bolt:            { c: 'var(--amber)', p: '<polygon points="13 2.5 4.5 13.5 11.5 13.5 10.5 21.5 19.5 10.5 12.5 10.5 13 2.5" fill="currentColor" fill-opacity="0.2"/>' },
   link:            { c: 'var(--blue)', p: '<path d="M10 13a4.5 4.5 0 0 0 6.4.4l2.4-2.4a4.5 4.5 0 0 0-6.4-6.4L11 6"/><path d="M14 11a4.5 4.5 0 0 0-6.4-.4L5.2 13a4.5 4.5 0 0 0 6.4 6.4L13 18"/>' },
   unlink:          { c: 'var(--muted)', p: '<path d="M14.5 9.5l3.5-3.5a3.5 3.5 0 0 0-5-5L10.5 3.5"/><path d="M9.5 14.5L6 18a3.5 3.5 0 0 0 5 5l2.5-2.5"/><line x1="7" y1="7" x2="4.5" y2="4.5"/><line x1="17" y1="17" x2="19.5" y2="19.5"/><line x1="16" y1="6" x2="18.5" y2="4"/><line x1="8" y1="18" x2="5.5" y2="20"/>' },
   stopwatch:       { c: 'var(--amber)', p: '<circle cx="12" cy="13.5" r="7.5" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="13.5" x2="15" y2="10.5"/><line x1="9.5" y1="3" x2="14.5" y2="3"/><line x1="12" y1="3" x2="12" y2="6"/>' },
@@ -128,7 +127,13 @@ const ICON_DEFS = {
   warn:            { c: 'var(--amber)', p: _WARN_ICON_P },
   archive:         { c: 'var(--muted)', p: '<rect x="3" y="4" width="18" height="4.5" rx="1.2" fill="currentColor" fill-opacity="0.2"/><path d="M5 8.5v9.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5"/><line x1="9.5" y1="13" x2="14.5" y2="13"/>' },
   refresh:         { c: 'var(--blue)', p: '<path d="M20 11a8 8 0 0 0-14.6-4.5L3.5 8.5"/><polyline points="3.5 4 3.5 8.5 8 8.5"/><path d="M4 13a8 8 0 0 0 14.6 4.5l1.9-2"/><polyline points="20.5 20 20.5 15.5 16 15.5"/>' },
-  history:         { c: 'var(--muted)', p: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><polyline points="3.5 4 3.5 8.5 8 8.5"/><polyline points="12 7.5 12 12 15 13.8"/>' }
+  history:         { c: 'var(--muted)', p: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><polyline points="3.5 4 3.5 8.5 8 8.5"/><polyline points="12 7.5 12 12 15 13.8"/>' },
+  play:            { c: 'currentColor', p: '<polygon points="6.5 4.5 19.5 12 6.5 19.5 6.5 4.5" fill="currentColor" fill-opacity="0.22"/>' },
+  pause:           { c: 'currentColor', p: '<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" fill-opacity="0.22"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" fill-opacity="0.22"/>' },
+  stop:            { c: 'currentColor', p: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" fill-opacity="0.22"/>' },
+  undo:            { c: 'currentColor', p: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>' },
+  swap:            { c: 'currentColor', p: '<polyline points="17 4 21 8 17 12"/><line x1="3" y1="8" x2="21" y2="8"/><polyline points="7 20 3 16 7 12"/><line x1="21" y1="16" x2="3" y2="16"/>' },
+  arrow_up:        { c: 'currentColor', p: '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/>' }
 };
 
 function svgIcon(name, size = 15, color = null, extraCls = '') {
@@ -186,6 +191,8 @@ let progressRange = '3M';
 let bodyRange = '3M';
 let bodyChartMetric = 'weight';
 let bodyShowAllList = false;
+let diagShowAllSkipped = false;
+const REST_PRESET_SECS = [0, 15, 30, 45, 60, 75, 90, 120, 150, 180];
 let diagMonths = 3;
 let progressChartMetric = 'auto';
 let progressShowAllHist = false;
@@ -560,7 +567,6 @@ function unpackSeed() {
       uni: !!e.u,
       sec: e.s || [],
       rest: e.r != null ? e.r : 90,
-      autoSeq: e.ph === 'cooldown',
       defaultPhase: e.ph || undefined,
       defaultDuration: e.defT || undefined
     };
@@ -711,7 +717,6 @@ function migrateState(loaded) {
       });
     });
   });
-  const runV213Mig = !loaded.settings._v213HandsFreeMigrated;
   Object.values(loaded.exercises).forEach(ex => {
     const u = usedExtraMetrics[ex.name] || {};
     if (!ex.metrics) ex.metrics = typeToMetrics(ex.type || 'wr');
@@ -724,7 +729,6 @@ function migrateState(loaded) {
     if (hadIv) {
       ex.metrics.t = true;
       ex.type = metricsToLegacyType(ex.metrics);
-      ex.autoSeq = true;
       if (!ex.defaultDuration && ex.ivWorkSec) ex.defaultDuration = ex.ivWorkSec;
       if (ex.ivRestSec != null) ex.rest = parseTimeToSec(ex.ivRestSec);
       delete ex.ivWorkSec;
@@ -735,17 +739,12 @@ function migrateState(loaded) {
       const isElong = ex.defaultPhase === 'cooldown' || ex.cat === 'Estiramiento';
       if (isElong && (ex.rest === 30 || ex.rest == null)) ex.rest = 5;
     }
-    if (runV213Mig) {
-      const isElong = ex.defaultPhase === 'cooldown' || ex.cat === 'Estiramiento';
-      if (isElong && ex.metrics.t && ex.autoSeq === undefined) ex.autoSeq = true;
-    }
-    if (ex.autoSeq === undefined) ex.autoSeq = false;
+    delete ex.autoSeq;
     ex.wUnit = 'kgs';
     if (ex.cat) ensureCatPresent(ex.cat);
     (ex.sec || []).forEach(sm => ensureCatPresent(sm));
   });
   loaded.settings._v212ElongRestMigrated = true;
-  loaded.settings._v213HandsFreeMigrated = true;
   Object.keys(loaded.workouts).forEach(dt => {
     const blocks = loaded.workouts[dt];
     if (!Array.isArray(blocks)) return;
@@ -1243,18 +1242,69 @@ function evaluateReadyToProgress(sets, cfg, blockOrPhase = 'main') {
   if (isNaN(numR)) return { ready: false, effTxt: '', lastRir: '', lastScale: '' };
   const effTxt = `${lastScale}: ${lastRirStr}`;
 
+  const m = getExMetrics(cfg);
+  const comfy = lastScale === 'RIR' ? numR >= 2 : numR <= 8;
   const rr = (cfg?.repRange || '').trim();
-  if (rr) {
+  if (m.r && rr) {
     const nums = rr.match(/\d+/g);
     if (nums && nums.length) {
       const topTarget = parseInt(nums[nums.length - 1], 10);
       const lastReps = Number(work[work.length - 1].r) || 0;
-      const comfy = lastScale === 'RIR' ? numR >= 2 : numR <= 8;
       return { ready: lastReps >= topTarget && comfy, effTxt, lastRir: lastRirStr, lastScale };
+    }
+  }
+  const tg = (cfg?.timeGoal || '').trim();
+  if (m.t && !m.r && tg) {
+    const topTargetSec = parseTimeGoalTopSec(tg);
+    if (topTargetSec > 0) {
+      const lastSet = work[work.length - 1];
+      let lastSec = parseTimeToSec(lastSet.t);
+      if (cfg?.uni) {
+        const sL = parseTimeToSec(lastSet.tL);
+        const sR = parseTimeToSec(lastSet.tR);
+        if (sL > 0 && sR > 0) lastSec = Math.min(sL, sR);
+        else if (sL > 0 || sR > 0) lastSec = Math.max(sL, sR);
+      }
+      return { ready: lastSec >= topTargetSec && comfy, effTxt, lastRir: lastRirStr, lastScale };
     }
   }
   const easy = lastScale === 'RIR' ? numR >= 3 : numR <= 7;
   return { ready: easy, effTxt, lastRir: lastRirStr, lastScale };
+}
+function parseTimeGoalTopSec(raw) {
+  if (!raw) return 0;
+  const parts = String(raw).split(/[-–—]/).map(p => p.trim()).filter(Boolean);
+  let best = 0;
+  parts.forEach(p => {
+    let sec = 0;
+    const msM = p.match(/^(\d+)\s*m(?:in)?\s*(\d+)\s*s(?:eg)?$/i);
+    const mOnly = p.match(/^(\d+)\s*m(?:in)?$/i);
+    const sOnly = p.match(/^(\d+)\s*s(?:eg)?$/i);
+    if (msM) sec = parseInt(msM[1], 10) * 60 + parseInt(msM[2], 10);
+    else if (mOnly) sec = parseInt(mOnly[1], 10) * 60;
+    else if (sOnly) sec = parseInt(sOnly[1], 10);
+    else if (p.includes(':')) sec = parseTimeToSec(p);
+    else if (/^\d+$/.test(p)) sec = parseInt(p, 10);
+    if (sec > best) best = sec;
+  });
+  return best;
+}
+function getExerciseGoalLabels(cfg) {
+  if (!cfg) return [];
+  const m = getExMetrics(cfg);
+  const out = [];
+  if (m.r && isVolumeCategory(cfg.cat) && (cfg.repRange || '').trim()) {
+    out.push(`Meta ${cfg.repRange.trim()}`);
+  }
+  if (m.t && !m.r && (cfg.timeGoal || '').trim()) {
+    out.push(`Meta ${cfg.timeGoal.trim()}`);
+  }
+  if (m.d && (cfg.distGoal || '').trim()) {
+    const dg = cfg.distGoal.trim();
+    const du = getExDistUnit(cfg);
+    out.push(/(?:km|m)$/i.test(dg) ? `Meta ${dg}` : `Meta ${dg} ${du}`);
+  }
+  return out;
 }
 function isReadyToProgress(block, cfg, prev) {
   if (!prev || !prev.sets || !prev.sets.length) return false;
@@ -1401,15 +1451,59 @@ function recalculateExercisePRs(exName, st = state) {
   };
   const dates = Object.keys(st.workouts).sort();
 
-  let priorDays = 0;
-  let bestLoad = 0, bestReps = 0, bestSec = 0;
-  const priorLoadReps = [];
+  const makeRec = () => ({ priorDays: 0, bestLoad: 0, bestReps: 0, bestSec: 0, priorLoadReps: [], priorLoadSecs: [] });
+  const recGlobal = makeRec();
+  const recL = makeRec();
+  const recR = makeRec();
+
+  const evalAgainst = (rec, curLoad, curReps, curSec) => {
+    if (rec.priorDays < 1) return '';
+    if (m.w) {
+      if (curLoad > rec.bestLoad + 0.01 && rec.bestLoad > 0) return 'Carga';
+      if (m.r) {
+        let bestRepsAtLoad = 0;
+        for (let i = 0; i < rec.priorLoadReps.length; i++) {
+          if (rec.priorLoadReps[i].l >= curLoad - 0.01 && rec.priorLoadReps[i].r > bestRepsAtLoad) {
+            bestRepsAtLoad = rec.priorLoadReps[i].r;
+          }
+        }
+        if (curReps > bestRepsAtLoad && bestRepsAtLoad > 0) return 'Reps';
+      } else if (m.t) {
+        let bestSecAtLoad = 0;
+        for (let i = 0; i < rec.priorLoadSecs.length; i++) {
+          if (rec.priorLoadSecs[i].l >= curLoad - 0.01 && rec.priorLoadSecs[i].t > bestSecAtLoad) {
+            bestSecAtLoad = rec.priorLoadSecs[i].t;
+          }
+        }
+        if (curSec > bestSecAtLoad && bestSecAtLoad > 0) return 'Tiempo';
+      }
+      return '';
+    }
+    if (m.r) {
+      return (curReps > rec.bestReps && rec.bestReps > 0) ? 'Reps' : '';
+    }
+    if (m.t) {
+      return (curSec > rec.bestSec && rec.bestSec > 0) ? 'Tiempo' : '';
+    }
+    return '';
+  };
+
+  const updateRec = (rec, curLoad, curReps, curSec) => {
+    if (m.w) {
+      if (curLoad > rec.bestLoad) rec.bestLoad = curLoad;
+      if (m.r && (curLoad > 0 || curReps > 0)) rec.priorLoadReps.push({ l: curLoad, r: curReps });
+      else if (m.t && (curLoad > 0 || curSec > 0)) rec.priorLoadSecs.push({ l: curLoad, t: curSec });
+    } else if (m.r) {
+      if (curReps > rec.bestReps) rec.bestReps = curReps;
+    } else if (m.t) {
+      if (curSec > rec.bestSec) rec.bestSec = curSec;
+    }
+  };
 
   dates.forEach(dt => {
     const blocks = st.workouts[dt];
     if (!Array.isArray(blocks)) return;
-    const hadPriorDay = priorDays >= 1;
-    let dayHasEffective = false;
+    let dayHasEff = false, dayHasL = false, dayHasR = false;
     let dtChanged = false;
 
     blocks.forEach(b => {
@@ -1421,49 +1515,66 @@ function recalculateExercisePRs(exName, st = state) {
           if (s.pr) { delete s.pr; dtChanged = true; }
           return;
         }
-        dayHasEffective = true;
+        dayHasEff = true;
+        const curLoad = m.w ? getPrLoad(s) : 0;
         let prTag = '';
-        if (isMain && hadPriorDay) {
-          if (m.w) {
-            const curLoad = getPrLoad(s);
-            const curReps = Number(s.r) || 0;
-            let bestRepsAtLoad = 0;
-            for (let i = 0; i < priorLoadReps.length; i++) {
-              if (priorLoadReps[i].l >= curLoad - 0.01 && priorLoadReps[i].r > bestRepsAtLoad) {
-                bestRepsAtLoad = priorLoadReps[i].r;
-              }
+
+        if (cfg.uni) {
+          let hasL = false, hasR = false;
+          let rL = 0, rR = 0, secL = 0, secR = 0;
+          if (m.r) {
+            if (s.rL != null || s.rR != null) {
+              rL = Number(s.rL) || 0;
+              rR = Number(s.rR) || 0;
+              hasL = rL > 0;
+              hasR = rR > 0;
+              if (!hasL && !hasR && curLoad > 0) { hasL = true; hasR = true; }
+            } else {
+              rL = rR = Number(s.r) || 0;
+              hasL = hasR = (rL > 0 || curLoad > 0);
             }
-            if (curLoad > bestLoad + 0.01 && bestLoad > 0) prTag = 'Carga';
-            else if (curReps > bestRepsAtLoad && bestRepsAtLoad > 0) prTag = 'Reps';
-          } else if (m.r) {
-            const curReps = Number(s.r) || 0;
-            if (curReps > bestReps && bestReps > 0) prTag = 'Reps';
-          } else if (m.t) {
-            const curSec = getPrSec(s);
-            if (curSec > bestSec && bestSec > 0) prTag = 'Tiempo';
           }
+          if (m.t) {
+            if (s.tL || s.tR) {
+              secL = parseTimeToSec(s.tL);
+              secR = parseTimeToSec(s.tR);
+              if (!m.r) { hasL = secL > 0; hasR = secR > 0; }
+            } else {
+              secL = secR = parseTimeToSec(s.t);
+              if (!m.r) { hasL = hasR = (secL > 0 || curLoad > 0); }
+            }
+          }
+          if (!m.r && !m.t && m.w && curLoad > 0) { hasL = true; hasR = true; }
+
+          if (hasL) dayHasL = true;
+          if (hasR) dayHasR = true;
+
+          if (isMain) {
+            const prL = hasL ? evalAgainst(recL, curLoad, rL, secL) : '';
+            const prR = hasR ? evalAgainst(recR, curLoad, rR, secR) : '';
+            if (prL === 'Carga' || prR === 'Carga') prTag = 'Carga';
+            else if (prL === 'Reps' || prR === 'Reps') prTag = 'Reps';
+            else if (prL === 'Tiempo' || prR === 'Tiempo') prTag = 'Tiempo';
+          }
+          if (hasL) updateRec(recL, curLoad, rL, secL);
+          if (hasR) updateRec(recR, curLoad, rR, secR);
+        } else {
+          const curReps = Number(s.r) || 0;
+          const curSec = getPrSec(s);
+          if (isMain) prTag = evalAgainst(recGlobal, curLoad, curReps, curSec);
+          updateRec(recGlobal, curLoad, curReps, curSec);
         }
+
         if (prTag) s.pr = prTag;
         else delete s.pr;
         if (prevPr !== (s.pr || '')) dtChanged = true;
-
-        if (m.w) {
-          const pl = getPrLoad(s);
-          const pr = Number(s.r) || 0;
-          if (pl > bestLoad) bestLoad = pl;
-          if (pl > 0 || pr > 0) priorLoadReps.push({ l: pl, r: pr });
-        } else if (m.r) {
-          const pr = Number(s.r) || 0;
-          if (pr > bestReps) bestReps = pr;
-        } else if (m.t) {
-          const psec = getPrSec(s);
-          if (psec > bestSec) bestSec = psec;
-        }
       });
     });
 
     if (dtChanged && st === state) markWorkoutDateDirty(dt);
-    if (dayHasEffective) priorDays++;
+    if (dayHasEff) recGlobal.priorDays++;
+    if (dayHasL) recL.priorDays++;
+    if (dayHasR) recR.priorDays++;
   });
 }
 
@@ -1718,7 +1829,12 @@ function formatSetBrief(s, exCfg, opts = {}) {
   if (m.d) parts.push(`${fmtDec(s.d ?? 0)}${du}`);
   if (m.t) {
     if (exCfg?.uni && (s.tL || s.tR)) {
-      parts.push(`izq ${formatTimeForInput(s.tL||s.t||'0:00')} / der ${formatTimeForInput(s.tR||s.t||'0:00')}`);
+      const secL = parseTimeToSec(s.tL);
+      const secR = parseTimeToSec(s.tR);
+      if (secL > 0 && secR > 0) parts.push(`izq ${formatTimeForInput(s.tL)} / der ${formatTimeForInput(s.tR)}`);
+      else if (secL > 0) parts.push(`izq ${formatTimeForInput(s.tL)}`);
+      else if (secR > 0) parts.push(`der ${formatTimeForInput(s.tR)}`);
+      else parts.push(tDisp);
     } else {
       parts.push(tDisp);
     }
@@ -2075,11 +2191,12 @@ function showToast(msg, action = null, durationMs = null) {
     _toastActionCb = action.onClick;
     const existingSpan = el.classList.contains('has-action') ? el.querySelector('span') : null;
     const existingBtn = el.classList.contains('has-action') ? el.querySelector('button.toast-action-btn') : null;
+    const btnHtml = `${action.icon ? svgIcon(action.icon, 13, 'current') : ''}<span>${esc(action.label)}</span>`;
     if (existingSpan && existingBtn) {
       existingSpan.textContent = msg;
-      existingBtn.textContent = action.label;
+      existingBtn.innerHTML = btnHtml;
     } else {
-      el.innerHTML = `<span>${esc(msg)}</span><button class="toast-action-btn" onclick="runToastAction()">${esc(action.label)}</button>`;
+      el.innerHTML = `<span>${esc(msg)}</span><button class="toast-action-btn" onclick="runToastAction()">${btnHtml}</button>`;
     }
     el.classList.add('has-action', 'show');
     toastTimer = setTimeout(() => { el.classList.remove('show', 'has-action'); _toastActionCb = null; pendingPropagate = null; }, durationMs || 5200);
@@ -2115,12 +2232,13 @@ async function boot() {
         }
       } catch (bkErr) {}
       let needBootSave = _fullWorkoutsDirty;
-      if (!state.settings._v218PrCleaned || !state.settings._v221PrCleaned || !state.settings._v2211PrCleaned || !state.settings._v229PrNo1rmCleaned) {
+      if (!state.settings._v218PrCleaned || !state.settings._v221PrCleaned || !state.settings._v2211PrCleaned || !state.settings._v229PrNo1rmCleaned || !state.settings._v230UniPrCleaned) {
         recalculateAllExercisePRs(state);
         state.settings._v218PrCleaned = true;
         state.settings._v221PrCleaned = true;
         state.settings._v2211PrCleaned = true;
         state.settings._v229PrNo1rmCleaned = true;
+        state.settings._v230UniPrCleaned = true;
         needBootSave = true;
       }
       if (needBootSave) {

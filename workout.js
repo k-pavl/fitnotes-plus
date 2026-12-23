@@ -1,4 +1,4 @@
-/* FitNotes+ v2.29.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.30.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -264,7 +264,7 @@ function openSessionMenu() {
     if (totalSets && hasUpdatableRt) {
       routineBtns.push(`
         <button class="menu-sheet-btn" onclick="closeModal();openUpdateTemplateModal();">
-          <span>↻ Actualizar rutina${linkedRt ? ` (${esc(linkedRt.name)})` : ' existente'}</span>
+          <span>${svgIcon('refresh', 15)} Actualizar rutina${linkedRt ? ` (${esc(linkedRt.name)})` : ' existente'}</span>
           <span style="color:var(--muted)">›</span>
         </button>
       `);
@@ -364,7 +364,7 @@ function clearDayWorkouts(iso = currentDate) {
   invalidatePrevCache();
   persistState();
   renderAll();
-  showToast(`Día ${formatDateDMY4(iso)} eliminado`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
+  showToast(`Día ${formatDateDMY4(iso)} eliminado`, { label: 'Deshacer', icon: 'undo', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function renderPhaseSection(pKey, indices, blocks) {
@@ -392,7 +392,7 @@ function renderPhaseSection(pKey, indices, blocks) {
         </button>
         ${hasPendingHandsFree ? `
           <div style="display:flex;gap:5px;align-items:center" class="lock-guard">
-            <button class="phase-add-btn accent-green" onclick="startPhaseHandsFreeSequence('${pKey}', true)" title="Correr ejercicios con temporizador pendientes de esta sección">▶ Temporizador</button>
+            <button class="phase-add-btn accent-green" onclick="startPhaseHandsFreeSequence('${pKey}', true)" title="Correr ejercicios con temporizador pendientes de esta sección">${svgIcon('play', 12, 'current')}<span>Temporizador</span></button>
           </div>
         ` : ''}
       </div>
@@ -628,12 +628,12 @@ function openCardActionsModal(bIdx) {
       </button>
     ` : ''}
     <button class="menu-sheet-btn" onclick="openSmartSwapModal(${bIdx})">
-      <span>⇄ Reemplazar ejercicio</span>
+      <span>${svgIcon('swap', 15, 'var(--blue)')} Reemplazar ejercicio</span>
       <span style="color:var(--muted)">›</span>
     </button>
     ${inSS ? `
       <button class="menu-sheet-btn" onclick="unlinkFromSuperset(${bIdx})">
-        <span>↗ Quitar de la superserie (dejar suelto)</span>
+        <span>${svgIcon('unlink', 15)} Quitar de la superserie (dejar suelto)</span>
         <span style="color:var(--muted)">›</span>
       </button>
     ` : `
@@ -832,7 +832,7 @@ function renderSupersetCatalogList() {
   const list = Object.values(state.exercises)
     .filter(e => e.name.toLowerCase().includes(q))
     .sort((a, b) => a.name.localeCompare(b.name));
-  const limit = _ssAddShowAll ? list.length : 50;
+  const limit = _ssAddShowAll ? list.length : 25;
   const exactExists = rawQ && Object.keys(state.exercises).some(k => k.toLowerCase() === q);
   const createRow = (rawQ && !exactExists) ? `
     <div class="list-item accent-blue" style="padding:8px 10px">
@@ -842,7 +842,7 @@ function renderSupersetCatalogList() {
       <button class="chip-btn blue" style="padding:4px 9px;font-size:11.5px" onclick="openExerciseFormModal(null, null, ${jsArg(rawQ)}, { addToSupersetKey: ${jsArg(ssKey)} })">+ Crear</button>
     </div>
   ` : '';
-  const moreBtn = (!_ssAddShowAll && list.length > 50)
+  const moreBtn = (!_ssAddShowAll && list.length > 25)
     ? `<button class="chip-btn blue" style="width:100%;justify-content:center;padding:8px;margin-top:6px" onclick="_ssAddShowAll=true;renderSupersetCatalogList();">Mostrar todos (${list.length})</button>`
     : '';
   el.innerHTML = createRow + (list.slice(0, limit).map(e => `
@@ -910,7 +910,7 @@ function removeSupersetGroup(ssKey) {
     closeModal();
     renderAll();
     if (!hasDone) {
-      showToast(`Superserie ${ssKey} quitada`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
+      showToast(`Superserie ${ssKey} quitada`, { label: 'Deshacer', icon: 'undo', onClick: () => restoreUndoSnapshot() }, 6000);
     } else {
       showToast(`Superserie ${ssKey} quitada`);
     }
@@ -1081,12 +1081,24 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
       const calcSpd = distKm / (secVal / 3600);
       if (isFinite(calcSpd) && calcSpd > 0 && calcSpd < 100) spdCalcHint = `~${fmtDec(calcSpd, 1)}`;
     }
-    extraInputsHtml += `
-      <div class="cardio-sub-inputs">
-        ${m.inc ? `<span class="unit-lbl">Pendiente</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.inc))}" placeholder="0" oninput="updateCardioField(${bIdx},${sIdx},'inc',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'inc',this.value)" onblur="blurCardioField(${bIdx},${sIdx},'inc',this)" /><span class="unit-lbl">%</span>` : ''}
-        ${m.spd ? `<span class="unit-lbl" style="${m.inc?'margin-left:4px':''}">Velocidad</span><input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.spd))}" placeholder="${spdCalcHint || (su === 'km/h' ? '0,0' : '0')}" oninput="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onblur="blurCardioField(${bIdx},${sIdx},'spd',this)" /><span class="unit-lbl">${esc(su)}</span>` : ''}
-      </div>
-    `;
+    if (m.inc) {
+      extraInputsHtml += `
+        <div class="cardio-sub-inputs cardio-sub-row">
+          <span class="unit-lbl">Pendiente</span>
+          <input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.inc))}" placeholder="0" oninput="updateCardioField(${bIdx},${sIdx},'inc',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'inc',this.value)" onblur="blurCardioField(${bIdx},${sIdx},'inc',this)" />
+          <span class="unit-lbl">%</span>
+        </div>
+      `;
+    }
+    if (m.spd) {
+      extraInputsHtml += `
+        <div class="cardio-sub-inputs cardio-sub-row">
+          <span class="unit-lbl">Velocidad</span>
+          <input class="num-in xs" type="text" inputmode="decimal" value="${esc(fmtDec(s.spd))}" placeholder="${spdCalcHint || (su === 'km/h' ? '0,0' : '0')}" oninput="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onchange="updateCardioField(${bIdx},${sIdx},'spd',this.value)" onblur="blurCardioField(${bIdx},${sIdx},'spd',this)" />
+          <span class="unit-lbl">${esc(su)}</span>
+        </div>
+      `;
+    }
   }
 
   if (m.grade || (m.style && !styleInline)) {
@@ -1175,7 +1187,7 @@ function renderInlineCardPanelHtml(bIdx, onlyKind = null) {
   if (!block) return '';
   if (_inlineCardPanel.kind === 'rest') {
     const curRest = getBlockRestSec(block);
-    const presets = [0, 15, 30, 45, 60, 75, 90, 120, 150, 180];
+    const presets = REST_PRESET_SECS;
     return `
       <div class="inline-pop-strip inline-pop-foot lock-guard" onclick="event.stopPropagation()">
         <div class="inline-pop-head">
@@ -1185,7 +1197,7 @@ function renderInlineCardPanelHtml(bIdx, onlyKind = null) {
               <input type="number" min="0" value="${curRest}" onchange="setDayBlockRest(${bIdx}, this.value)" />
               <span class="unit-in-sfx">s</span>
             </div>
-            ${curRest > 0 ? `<button class="chip-btn green" style="padding:4px 9px;font-size:11.5px" onclick="toggleInlineCardPanel('rest',${bIdx});startRestTimer(${curRest},${jsArg(block.ex)},${bIdx},false)">▶ Iniciar</button>` : ''}
+            ${curRest > 0 ? `<button class="chip-btn green" style="padding:4px 9px;font-size:11.5px" onclick="toggleInlineCardPanel('rest',${bIdx});startRestTimer(${curRest},${jsArg(block.ex)},${bIdx},false)">${svgIcon('play', 11, 'current')} Iniciar</button>` : ''}
             <button class="ex-tbtn" style="width:24px;height:24px;font-size:11.5px" onclick="toggleInlineCardPanel('rest',${bIdx})">✕</button>
           </div>
         </div>
@@ -1274,7 +1286,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
           <span class="ss-member-cnt">${mDone}/${m.block.sets.length}</span>
           <button class="ss-member-menu-btn lock-guard" onclick="openCardActionsModal(${m.bIdx})" title="Opciones de ${esc(m.block.ex)}">⋮</button>
         </div>
-        ${m.cfg.note ? `<button class="ex-note-bar ex-note-btn ss-member-note lock-guard" onclick="openExerciseNoteModal(${jsArg(m.block.ex)})" title="Tocá para editar ajuste">${svgIcon('pin', 12)}<span>${esc(m.cfg.note)}</span></button>` : ''}
+        ${m.cfg.note ? `<button class="ex-note-bar ex-note-btn ss-member-note lock-guard" onclick="openExerciseNoteModal(${jsArg(m.block.ex)})" title="Tocá para editar ajuste"><span>${esc(m.cfg.note)}</span></button>` : ''}
         ${mSkip ? `<div class="ss-member-skip-row">${renderSkipTagHtml(mSkip, { compact: true, size: 12, onclick: `toggleInlineCardPanel('skip',${m.bIdx})` })}</div>` : ''}
         ${mSkipPanel}
       </div>
@@ -1407,7 +1419,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
       sportTurnHtml = `
         <div class="sport-turn-bar lock-guard">
           <span style="color:var(--muted)">Turno independiente</span>
-          <button class="sb-btn start" onclick="startSportTurn(${bIdx})">▶ Iniciar</button>
+          <button class="sb-btn start" onclick="startSportTurn(${bIdx})">${svgIcon('play', 12, 'current')}<span>Iniciar</span></button>
         </div>
       `;
     } else if (!block.endTs) {
@@ -1418,7 +1430,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
             <span style="display:inline-flex;align-items:center;gap:4px;color:var(--ink-green);font-weight:800;font-variant-numeric:tabular-nums">${svgIcon('clock', 13, 'var(--ink-green)')}<strong id="sportClock_${bIdx}">${cTxt}</strong></span>
             <span style="color:var(--muted);font-size:11.5px">Inicio ${formatClockHHMM(block.startTs)}</span>
           </button>
-          <button class="sb-btn finish" onclick="finishSportTurn(${bIdx})">⏹ Finalizar</button>
+          <button class="sb-btn finish" onclick="finishSportTurn(${bIdx})">${svgIcon('stop', 12, 'current')}<span>Finalizar</span></button>
         </div>
       `;
     } else {
@@ -1440,7 +1452,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
   if (ssMeta) badgeItems.push(`<button class="mini-tag ss-tag lock-guard" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">${svgIcon('link', 11, ssMeta.color)} ${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>`);
   if (bwMode === 'weighted') badgeItems.push(`<span class="mini-tag bw">Lastre · ${fmtDec(bwKg)}kg</span>`);
   if (bwMode === 'assisted') badgeItems.push(`<span class="mini-tag bw">Asistido · ${fmtDec(bwKg)}kg</span>`);
-  if (cfg.repRange) badgeItems.push(`<span class="mini-tag">Meta ${esc(cfg.repRange)}</span>`);
+  getExerciseGoalLabels(cfg).forEach(lbl => badgeItems.push(`<span class="mini-tag">${esc(lbl)}</span>`));
   if (!allDone && skipMeta) badgeItems.push(renderSkipTagHtml(skipMeta, { onclick: `toggleInlineCardPanel('skip',${bIdx})` }));
 
   return `
@@ -1453,7 +1465,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
                 <span class="cat-dot" style="background:${color}"></span>
                 <span>${esc(block.ex)}</span>
                 <span class="ex-chev">▾</span>
-                ${readyUp ? `<span class="prog-up" title="Cumpliste la meta con margen: listo para subir carga">↑</span>` : ''}
+                ${readyUp ? `<span class="prog-up" title="Cumpliste la meta con margen: listo para subir carga">${svgIcon('arrow_up', 12, 'current')}</span>` : ''}
               </div>
             </button>
             ${badgeItems.length ? `<div class="ex-badges">${badgeItems.join('')}</div>` : ''}
@@ -1465,7 +1477,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
         </div>
         ${sportTurnHtml}
         ${renderInlineCardPanelHtml(bIdx, 'skip')}
-        ${cfg.note ? `<button class="ex-note-bar ex-note-btn lock-guard" onclick="openExerciseNoteModal(${jsArg(block.ex)})" title="Tocá para editar ajuste">${svgIcon('pin', 13)}<span>${esc(cfg.note)}</span></button>` : ''}
+        ${cfg.note ? `<button class="ex-note-bar ex-note-btn lock-guard" onclick="openExerciseNoteModal(${jsArg(block.ex)})" title="Tocá para editar ajuste"><span>${esc(cfg.note)}</span></button>` : ''}
       </div>
       <div class="sets-wrap lock-guard">${setsHtml}</div>
       <div class="ex-foot">
@@ -1473,7 +1485,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
           <button class="add-set-btn" onclick="addSetToBlock(${bIdx})">+ Serie</button>
         </div>
         <div class="ex-foot-right">
-          ${(isTimedCard && blockPhase !== 'cooldown') ? `<button class="chip-btn green lock-guard" style="padding:5px 8px;font-size:11.5px" onclick="startExerciseTimer(${bIdx}, {openTrainingMode: ${openOledOnTimer ? 'true' : 'false'}})">▶ Temporizador</button>` : ''}
+          ${(isTimedCard && blockPhase !== 'cooldown') ? `<button class="chip-btn green lock-guard" style="padding:5px 8px;font-size:11.5px" onclick="startExerciseTimer(${bIdx}, {openTrainingMode: ${openOledOnTimer ? 'true' : 'false'}})">${svgIcon('play', 11, 'current')} Temporizador</button>` : ''}
           ${(!hideRestInSS && !isSport && blockPhase !== 'cooldown') ? `<button class="sm-link rest-foot-btn lock-guard" onclick="toggleInlineCardPanel('rest',${bIdx})" title="Descanso entre series">${svgIcon('stopwatch', 13)} ${blockRest === 0 ? '0 s' : formatSec(blockRest)}</button>` : ''}
         </div>
       </div>
@@ -1744,7 +1756,7 @@ function restoreUndoSnapshot() {
   renderAll();
   if (undoStack.length > 0) {
     const prevLbl = undoStack[undoStack.length - 1]?.label;
-    showToast(`Restaurado (${snap.label || 'cambio'}) ✓`, { label: `↩ Deshacer anterior`, onClick: () => restoreUndoSnapshot() }, 6000);
+    showToast(`Restaurado (${snap.label || 'cambio'}) ✓`, { label: 'Deshacer anterior', icon: 'undo', onClick: () => restoreUndoSnapshot() }, 6000);
   } else {
     showToast(`Restaurado (${snap.label || 'cambio'}) ✓`);
   }
@@ -2360,7 +2372,7 @@ function removeBlock(bIdx) {
     persistState();
     renderAll();
     if (!hasDone) {
-      showToast(`"${exName}" quitado`, { label: '↩ Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
+      showToast(`"${exName}" quitado`, { label: 'Deshacer', icon: 'undo', onClick: () => restoreUndoSnapshot() }, 6000);
     } else {
       showToast(`"${exName}" quitado`);
     }
