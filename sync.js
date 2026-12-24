@@ -1,4 +1,4 @@
-/* FitNotes+ v2.30.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.31.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -11,7 +11,6 @@ function renderSettingsView() {
 
   let body = '';
   if (settingsSub === 'training') {
-    const curBw = getBodyweightForDate(todayISO());
     body = `
       <div class="card">
         <div class="card-title">Sesión y estructura</div>
@@ -34,10 +33,6 @@ function renderSettingsView() {
             <input type="number" min="0" value="${s.sessionLimitMin || 0}" onchange="state.settings.sessionLimitMin=Math.max(0,+this.value||0);sessionWarnedDate='';markSettingsUpdated();persistState();tickSessionClock();" />
             <span class="unit-in-sfx">min</span>
           </div>
-        </div>
-        <div class="field-row">
-          <div class="field-lbl">Peso corporal base (${fmtDec(curBw, 1)} kg)</div>
-          <button class="chip-btn blue" onclick="openAddBodyMetricModal()">Actualizar</button>
         </div>
         <div class="field-row">
           <div class="field-lbl">Dividir en secciones</div>
@@ -84,13 +79,13 @@ function renderSettingsView() {
   } else if (settingsSub === 'device') {
     body = `
       <div class="card">
-        <div class="card-title">Pantalla y alertas</div>
+        <div class="card-title">Pantalla</div>
         <div class="field-row">
           <div class="field-lbl">Tema de la app</div>
           <div class="seg-inline">
             <button class="seg-in-btn ${(s.themeMode||'dark')==='dark'?'active':''}" onclick="setThemeMode('dark')">Oscuro</button>
             <button class="seg-in-btn ${s.themeMode==='light'?'active':''}" onclick="setThemeMode('light')">Claro</button>
-            <button class="seg-in-btn ${s.themeMode==='auto'?'active':''}" onclick="setThemeMode('auto')">Auto</button>
+            <button class="seg-in-btn ${s.themeMode==='auto'?'active':''}" onclick="setThemeMode('auto')">Automático</button>
           </div>
         </div>
         <div class="field-row">
@@ -112,13 +107,28 @@ function renderSettingsView() {
               oninput="state.settings.oledDimOpacity=+this.value;const lbl=document.getElementById('dimPctVal');if(lbl)lbl.textContent=Math.round(this.value*100)+'%';applyWakeLock();persistState(false);" />
           </div>
         ` : ''}
+      </div>
+
+      <div class="card">
+        <div class="card-title">Alertas</div>
         <div class="field-row">
           <div class="field-lbl">Sonido y vibración</div>
-          <button class="switch ${s.soundEnabled?'on':''}" onclick="state.settings.soundEnabled=!state.settings.soundEnabled;state.settings.vibrateEnabled=state.settings.soundEnabled;persistState(false);renderSettingsView();"></button>
+          <button class="switch ${s.soundEnabled?'on':''}" onclick="state.settings.soundEnabled=!state.settings.soundEnabled;persistState(false);renderSettingsView();"></button>
         </div>
         <div class="field-row">
           <div class="field-lbl">Aviso de descanso en otra app</div>
           <button class="switch ${s.restNotifyEnabled?'on':''}" onclick="toggleRestBackgroundNotify();renderSettingsView();"></button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>Aplicación</span>
+          <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.31.0</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="chip-btn blue" onclick="checkAppUpdateNow()">Buscar actualización</button>
+          <button class="chip-btn" onclick="openChangelogModal()">Ver historial de versiones</button>
         </div>
       </div>
     `;
@@ -127,11 +137,11 @@ function renderSettingsView() {
       <div class="desktop-grid">
         <div class="card">
           <div class="card-title">
-            <span>Google Drive (celular ↔ PC)</span>
+            <span>Google Drive</span>
             <button class="help-q-btn" onclick="openDriveGuideModal()" title="Cómo configurar Google Drive">?</button>
           </div>
           <div class="field-row">
-            <div><div class="field-lbl">Sincronización automática</div><div class="field-help">Carpeta: FitNotes+ · Último: ${formatDateTimeAR(s.lastDriveSync)}</div></div>
+            <div><div class="field-lbl">Sincronización automática</div><div class="field-help">Carpeta: FitNotes+ · Última: ${formatDateTimeAR(s.lastDriveSync)}</div></div>
             <button class="switch ${s.driveAutoSync?'on':''}" onclick="state.settings.driveAutoSync=!state.settings.driveAutoSync;persistState(false);renderSettingsView();"></button>
           </div>
           <div style="margin-top:8px">
@@ -146,10 +156,10 @@ function renderSettingsView() {
               onchange="state.settings.driveClientId=this.value.trim();persistState(false);updateSyncBadge();" />
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
-            <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">${svgIcon('cloud', 14)} Subir</button>
-            <button class="chip-btn" onclick="connectAndSyncDrive('pull')">${svgIcon('download', 14)} Descargar</button>
-            <button class="chip-btn" onclick="openDriveSnapshotsModal()">${svgIcon('backup', 14)} Copias de seguridad</button>
-            <button class="chip-btn red" onclick="resetDriveSyncLock()">${svgIcon('refresh', 14, 'current')} Reiniciar conexión</button>
+            <button class="chip-btn blue" onclick="connectAndSyncDrive('push')">Subir</button>
+            <button class="chip-btn" onclick="connectAndSyncDrive('pull')">Descargar</button>
+            <button class="chip-btn" onclick="openDriveSnapshotsModal()">Copias de seguridad</button>
+            <button class="chip-btn red" onclick="resetDriveSyncLock()">Reiniciar conexión</button>
           </div>
           ${lastDriveLog ? `<div id="driveStatusBox" style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--surface2);border:1px solid var(--border);font-size:11.5px;color:var(--muted)">${esc(lastDriveLog)}</div>` : '<div id="driveStatusBox" style="display:none"></div>'}
         </div>
@@ -160,25 +170,14 @@ function renderSettingsView() {
             <strong>${totalSets.toLocaleString('es-AR')} series</strong> (${doneSets.toLocaleString('es-AR')} ✓) · <strong>${totalDays} días</strong>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="chip-btn blue" onclick="exportCSV(false)">${svgIcon('download', 14)} Exportar CSV</button>
-            <button class="chip-btn blue" onclick="exportBackupJSON()">${svgIcon('download', 14)} Exportar JSON</button>
+            <button class="chip-btn blue" onclick="exportCSV(false)">Exportar CSV</button>
+            <button class="chip-btn blue" onclick="exportBackupJSON()">Exportar JSON</button>
             <label class="chip-btn" style="cursor:pointer">
-              ${svgIcon('upload', 14)} Restaurar JSON
+              Restaurar JSON
               <input type="file" accept=".json" style="display:none" onchange="restoreBackupJSON(this)" />
             </label>
           </div>
           <div id="safetyBackupRescueSlot"></div>
-        </div>
-
-        <div class="card span-2">
-          <div class="card-title">
-            <span>Aplicación</span>
-            <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.30.0</span>
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="chip-btn blue" onclick="checkAppUpdateNow()">${svgIcon('refresh', 14)} Buscar actualización</button>
-            <button class="chip-btn" onclick="openChangelogModal()">${svgIcon('changelog', 14)} Ver historial de versiones</button>
-          </div>
         </div>
       </div>
     `;
@@ -208,7 +207,7 @@ async function populateSafetyBackupRescueSlot() {
     slot.innerHTML = `
       <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--line-hair);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <div style="font-size:11.5px;color:var(--muted)">Copia de seguridad automática: <strong>${esc(bkDate)}</strong> (${bkSets.toLocaleString('es-AR')} series)</div>
-        <button class="chip-btn amber" style="padding:5px 9px;font-size:11.5px" onclick="restoreSafetyBackupNow()">${svgIcon('undo', 13, 'current')} Restaurar copia</button>
+        <button class="chip-btn amber" style="padding:5px 9px;font-size:11.5px" onclick="restoreSafetyBackupNow()">Restaurar copia</button>
       </div>
     `;
   } catch (e) {}
@@ -222,7 +221,6 @@ async function restoreSafetyBackupNow() {
   const bkDate = bk._backupDate ? formatDateDMY4(bk._backupDate) : formatDateTimeAR(bk.updatedAt);
   openConfirmModal({
     title: 'Restaurar copia automática',
-    icon: 'backup',
     message: `¿Restaurar la copia interna del ${bkDate} (${bkSets.toLocaleString('es-AR')} series)? Se conservará tu configuración local y de Google Drive.`,
     confirmLabel: 'Restaurar copia',
     danger: true,
@@ -251,6 +249,15 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.31.0',
+      items: [
+        'Temporizador automático en ejercicios por tiempo (Opción A) y cierre de sesión: todo ejercicio por tiempo encadena automáticamente todas sus series pendientes (y rondas completas en superseries por tiempo) con preparación una sola vez al inicio y descanso integrado sin pasar a «pasado de tiempo»; se corrige además el modal de «Finalizar sesión · Pendientes» que quedaba abierto tras confirmar.',
+        'Diagnóstico rediseñado y gráficos más limpios: nuevo orden (Resumen → Duración por rutina → Progresión y estancamientos → Ejercicios más salteados → Asimetrías izq / der → Carga semanal y deportes) con período visible en cada tarjeta; Progresión filtra solo sección Entrenamiento, suma interruptor en Editar ejercicio para excluir ejercicios de mantenimiento, oculta el bloque vacío de margen alto, usa subtítulo neutro y tope de 5 + Ver todos; Salteados y Pasados integran las series dentro del texto sin pastillas flotantes. En los gráficos de Corporal y Progreso, mínimo y máximo pasan a líneas punteadas en el eje y la barra superior muestra la última fecha y el valor actual.',
+        'Palabras completas, concordancia y títulos coherentes: Cargar rutina y Copiar día agrupan ejercicios bajo subtítulos de sección con renglones limpios; palabras completas en toda la app (Entrada en calor, Entrenamiento, Otras actividades, Automática/Automático, 7 días, semanas y Superserie A, manteniendo izq / der y reps); concordancia en femenino para Última / Máxima al pie de tarjetas y Última en sincronización; subtítulos en minúscula normal; tarjetas y modales unificados (Elegir rutina, Agregar / Rutinas, Series por grupo muscular, Progreso directo al selector, Grasa (%) / Grasa (kg), Rutinas / Ejercicios / Categorías, Peso corporal base retirado de Ajustes, Pantalla y Alertas separadas, Aplicación movida a Dispositivo, Google Drive simplificado y títulos de modales con «·»).',
+        'Limpieza integral de íconos y depuración técnica: se retiran los íconos decorativos en títulos de modales, menús, listas con texto, botones secundarios, secciones, motivos, barras de descanso y Deshacer (conservando navegación, controles de tiempo, botones solo-ícono, comentarios, PR, cronómetro al pie de tarjetas y el rayo de Entrenar); consolidación de migraciones de PR en prSchemaVersion, retiro de wUnit, vibrateEnabled duplicado y lectura de copias Weekly viejas, centralización de días de la semana, poda de íconos SVG sin uso y resumen del historial antiguo (v2.1–v2.20).'
+      ]
+    },
     {
       v: 'v2.30.0',
       items: [
@@ -379,180 +386,21 @@ function openChangelogModal() {
       ]
     },
     {
-      v: 'v2.20.0',
+      v: 'v2.16.0 – v2.20.0',
       items: [
-        'Sincronización granular con Google Drive: cada ejercicio tiene ID propio, marca de tiempo y tombstone de borrado; si editás pesas en el celular y natación o notas en la PC el mismo día, ambos bloques se combinan sin pisarse.',
-        'Preferencias de entrenamiento sincronizadas (metas semanales de músculos, descansos, peso base, RIR/RPE) manteniendo tema, contraste, atenuación y pantalla encendida locales por dispositivo; token OAuth solo en sessionStorage.',
-        'PRs consistentes y reactivos: se recalculan automáticamente al editar peso, reps, tiempo, tipo W/E o borrar series/sesiones (sin dejar trofeos falsos ni perder marcas) y se aplica tope de 15 repeticiones al 1RM estimado (Epley).',
-        'CSV limpio para Excel: ActivityTotalTime se exporta únicamente en la primera fila de cada bloque de Natación o Escalada para evitar multiplicar duraciones al sumar.',
-        'Detección de Natación y Escalada exclusivamente por categoría (se eliminan reglas por palabras en el nombre del ejercicio).',
-        'Diagnóstico sin datos inventados: ya no rellena sesiones sin tiempo con 60 o 120 minutos ficticios; suma solo minutos reales e indica aparte cuántas sesiones no tenían tiempo cargado.',
-        'Service Worker en modo stale-while-revalidate (apertura instantánea desde caché incluso sin señal en el gimnasio) y respaldo de seguridad interno automático en IndexedDB con recuperación automática.'
+        'Sincronización granular por bloque en Google Drive, respaldo automático interno en IndexedDB, PRs reactivos con tope Epley, tema claro/oscuro con 3 niveles de contraste, edición rápida de ajuste de máquina, Tiempo total (H:mm) para natación y boulder, vinculación de rutinas a días realizados, gráficos con ejes X/Y y rangos 1S–Todo, reordenamiento por arrastre (≡) e importador con IA.'
       ]
     },
     {
-      v: 'v2.19.0',
+      v: 'v2.11.0 – v2.15.0',
       items: [
-        'Pestaña Rutinas reordenada a Rutinas · Ejercicios · Categorías (abriendo directo en Rutinas) y formulario de ejercicio nuevo con todas las métricas destildadas por defecto.',
-        'Ajuste de máquina () editable en 1 toque desde la tarjeta o desde ⋮; en superseries se muestra solo en el encabezado de cada integrante y nunca repetido en las rondas.',
-        'Corrección de scroll automático en superseries: descuenta la altura real de la barra superior fija (sesión + descanso) para no tapar el ejercicio siguiente.',
-        '+ Aproximación movido al menú ⋮ e inserta 1 sola serie W en blanco y editable al principio de todo; corrección de PR duplicados en la misma sesión.',
-        'Natación y Escalada reemplazan Turno independiente por la caja Tiempo total (H:mm) independiente del gimnasio y exportada en columna propia del CSV (ActivityTotalTime); en Natación el selector de Estilo ahora comparte fila con Distancia y Tiempo.',
-        'Días anteriores simplificados en la barra superior: muestran duración en H:mm (+ natación/escalada si hubo) y botón de candado cerrado/abierto.',
-        'Cajas numéricas vacías completan automáticamente con 0 al salir del campo y corrección de pérdida de foco en el selector RIR/RPE en Modo entrenamiento.',
-        'Código de colores unificado entre barra de temporizador y Modo entrenamiento OLED (Preparate ámbar · Trabajo verde · Descanso azul · Cambio de lado violeta · Excedido rojo), segundos en color apagado en OLED, texto simplificado "Descanso" y simplificación general a 5 familias cromáticas + gris.'
+        'Separación modular en archivos planos PWA, sistema de íconos SVG Duotone y nuevo ícono instalable, motor unificado en Modo entrenamiento OLED (cuentas regresivas, edición en pantalla negra, ±15 s y secuencia de Elongación), superseries unificadas por rondas, sección Cardio, gráficos semanales de 8 semanas, calendario en 2 niveles, análisis en 4 pestañas, cierre guiado con motivos y pie Última/Máx.'
       ]
     },
     {
-      v: 'v2.18.0',
+      v: 'v2.1.0 – v2.10.0',
       items: [
-        'Modo claro y modo oscuro (Oscuro · Claro · Auto) en Ajustes → Pantalla y alertas, con paleta completa recalibrada para fondo claro (superficies, bordes, badges, barra de descanso, historial y gráficos SVG), manteniendo la pantalla de Modo entrenamiento siempre en negro OLED.',
-        'Contraste de tipografía suavizado por defecto en ambos temas más selector de 3 niveles (Suave · Normal · Alto) en Ajustes → Pantalla y alertas.',
-        'Deslizador fluido de 1 % en 1 % en Atenuación de pantalla (se eliminan los saltos de a 4 %).',
-        'Scroll automático al inicio al cambiar entre pestañas principales y subpestañas internas.',
-        'Botón "Nota" reubicado al final de la barra de acciones del día (después de "Pendientes a Extras") para separarlo de los controles de ejercicios y rutinas.',
-        'En Categorías se reemplaza "Volumen semanal" por "Grupo muscular" (y se alinean las referencias residuales con la pestaña Músculos).'
-      ]
-    },
-    {
-      v: 'v2.17.2',
-      items: [
-        'Historial de ejercicios con diferenciación visual clara para registros no realizados (en el modal de Historial y en Análisis → Progreso): las sesiones sin completar muestran borde rojo atenuado, badge "No hecho", el motivo de omisión si fue cargado y las series tachadas con ✕; las sesiones parciales destacan el avance en ámbar y tachan solo las series sin hacer.'
-      ]
-    },
-    {
-      v: 'v2.17.1',
-      items: [
-        'Tarjetas de sesión más limpias: el acceso a "Historial y progreso" pasa al menú ⋮ en todos los ejercicios (sueltos y en superserie) y "+ Ejercicio" pasa al pie de cada sección desplegada.',
-        'Fechas inteligentes en "Última" y "Máx": muestran dd/mm cuando corresponden al año en curso y dd/mm/aa cuando son de un año anterior.',
-        'Análisis → Progreso y Diagnóstico: eje X en formato dd/mm/aaaa, selección automática del último ejercicio entrenado, buscador ocultando ejercicios sin registros por defecto (con opción de verlos) y filtro de recencia de 4 semanas en estancamientos y listos para subir carga.',
-        'La pestaña Rutinas abre directamente en Ejercicios (primera subpestaña), y la exportación CSV mantiene todas las series con Completed (YES/NO) y el motivo legible en SkipReason.'
-      ]
-    },
-    {
-      v: 'v2.17.0',
-      items: [
-        'Vincular o cambiar rutina en días ya realizados (incluso días pasados bloqueados o huérfanos en "Sesión libre"): disponible en 1 toque desde el chip del pie de sesión, desde el menú Rutinas y directo desde la vista previa del Calendario, sugiriendo primero las rutinas con más ejercicios coincidentes y sin modificar los ejercicios del día ni la plantilla.',
-        'Al usar "Copiar día", el día destino ahora hereda automáticamente la rutina del día origen cuando no tenía una asignada, evitando que queden sesiones huérfanas.'
-      ]
-    },
-    {
-      v: 'v2.16.0',
-      items: [
-        'Gráficos con ejes compactos de abscisas (X) y ordenadas (Y) en Músculos, Progreso y Corporal, rango inicial en 3M por defecto y selector temporal (1S a Todo) agregado también a Composición corporal.',
-        'Tiradores de arrastre (≡) movidos al borde derecho en tarjetas de sesión, superseries (abiertas y colapsadas), orden interno de superseries y editor de rutinas.',
-        'Importador de rutinas preparado para Gemini: botón para copiar las instrucciones exactas (con tus categorías activas, repeticiones, tiempos, descansos, superseries SS-A/SS-B, unilateral I/D, lastre/asistido y manos libres), limpieza de bloques de código y vista previa antes de importar sin sobrescribir datos ni cargar en un día.',
-        'Navegación más limpia: pestaña "Volumen" renombrada a "Músculos", subpestañas de Rutinas reordenadas a Ejercicios · Categorías · Rutinas, acciones de rutina al pie de la sesión agrupadas en un único menú "Rutinas" y limpieza de abreviaturas residuales.'
-      ]
-    },
-    {
-      v: 'v2.15.0',
-      items: [
-        'Manos libres unificado: se retiran "Secuencia" y "Auto" en favor de "Modo manos libres" / "Manos libres" (rayo cian). El botón de una tarjeta corre solo ese ejercicio o superserie y frena; el botón del encabezado encadena todos los manos libres de la sección sin cortarse ante ejercicios manuales. En Elongación se quitan la etiqueta y el botón repetidos de cada tarjeta, manejando todo desde el encabezado.',
-        'Controles −15s / +15s integrados directo en la pantalla negra OLED (Modo entrenamiento) durante descansos y cuentas regresivas activas, sin salir de la vista.',
-        'Criterio unificado de Máx y comparación en ejercicios lastrados y asistidos usando peso efectivo (peso corporal ± lastre/asistencia) en tarjetas, historial, PRs, Progreso y Diagnóstico.',
-        'Análisis renovado: gráfico táctil semanal de 8 semanas en Volumen (Total o por músculo con línea de meta) y tarjeta de Alertas accionables en Diagnóstico con accesos directos a Progreso, Historial, Edición y Volumen.',
-        'Copia de seguridad semanal rotativa en Google Drive (últimos 4 snapshots en FitNotes+) con visor y restauración segura desde Ajustes → Datos y Drive, más protección contra doble toque en la píldora superior de Drive.',
-        'Limpieza final de nombres de íconos (icon.svg, icon-192.png, icon-512.png) y manifiesto con entradas separadas any / maskable.'
-      ]
-    },
-    {
-      v: 'v2.14.2',
-      items: [
-        'Botón de Google Drive en la barra superior: ahora siempre sube a la nube en 1 toque cuando Drive ya está configurado (solo abre Ajustes si está en modo Local).',
-        'Versión en la barra superior como texto fijo (el historial de cambios queda únicamente en Ajustes → Ver historial de versiones).',
-        'Íconos de acceso a Modo entrenamiento (barra superior y barra de descanso) en amarillo claro (#fcd34d), manteniendo los indicadores Auto / manos libres en cian.',
-        'Reordenamiento unificado 100 % con arrastre (≡): se quitaron todas las flechas subir / bajar de tarjetas de sesión, editor de rutinas y orden interno de superseries.'
-      ]
-    },
-    {
-      v: 'v2.14.1',
-      items: [
-        'Nuevo ícono de app instalable (opción 05: hexágono con pesa centrada, sin barras) en paleta Celeste → Esmeralda sobre fondo OLED limpio, con icon.svg, icon-05.svg y PNGs 192/512 adaptables en manifest.json.',
-        'Relevamiento y limpieza integral de código: eliminación de funciones muertas y wrappers redundantes (cycleBlockSkipReason, updateInlineBwTot, liveUpdateCardioField, getSupersetKindLabel, getExWeightUnit/Short, openExConfigModal, openNewExerciseModal e íconos sin uso en ICON_DEFS).',
-        'Consolidación de helpers compartidos (formatElapsedClock, saveLocalMeta, getCardMoveFlags y handleDriveAuthExpired), deduplicación de reglas y retiro de selectores CSS sin uso en styles.css, y recuperación ante 401/404 al descargar desde Google Drive.'
-      ]
-    },
-    {
-      v: 'v2.14.0',
-      items: [
-        'Migración completa a un sistema de íconos 100 % SVG en estilo Duotone semántico (trazo uniforme de 2 px con relleno sutil sobre la paleta OLED), resolviendo colisiones y diferencias entre Android y Mac, con ícono de Hoja con lupa en Diagnóstico.',
-        'Tarjetas de ejercicio y superseries más limpias: se retiran «Ant:», «Copiar ant.» y «Total / Efectivo» de cada fila, se alinea «•••» al borde derecho en todas las filas (con o sin RIR/RPE) y se suma al pie de cada tarjeta «Última (dd/mm)» y «Máx (dd/mm/aa)» sobre series efectivas (mayor peso, desempate por repeticiones, excluyendo W).',
-        'Modal «Finalizar sesión» rediseñado: al marcar un ejercicio desaparece de pendientes hacia el bloque colapsable «Ya marcados» sin saltar el foco arriba, permite aplicar cualquier motivo a todos los pendientes conservando excepciones, suma el 5.º motivo «No quiero hacerlo» y muestra los tags de motivo también en superseries.',
-        'Formato de fechas argentino (dd/mm, dd/mm/aa y dd/mm/aaaa) en toda la interfaz, notación uniforme «RIR: » / «RPE: » en reemplazo de «@», limpieza de abreviaturas prioritarias y guardado automático en Google Drive dentro de la carpeta «FitNotes+».'
-      ]
-    },
-    {
-      v: 'v2.13.1',
-      items: [
-        'Separación modular completa en archivos planos (index.html, styles.css, core.js, timers.js, workout.js, library.js, analytics.js, sync.js y sw.js) sin herramientas de compilación y 100 % offline-first.',
-        'Auditoría de sincronización y datos: actualización de dayMeta.updatedAt en copia de días, pendientes a Extras, copiar anterior y reemplazo; limpieza de marcas de borrado al usar Deshacer.',
-        'Refactorización de controles internos en modales (detalle de serie y horarios deportivos) a funciones seguras con guardado en vivo y desglose de Análisis en 4 funciones dedicadas.',
-        'Limpieza y deduplicación de estilos CSS (reglas duplicadas y selectores sin uso eliminados) y retiro de variables locales muertas y globales ad-hoc.'
-      ]
-    },
-    {
-      v: 'v2.13.0',
-      items: [
-        'Motor unificado en Modo entrenamiento: se retiran el Timer independiente, sus presets y la métrica Intervalos / Tabata; todo corre sobre filas normales con descanso desde 0 s (EMOM), reloj grande a distancia, controles ‹ / / › y el interruptor condicional «Secuencia manos libres» en Editar ejercicio (preactivado al migrar tus ejercicios de Elongación e Intervalos).',
-        'Edición simplificada en superseries (Opción A): cada ejercicio dentro de la superserie muestra su propio ⋮ de 1 nivel (igual que una tarjeta normal + Sacar de la superserie), y el botón en la cabecera concentra acciones del grupo incluyendo sumar ejercicios directo desde el catálogo o desde el día.',
-        'Auto-colapso inteligente por día: al completar la última serie de una sección se pliega sola, y al navegar entre días cada sección abre desplegada si tiene pendientes o colapsada si está terminada (sin arrastrar el estado manual de otra fecha).',
-        'Etiquetas más claras en series (reps donde no aprieta la fila y m:ss / h:mm:ss en tiempo) y guardado instantáneo al tipear sin esperar a perder el foco ni redibujar la tarjeta.',
-        'Reordenamiento por arrastre (≡) en Android y Mac (sesión y editor de rutinas), modales OLED propios en lugar de prompt()/confirm() nativos, botón Volver (←) en modales encadenados y registro de eliminaciones en Google Drive para evitar borrados zombi.'
-      ]
-    },
-    {
-      v: 'v2.12.0',
-      items: [
-        'Nueva sección Cardio antes de Elongación (ex Vuelta a la calma), con métricas configurables por ejercicio (Grado, Estilo de natación, Pendiente y Velocidad) apagadas por defecto.',
-        'Superseries unificadas en una sola tarjeta por rondas con alineación al final en aproximaciones (W) y series efectivas, botón + Ronda y misma cola en Modo entrenamiento ().',
-        'Modo entrenamiento editable directo en pantalla negra (peso, reps y RIR/RPE), secuencia continua de Elongación con Wake Lock dedicado, pitidos 3·2·1 y descanso por ejercicio migrado a 5 s.',
-        'Estética intermedia para el Timer / Tabata integrada al Modo entrenamiento, gráficos táctiles interactivos en Progreso y Corporal, acordeón en Volumen y nota general del día (Nota).',
-        'Sincronización con Google Drive por fusión (merge), cancelación de inicio accidental de sesión, acumulador de cambios en «Aplicar a las restantes», botones subir bajar ⋮ fijos al colapsar, borrado independiente en unilaterales I/D y retiro de notificaciones del sistema.'
-      ]
-    },
-    {
-      v: 'v2.11.0',
-      items: [
-        'Navegación simplificada: botón (Modo entrenamiento) y (abre directo el Timer de Intervalos y Cronómetro) arriba a la derecha; barra inferior más cómoda con 5 pestañas.',
-        'Funciones manos libres: nueva métrica Intervalos / Tabata (Trabajo, Descanso y Rondas) en ejercicios y secuencia continua en Vuelta a la calma con pausa de transición configurable, cambio de lado I/D y tildado automático.',
-        'Tarjetas de sesión más limpias: progreso arriba en la barra fija, colapso tocando el título (▾/▸), flechas subir/bajar siempre fijas con protección antirebote, menú ⋮ para acciones secundarias, + Ejercicio en modo Automático y accesos rápidos a rutinas en días vacíos.',
-        'Calendario con 2 niveles de círculos (músculos arriba, actividades abajo, sin Movilidad ni Estiramiento), vista previa del día debajo del mes y leyenda de colores colapsable.',
-        'Análisis en 4 pestañas (sin Cálculos ni Check-in): Progreso con buscador modal, rangos 1S–Todo, múltiples gráficos estilo FitNotes e historial unificado de 25 sesiones + Ver todas; Corporal centralizando peso corporal base y Femmto.',
-        'Rutinas en 3 subpestañas (Rutinas, Ejercicios y Categorías, sin De hoy) con editor en 2 renglones; Ajustes en 2 subpestañas (Preferencias y Datos y Drive), corrección en vivo del % de Atenuación de pantalla y limpieza interna de código.'
-      ]
-    },
-    {
-      v: 'v2.10.0',
-      items: [
-        'Grupos musculares y Actividades editables desde Ajustes: arranque limpio con 11 grupos musculares (Pecho, Espalda, Hombros, Bíceps, Tríceps, Antebrazos, Abdominales, Cuádriceps, Isquiotibiales, Glúteos, Gemelos) + Movilidad y Estiramiento; migración segura que conserva todas tus categorías y actividades previas sin borrar nada.',
-        'Nueva sección dinámica Extras entre Entrenamiento y Vuelta a la calma (mismo comportamiento que Entrenamiento), las 5 secciones se ocultan automáticamente cuando están vacías y atajo «Pendientes a Extras» con selección por casillas.',
-        'Carga fiel de rutinas: prioriza la última vez que hiciste esa misma rutina y replica la estructura exacta serie por serie (pesos ascendentes, repeticiones descendentes y tipos W/E/D/M/F).',
-        'Volumen semanal mejorado con promedio móvil de 4 semanas y meta semanal editable por músculo (con marca visual en la barra).',
-        'Corrección definitiva del importador PDF de Femmto (reconstrucción de fechas y decimales partidos por cambio de fuente), aviso diferenciando pesajes nuevos vs. ya cargados y 3 columnas corporales (BodyWeightKg, BodyMMEKg, BodyFatPct) sumadas al CSV estándar.',
-        'Coma decimal (,) en toda la interfaz aceptando tanto "." como "," al escribir, botón para duplicar rutinas en 1 toque, mover superseries en bloque con subir / bajar y textos estándar «Seleccionar todo» / «Deseleccionar todo».',
-        'Modo Reposo OLED continuo (Empezar serie → ✓ Terminé la serie con descanso automático sin salir del reposo, botón con menos contraste y reloj más legible), barra rápida − / + flotando siempre por encima del teclado, botón movido solo a Ajustes, preparación/cambio unilateral configurable en Timer ej., confirmación (sin Deshacer) al quitar ejercicios y Deshacer (sin confirmación) al borrar series.'
-      ]
-    },
-    {
-      v: 'v2.9.0',
-      items: [
-        'Inicio y finalización de sesión con hora exacta (HH:MM) editables a mano, inicio automático al marcar la primera serie y cierre guiado para pendientes con motivo Imprevisto en 1 toque y resumen final con subida directa a Drive.',
-        'Turnos independientes en el mismo día: la sesión principal de gimnasio y cada actividad en Otras actividades registran sus propios horarios de inicio y fin sin mezclarse.',
-        'Timer de descanso automático en ámbar debajo del reloj de sesión (con mitad del descanso en series W, paso a rojo ascendente al pasarse y freno con Arranqué serie).',
-        'Selección parcial con casillas al usar Cargar rutina y Copiar día, calendario con círculos llenos/vacíos, candado en días pasados, barra rápida − / +, atajo + Aprox., detección de PR y columna EffortScale en el CSV.'
-      ]
-    },
-    {
-      v: 'v2.8.0',
-      items: [
-        'Pestaña fija Timer (intervalos programables + cronómetro OLED), integración Femmto, importador rápido de rutinas, ranking de salteados y cruces de contexto, vista ancha de 2 columnas para PC y mejoras de Drive.'
-      ]
-    },
-    {
-      v: 'v2.1.0 – v2.7.0',
-      items: [
-        'Base PWA offline-first en IndexedDB, modo ahorro OLED, colapso automático, volumen fraccional semanal, superseries, reemplazo de ejercicios, Drive rápido y exportación CSV.'
+        'Base PWA offline-first en IndexedDB, categorías editables, sección Extras con Pendientes, carga fiel de rutinas, volumen fraccional semanal con metas, importador PDF de Femmto, coma decimal, barra rápida ± sobre el teclado, inicio/fin de sesión, turnos independientes, selección parcial al cargar/copiar, superseries, Drive rápido y exportación CSV.'
       ]
     }
   ];
@@ -579,7 +427,7 @@ function openChangelogModal() {
         </details>
       ` : ''}
     </div>
-  `, { icon: 'changelog' });
+  `);
 }
 
 function openDriveGuideModal() {
@@ -743,7 +591,7 @@ async function checkAppUpdateNow() {
       await Promise.all(keys.map(k => caches.delete(k)));
     }
     const url = new URL(location.href);
-    url.searchParams.set('v', '2.30.0_' + Date.now());
+    url.searchParams.set('v', '2.31.0_' + Date.now());
     location.replace(url.toString());
   } catch (e) {
     location.reload();
@@ -773,7 +621,6 @@ function restoreBackupJSON(input) {
       if (!parsed || !parsed.workouts || !parsed.exercises) throw new Error('Formato inválido');
       openConfirmModal({
         title: 'Restaurar copia de seguridad JSON',
-        icon: 'upload',
         message: '¿Restaurar esta copia de seguridad JSON de FitNotes+? Reemplazará el estado local actual.',
         confirmLabel: 'Restaurar copia',
         danger: true,
@@ -860,22 +707,22 @@ function onSyncPillClick() {
   openModal('Google Drive', `
     <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Última sincronización: <strong>${esc(lastTxt)}</strong></div>
     <button class="menu-sheet-btn" onclick="closeModal();connectAndSyncDrive('push');">
-      <span>${svgIcon('cloud', 15)} Subir a Drive</span>
+      <span>Subir a Drive</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="closeModal();connectAndSyncDrive('pull');">
-      <span>${svgIcon('download', 15)} Descargar de Drive</span>
+      <span>Descargar de Drive</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="closeModal();openDriveSnapshotsModal();">
-      <span>${svgIcon('backup', 15)} Ver copias de seguridad en Drive</span>
+      <span>Ver copias de seguridad en Drive</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="closeModal();settingsSub='data';switchTab('settings');">
-      <span>${svgIcon('settings', 15)} Ir a Ajustes → Datos</span>
+      <span>Ir a Ajustes → Datos</span>
       <span style="color:var(--muted)">›</span>
     </button>
-  `, { icon: 'cloud', key: 'driveQuickMenu' });
+  `, { key: 'driveQuickMenu' });
 }
 
 function resetDriveSyncLock() {
@@ -1199,12 +1046,11 @@ async function driveUploadText(name, content, mime, token, cachedIdKey, folderId
 }
 
 const DRIVE_BACKUP_PREFIX = 'FitNotesPlus_Backup_';
-const DRIVE_WEEKLY_PREFIX = 'FitNotesPlus_Weekly_'; // legacy read compatibility
 const DRIVE_BACKUP_INTERVAL_DAYS = 3;
 const DRIVE_BACKUP_KEEP = 6;
 
 async function driveListBackups(token, folderId = '') {
-  let qRaw = `(name contains '${DRIVE_BACKUP_PREFIX}' or name contains '${DRIVE_WEEKLY_PREFIX}') and trashed=false`;
+  let qRaw = `name contains '${DRIVE_BACKUP_PREFIX}' and trashed=false`;
   if (folderId) qRaw += ` and '${folderId}' in parents`;
   const q = encodeURIComponent(qRaw);
   const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&orderBy=modifiedTime desc&fields=files(id,name,modifiedTime,size)`, {
@@ -1214,7 +1060,7 @@ async function driveListBackups(token, folderId = '') {
   if (!r.ok) return [];
   const j = await r.json().catch(() => ({}));
   return (j.files || [])
-    .filter(f => f.name && (f.name.startsWith(DRIVE_BACKUP_PREFIX) || f.name.startsWith(DRIVE_WEEKLY_PREFIX)))
+    .filter(f => f.name && f.name.startsWith(DRIVE_BACKUP_PREFIX))
     .sort((a, b) => (new Date(b.modifiedTime || 0).getTime()) - (new Date(a.modifiedTime || 0).getTime()));
 }
 
@@ -1236,7 +1082,6 @@ async function runDrivePeriodicBackup(token, folderId, jsonStr) {
     ));
   }
   state.settings.lastBackupDate = iso;
-  state.settings.lastWeeklyBackupTs = now.getTime();
   return iso;
 }
 
@@ -1259,8 +1104,7 @@ async function openDriveSnapshotsModal() {
     const fmtSnapMeta = (f) => {
       const kb = f.size ? `${Math.round(Number(f.size) / 1024)} KB` : '';
       const dtTxt = f.modifiedTime ? formatDateTimeAR(new Date(f.modifiedTime).getTime()) : f.name.replace('.json', '');
-      const isLegacy = f.name.startsWith(DRIVE_WEEKLY_PREFIX);
-      return { kb, dtTxt, isLegacy };
+      return { kb, dtTxt };
     };
 
     let bodyHtml = `
@@ -1277,8 +1121,8 @@ async function openDriveSnapshotsModal() {
         <div class="drive-latest-card">
           <div class="drive-latest-badge">Última copia de seguridad (por defecto)</div>
           <div class="drive-latest-dt">${esc(lm.dtTxt)}</div>
-          <div class="drive-latest-meta">${lm.kb ? `${lm.kb}` : 'Copia completa'}${lm.isLegacy ? ' · semanal anterior' : ''}</div>
-          <button class="chip-btn green" style="width:100%;justify-content:center;padding:10px;margin-top:9px" onclick="restoreDriveSnapshot(${jsArg(latest.id)}, ${jsArg(lm.dtTxt)})">${svgIcon('backup', 15)} Restaurar última</button>
+          <div class="drive-latest-meta">${lm.kb ? `${lm.kb}` : 'Copia completa'}</div>
+          <button class="chip-btn green" style="width:100%;justify-content:center;padding:10px;margin-top:9px" onclick="restoreDriveSnapshot(${jsArg(latest.id)}, ${jsArg(lm.dtTxt)})">Restaurar última</button>
         </div>
       `;
       if (older.length) {
@@ -1292,7 +1136,7 @@ async function openDriveSnapshotsModal() {
                   <div class="list-item" style="margin-bottom:0">
                     <div style="min-width:0;flex:1">
                       <div style="font-weight:700;font-size:12.5px">${esc(fm.dtTxt)}</div>
-                      <div style="font-size:11.5px;color:var(--muted)">${fm.kb || 'Copia completa'}${fm.isLegacy ? ' · semanal' : ''}</div>
+                      <div style="font-size:11.5px;color:var(--muted)">${fm.kb || 'Copia completa'}</div>
                     </div>
                     <button class="chip-btn blue" onclick="restoreDriveSnapshot(${jsArg(f.id)}, ${jsArg(fm.dtTxt)})">Restaurar</button>
                   </div>
@@ -1306,7 +1150,7 @@ async function openDriveSnapshotsModal() {
       bodyHtml += '<div class="empty-state">Todavía no hay copias de seguridad automáticas en Drive. Se genera la primera al tocar <strong>Subir ahora</strong>.</div>';
     }
 
-    openModal('Copias de seguridad en Drive', bodyHtml, { icon: 'backup' });
+    openModal('Copias de seguridad en Drive', bodyHtml);
     updateSyncBadge('ok', 'Drive OK');
   } catch (e) {
     updateSyncBadge('err', 'Sin conexión');
@@ -1331,7 +1175,6 @@ async function restoreDriveSnapshot(fileId, label) {
     openDrivePullConfirmModal({
       remote, fileId: null,
       title: 'Restaurar copia de seguridad de Drive',
-      icon: 'backup',
       remoteHeading: `Copia de seguridad · ${label}`,
       remoteTsFallback: label,
       showLocalCard: false,
@@ -1346,7 +1189,7 @@ async function restoreDriveSnapshot(fileId, label) {
   }
 }
 
-function openDrivePullConfirmModal({ remote, fileId = null, title = 'Confirmar descarga desde Drive', icon = 'download', remoteHeading = 'Copia en Google Drive', remoteTsFallback = 'Desconocida', showLocalCard = true, replaceLabel = 'Reemplazar' }) {
+function openDrivePullConfirmModal({ remote, fileId = null, title = 'Confirmar descarga desde Drive', remoteHeading = 'Copia en Google Drive', remoteTsFallback = 'Desconocida', showLocalCard = true, replaceLabel = 'Reemplazar' }) {
   const countStats = (stObj) => {
     const days = Object.keys(stObj?.workouts || {}).length;
     let sets = 0;
@@ -1364,7 +1207,7 @@ function openDrivePullConfirmModal({ remote, fileId = null, title = 'Confirmar d
   openModal(title, `
     ${showLocalCard ? `
       <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:8px">
-        <div style="font-weight:800;font-size:12.5px;margin-bottom:4px;display:flex;align-items:center;gap:6px">${svgIcon('device', 14)} Copia local actual</div>
+        <div style="font-weight:800;font-size:12.5px;margin-bottom:4px">Copia local actual</div>
         <div style="font-size:12px;color:var(--muted)">
           Último cambio: <strong>${esc(locS.ts)}</strong><br/>
           ${locS.days} días · ${locS.sets.toLocaleString('es-AR')} series · ${locS.rts} rutinas · ${locS.bms} pesajes
@@ -1372,17 +1215,17 @@ function openDrivePullConfirmModal({ remote, fileId = null, title = 'Confirmar d
       </div>
     ` : ''}
     <div class="card accent-blue" style="padding:10px;background:var(--surface2);margin-bottom:12px">
-      <div style="font-weight:800;font-size:12.5px;color:var(--ink-blue);margin-bottom:4px;display:flex;align-items:center;gap:6px">${svgIcon('cloud', 14)} ${esc(remoteHeading)}</div>
+      <div style="font-weight:800;font-size:12.5px;color:var(--ink-blue);margin-bottom:4px">${esc(remoteHeading)}</div>
       <div style="font-size:12px;color:var(--muted)">
         Último cambio: <strong>${esc(remS.ts)}</strong><br/>
         ${remS.days} días · ${remS.sets.toLocaleString('es-AR')} series · ${remS.rts} rutinas · ${remS.bms} pesajes
       </div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
-      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(true)">${svgIcon('merge', 15)} Fusionar con local</button>
+      <button class="chip-btn green" style="flex:2;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(true)">Fusionar con local</button>
       <button class="chip-btn blue" style="flex:1;justify-content:center;padding:10px" onclick="confirmApplyDrivePull(false)">${esc(replaceLabel)}</button>
     </div>
-  `, { icon });
+  `);
 }
 
 async function syncPushToDrive(interactive = false) {
@@ -1447,8 +1290,7 @@ async function syncPushToDrive(interactive = false) {
     ]);
     let weeklyNote = '';
     const today = todayISO();
-    const lastBkDate = state.settings.lastBackupDate
-      || (state.settings.lastWeeklyBackupTs ? toISO(new Date(state.settings.lastWeeklyBackupTs)) : '');
+    const lastBkDate = state.settings.lastBackupDate || '';
     if (!lastBkDate || daysBetweenISO(lastBkDate, today) >= DRIVE_BACKUP_INTERVAL_DAYS) {
       try {
         await runDrivePeriodicBackup(token, folderId, jsonStr);
@@ -1706,7 +1548,6 @@ async function syncPullFromDrive(interactive = false) {
       openDrivePullConfirmModal({
         remote, fileId,
         title: 'Confirmar descarga desde Drive',
-        icon: 'download',
         remoteHeading: 'Copia en Google Drive',
         showLocalCard: true,
         replaceLabel: 'Reemplazar'

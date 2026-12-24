@@ -1,4 +1,4 @@
-/* FitNotes+ v2.30.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.31.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -8,6 +8,9 @@
 ============================================================================ */
 
 const SCHEMA_VERSION = 2;
+const PR_SCHEMA_VERSION = 230;
+const DOW_SUN = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const DOW_MON = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 const LS_META_KEY = 'fitnotes_plus_meta_v2';
 const LS_APPEARANCE_KEY = 'fitnotes_plus_appearance_v1';
 const IDB_NAME = 'FitNotesPlusDB';
@@ -80,58 +83,22 @@ const SET_TYPE_INFO = {
   F: { label: 'Al fallo', short: 'F', desc: 'Serie llevada hasta no poder completar otra repetición con buena técnica.' }
 };
 /* -------------------- Duotone Semantic SVG Icon Registry (v2.15) -------------------- */
-const _WARN_ICON_P = '<path d="M10.3 3.9 2.2 17.8A2 2 0 0 0 3.9 20.8h16.2a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="9.5" x2="12" y2="13.8"/><circle cx="12" cy="17.1" r="1.05" fill="currentColor" stroke="none"/>';
 const ICON_DEFS = {
-  dumbbell:        { c: 'var(--green)', p: '<rect x="2.5" y="9" width="3" height="6" rx="1" fill="currentColor" fill-opacity="0.2"/><rect x="5.5" y="7" width="3" height="10" rx="1" fill="currentColor" fill-opacity="0.2"/><line x1="8.5" y1="12" x2="15.5" y2="12"/><rect x="15.5" y="7" width="3" height="10" rx="1" fill="currentColor" fill-opacity="0.2"/><rect x="18.5" y="9" width="3" height="6" rx="1" fill="currentColor" fill-opacity="0.2"/>' },
-  routines:        { c: 'var(--blue)', p: '<rect x="5" y="4" width="14" height="17" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M9 4V3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1"/><line x1="8.5" y1="10" x2="15.5" y2="10"/><line x1="8.5" y1="14" x2="15.5" y2="14"/><line x1="8.5" y1="17.5" x2="12.5" y2="17.5"/>' },
-  settings:        { c: 'var(--muted)', p: '<circle cx="12" cy="12" r="3" fill="currentColor" fill-opacity="0.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>' },
-  warmup:          { c: 'var(--amber)', p: '<path d="M12 2.8c.5 3.2-2.6 4.8-2.6 7.4 0 1.5 1.1 2.6 2.6 2.6 1.8 0 2.9-1.7 2.4-3.7 2.3 1.5 3.6 3.9 3.6 6.3A6 6 0 0 1 6 15.4c0-3.8 2.8-6.4 4.4-8.8.6-1 1.2-2.2 1.6-3.8Z" fill="currentColor" fill-opacity="0.2"/>' },
-  extras:          { c: 'var(--blue)', p: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/>' },
-  cardio:          { c: 'var(--amber)', p: '<path d="M3 12h4l2.5-6.5 4.5 13 2.5-6.5H21"/>' },
-  cooldown:        { c: 'var(--purple)', p: '<circle cx="12" cy="5.5" r="2" fill="currentColor" fill-opacity="0.2"/><path d="M12 9.5v4.5"/><path d="M7.5 12c1.8-1.5 7.2-1.5 9 0"/><path d="M6.5 18.5c1.5-2.5 3.5-3.5 5.5-3.5s4 1 5.5 3.5"/><path d="M5.5 19h13"/>' },
-  sport:           { c: 'var(--blue)', p: '<path d="M3 19L9.5 6.5L14 14l2.5-4L21 19H3Z" fill="currentColor" fill-opacity="0.2"/><path d="M7.4 10.6 9.5 12l2.1-1.4"/>' },
-  auto_spark:      { c: 'var(--blue)', p: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" fill="currentColor" fill-opacity="0.2"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2Z"/>' },
-  skip_time:       { c: 'var(--amber)', p: '<path d="M8.5 4.2A8.5 8.5 0 0 1 19.8 15.5"/><path d="M15.5 19.8A8.5 8.5 0 0 1 4.2 8.5"/><path d="M12 7.5V12h3.5"/><line x1="3" y1="3" x2="21" y2="21"/>' },
-  skip_fatigue:    { c: 'var(--amber)', p: '<rect x="2" y="7" width="16.5" height="10" rx="2.2" fill="currentColor" fill-opacity="0.2"/><line x1="21.5" y1="10.2" x2="21.5" y2="13.8"/><line x1="6" y1="10.2" x2="6" y2="13.8"/>' },
-  skip_pain:       { c: 'var(--red)', p: '<path d="M7.5 17.5 L5.5 12.2 L7.8 11.4 L5.2 6"/><path d="M13 18.5 L11 13.2 L13.3 12.4 L10.7 7"/><path d="M18.5 17.5 L16.5 12.2 L18.8 11.4 L16.2 6"/>' },
-  skip_unexpected: { c: 'var(--amber)', p: _WARN_ICON_P },
-  skip_nope:       { c: 'var(--muted)', p: '<path d="M17 2.5h2.5A1.5 1.5 0 0 1 21 4v8a1.5 1.5 0 0 1-1.5 1.5H17"/><path d="M17 13.5l-3.2 6.6a1.8 1.8 0 0 1-3.3-.8V14.5H5.4a2 2 0 0 1-1.95-2.45l1.3-6A2 2 0 0 1 6.7 4.5H17v9Z" fill="currentColor" fill-opacity="0.2"/>' },
   link:            { c: 'var(--blue)', p: '<path d="M10 13a4.5 4.5 0 0 0 6.4.4l2.4-2.4a4.5 4.5 0 0 0-6.4-6.4L11 6"/><path d="M14 11a4.5 4.5 0 0 0-6.4-.4L5.2 13a4.5 4.5 0 0 0 6.4 6.4L13 18"/>' },
-  unlink:          { c: 'var(--muted)', p: '<path d="M14.5 9.5l3.5-3.5a3.5 3.5 0 0 0-5-5L10.5 3.5"/><path d="M9.5 14.5L6 18a3.5 3.5 0 0 0 5 5l2.5-2.5"/><line x1="7" y1="7" x2="4.5" y2="4.5"/><line x1="17" y1="17" x2="19.5" y2="19.5"/><line x1="16" y1="6" x2="18.5" y2="4"/><line x1="8" y1="18" x2="5.5" y2="20"/>' },
   stopwatch:       { c: 'var(--amber)', p: '<circle cx="12" cy="13.5" r="7.5" fill="currentColor" fill-opacity="0.2"/><line x1="12" y1="13.5" x2="15" y2="10.5"/><line x1="9.5" y1="3" x2="14.5" y2="3"/><line x1="12" y1="3" x2="12" y2="6"/>' },
-  hourglass:       { c: 'var(--amber)', p: '<line x1="6" y1="3" x2="18" y2="3"/><line x1="6" y1="21" x2="18" y2="21"/><path d="M7.5 3v3.5a4.5 4.5 0 0 0 4.5 4.5 4.5 4.5 0 0 0 4.5-4.5V3" fill="currentColor" fill-opacity="0.2"/><path d="M7.5 21v-3.5a4.5 4.5 0 0 1 4.5-4.5 4.5 4.5 0 0 1 4.5 4.5V21" fill="currentColor" fill-opacity="0.2"/>' },
-  note:            { c: 'var(--muted)', p: '<path d="M14.5 3.5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-5.5-5.5Z" fill="currentColor" fill-opacity="0.2"/><polyline points="14 3.5 14 9 19.5 9"/><line x1="8" y1="13" x2="15" y2="13"/><line x1="8" y1="16.5" x2="13" y2="16.5"/>' },
-  pin:             { c: 'var(--amber)', p: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6a1 1 0 0 1 1-1h.5V3h-9v2H8a1 1 0 0 1 1 1v4.76Z" fill="currentColor" fill-opacity="0.2"/>' },
   comment:         { c: 'var(--blue)', p: '<path d="M20 11.5a7.5 7.5 0 0 1-10.7 6.8L4 20l1.7-4.8A7.5 7.5 0 1 1 20 11.5Z" fill="currentColor" fill-opacity="0.2"/><line x1="8.5" y1="10.5" x2="15.5" y2="10.5"/><line x1="8.5" y1="13.8" x2="13" y2="13.8"/>' },
   trophy:          { c: 'var(--amber)', p: '<path d="M7 4h10v5a5 5 0 0 1-10 0V4Z" fill="currentColor" fill-opacity="0.2"/><path d="M7 6H4.5a1.5 1.5 0 0 0-1.5 1.5V8a3 3 0 0 0 3 3h1"/><path d="M17 6h2.5A1.5 1.5 0 0 1 21 7.5V8a3 3 0 0 1-3 3h-1"/><line x1="12" y1="14" x2="12" y2="18.5"/><path d="M8 20.5h8"/><path d="M9.5 18.5h5"/>' },
   lock:            { c: 'var(--muted)', p: '<rect x="5" y="11" width="14" height="9.5" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>' },
   unlock:          { c: 'var(--blue)', p: '<rect x="5" y="11" width="14" height="9.5" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M8 11V7.5a4 4 0 0 1 7.7-1.5"/>' },
-  star:            { c: 'var(--amber)', p: '<polygon points="12 3 14.9 8.8 21.3 9.7 16.6 14.2 17.7 20.6 12 17.6 6.3 20.6 7.4 14.2 2.7 9.7 9.1 8.8 12 3" fill="currentColor" fill-opacity="0.2"/>' },
-  copy:            { c: 'var(--muted)', p: '<rect x="9" y="9" width="11" height="11" rx="2" fill="currentColor" fill-opacity="0.2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>' },
-  pending_pull:    { c: 'var(--blue)', p: '<polyline points="15 10 20 15 15 20"/><path d="M4 4v7a4 4 0 0 0 4 4h12"/>' },
-  tag:             { c: 'var(--amber)', p: '<path d="M12.6 3H5a2 2 0 0 0-2 2v7.6a2 2 0 0 0 .6 1.4l7.4 7.4a2 2 0 0 0 2.8 0l6.6-6.6a2 2 0 0 0 0-2.8L14 3.6a2 2 0 0 0-1.4-.6Z" fill="currentColor" fill-opacity="0.2"/><circle cx="7.8" cy="7.8" r="1.1" fill="currentColor" stroke="none"/>' },
   edit:            { c: 'var(--muted)', p: '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4.5 1.5L5 15 16.5 3.5Z" fill="currentColor" fill-opacity="0.2"/>' },
-  trash:           { c: 'var(--red)', p: '<polyline points="4 6.5 20 6.5"/><path d="M18.5 6.5l-1 13a2 2 0 0 1-2 1.8h-7a2 2 0 0 1-2-1.8l-1-13" fill="currentColor" fill-opacity="0.2"/><path d="M9.5 6.5V4a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2.5"/>' },
   trend:           { c: 'var(--green)', p: '<polyline points="3 17 9 11 13 15 21 7"/><polyline points="16 7 21 7 21 12"/>' },
   clock:           { c: 'var(--blue)', p: '<circle cx="12" cy="12" r="8.5" fill="currentColor" fill-opacity="0.2"/><polyline points="12 7.5 12 12 15.5 14"/>' },
-  scale:           { c: 'var(--blue)', p: '<rect x="3.5" y="4" width="17" height="16" rx="3" fill="currentColor" fill-opacity="0.2"/><path d="M7.5 11.5a5 5 0 0 1 9 0"/><line x1="12" y1="11.5" x2="14.2" y2="8.5"/>' },
-  volume_bar:      { c: 'var(--green)', p: '<path d="M5 17.5V11"/><path d="M9.5 17.5V6.5"/><path d="M14.5 17.5V9.5"/><path d="M19 17.5V13"/><line x1="3" y1="19.5" x2="21" y2="19.5"/>' },
   search:          { c: 'var(--blue)', p: '<circle cx="10.8" cy="10.8" r="6.8" fill="currentColor" fill-opacity="0.2"/><line x1="16" y1="16" x2="20.5" y2="20.5"/>' },
-  cloud:           { c: 'var(--blue)', p: '<path d="M6.8 18.5h10.7a4 4 0 0 0 .8-7.9A5.5 5.5 0 0 0 7.7 8.8 4.2 4.2 0 0 0 6.8 18.5Z" fill="currentColor" fill-opacity="0.2"/>' },
-  backup:          { c: 'var(--green)', p: '<path d="M5 4h11l3 3v12a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 19V5.5A1.5 1.5 0 0 1 5 4Z" fill="currentColor" fill-opacity="0.2"/><rect x="8" y="4" width="7" height="4.5" rx="0.5"/><rect x="7.5" y="13" width="9" height="7.5" rx="0.8"/>' },
-  merge:           { c: 'var(--green)', p: '<circle cx="6.5" cy="6" r="2.2" fill="currentColor" fill-opacity="0.2"/><circle cx="17.5" cy="6" r="2.2" fill="currentColor" fill-opacity="0.2"/><circle cx="12" cy="18.5" r="2.2" fill="currentColor" fill-opacity="0.2"/><path d="M6.5 8.2v2.3a4 4 0 0 0 4 4h1.5v1.8"/><path d="M17.5 8.2v2.3a4 4 0 0 1-4 4H12"/>' },
-  device:          { c: 'var(--muted)', p: '<rect x="6.5" y="2.8" width="11" height="18.4" rx="2.2" fill="currentColor" fill-opacity="0.2"/><line x1="10.5" y1="17.8" x2="13.5" y2="17.8"/>' },
-  changelog:       { c: 'var(--muted)', p: '<rect x="4" y="3.5" width="16" height="17" rx="2" fill="currentColor" fill-opacity="0.2"/><line x1="8" y1="8.5" x2="16" y2="8.5"/><line x1="8" y1="12.5" x2="16" y2="12.5"/><line x1="8" y1="16.5" x2="13" y2="16.5"/>' },
-  upload:          { c: 'var(--green)', p: '<path d="M12 16V4"/><polyline points="7 9 12 4 17 9"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
-  download:        { c: 'var(--blue)', p: '<path d="M12 4v12"/><polyline points="7 11 12 16 17 11"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>' },
-  warn:            { c: 'var(--amber)', p: _WARN_ICON_P },
-  archive:         { c: 'var(--muted)', p: '<rect x="3" y="4" width="18" height="4.5" rx="1.2" fill="currentColor" fill-opacity="0.2"/><path d="M5 8.5v9.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5"/><line x1="9.5" y1="13" x2="14.5" y2="13"/>' },
   refresh:         { c: 'var(--blue)', p: '<path d="M20 11a8 8 0 0 0-14.6-4.5L3.5 8.5"/><polyline points="3.5 4 3.5 8.5 8 8.5"/><path d="M4 13a8 8 0 0 0 14.6 4.5l1.9-2"/><polyline points="20.5 20 20.5 15.5 16 15.5"/>' },
   history:         { c: 'var(--muted)', p: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6L3.5 8.5"/><polyline points="3.5 4 3.5 8.5 8 8.5"/><polyline points="12 7.5 12 12 15 13.8"/>' },
   play:            { c: 'currentColor', p: '<polygon points="6.5 4.5 19.5 12 6.5 19.5 6.5 4.5" fill="currentColor" fill-opacity="0.22"/>' },
   pause:           { c: 'currentColor', p: '<rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" fill-opacity="0.22"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" fill-opacity="0.22"/>' },
   stop:            { c: 'currentColor', p: '<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" fill-opacity="0.22"/>' },
-  undo:            { c: 'currentColor', p: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>' },
   swap:            { c: 'currentColor', p: '<polyline points="17 4 21 8 17 12"/><line x1="3" y1="8" x2="21" y2="8"/><polyline points="7 20 3 16 7 12"/><line x1="21" y1="16" x2="3" y2="16"/>' },
   arrow_up:        { c: 'currentColor', p: '<line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/>' }
 };
@@ -145,11 +112,11 @@ function svgIcon(name, size = 15, color = null, extraCls = '') {
 }
 
 const SKIP_REASONS = [
-  { key: 'tiempo',     label: 'Falta de tiempo',   icon: 'skip_time',       color: 'var(--skip-c-tiempo)',     iconCol: 'var(--amber)', bg: 'var(--amber-bg)', bd: 'rgba(245,158,11,.42)' },
-  { key: 'fatiga',     label: 'Fatiga',            icon: 'skip_fatigue',    color: 'var(--skip-c-fatiga)',     iconCol: 'var(--amber)', bg: 'var(--amber-bg)', bd: 'rgba(245,158,11,.42)' },
-  { key: 'molestia',   label: 'Molestia',          icon: 'skip_pain',       color: 'var(--skip-c-molestia)',   iconCol: 'var(--red)', bg: 'var(--red-bg)',  bd: 'rgba(239,68,68,.42)'  },
-  { key: 'imprevisto', label: 'Imprevisto',        icon: 'skip_unexpected', color: 'var(--skip-c-imprevisto)', iconCol: 'var(--amber)', bg: 'var(--amber-bg)', bd: 'rgba(245,158,11,.42)' },
-  { key: 'no_quiero',  label: 'No quiero hacerlo', icon: 'skip_nope',       color: 'var(--skip-c-no_quiero)',  iconCol: '#64748b', bg: 'rgba(148,163,184,.14)',bd: 'rgba(148,163,184,.38)'}
+  { key: 'tiempo',     label: 'Falta de tiempo',   color: 'var(--skip-c-tiempo)',     bg: 'var(--amber-bg)',      bd: 'rgba(245,158,11,.42)'  },
+  { key: 'fatiga',     label: 'Fatiga',            color: 'var(--skip-c-fatiga)',     bg: 'var(--amber-bg)',      bd: 'rgba(245,158,11,.42)'  },
+  { key: 'molestia',   label: 'Molestia',          color: 'var(--skip-c-molestia)',   bg: 'var(--red-bg)',        bd: 'rgba(239,68,68,.42)'   },
+  { key: 'imprevisto', label: 'Imprevisto',        color: 'var(--skip-c-imprevisto)', bg: 'var(--amber-bg)',      bd: 'rgba(245,158,11,.42)'  },
+  { key: 'no_quiero',  label: 'No quiero hacerlo', color: 'var(--skip-c-no_quiero)',  bg: 'rgba(148,163,184,.14)',bd: 'rgba(148,163,184,.38)' }
 ];
 
 function getSkipReasonMeta(key) {
@@ -157,10 +124,9 @@ function getSkipReasonMeta(key) {
 }
 function renderSkipTagHtml(meta, opts = {}) {
   if (!meta) return '';
-  const sz = opts.size || 13;
   const cls = opts.compact ? 'skip-tag compact' : 'skip-tag';
   const style = `--skip-bg:${meta.bg};--skip-bd:${meta.bd};--skip-col:${meta.color}`;
-  const inner = `${svgIcon(meta.icon, sz, meta.iconCol)}<span>${esc(meta.label)}</span>`;
+  const inner = `<span>${esc(meta.label)}</span>`;
   if (opts.onclick) {
     return `<button class="${cls} lock-guard" style="${style}" onclick="${opts.onclick}" title="Cambiar motivo pendiente">${inner}</button>`;
   }
@@ -192,6 +158,7 @@ let bodyRange = '3M';
 let bodyChartMetric = 'weight';
 let bodyShowAllList = false;
 let diagShowAllSkipped = false;
+let diagShowAllStagnant = false;
 const REST_PRESET_SECS = [0, 15, 30, 45, 60, 75, 90, 120, 150, 180];
 let diagMonths = 3;
 let progressChartMetric = 'auto';
@@ -216,17 +183,13 @@ let librarySearch = '';
 let libraryCat = 'Todas';
 const PHASE_LIST = ['warmup', 'main', 'extras', 'cardio', 'cooldown', 'sport'];
 const PHASE_META = {
-  warmup:   { label: 'Entrada en calor',  short: 'Calor',  iconKey: 'warmup',   color: 'var(--amber)', csv: 'Warmup' },
-  main:     { label: 'Entrenamiento',     short: 'Sesión', iconKey: 'dumbbell', color: 'var(--green)', csv: 'Workout' },
-  extras:   { label: 'Extras',            short: 'Extras', iconKey: 'extras',   color: 'var(--blue)', csv: 'Extras' },
-  cardio:   { label: 'Cardio',            short: 'Cardio', iconKey: 'cardio',   color: 'var(--amber)', csv: 'Cardio' },
-  cooldown: { label: 'Elongación',        short: 'Elongación', iconKey: 'cooldown', color: 'var(--purple)', csv: 'Cooldown' },
-  sport:    { label: 'Otras actividades', short: 'Otras',  iconKey: 'sport',    color: 'var(--blue)', csv: 'Sport' }
+  warmup:   { label: 'Entrada en calor',  color: 'var(--amber)',  csv: 'Warmup' },
+  main:     { label: 'Entrenamiento',     color: 'var(--green)',  csv: 'Workout' },
+  extras:   { label: 'Extras',            color: 'var(--blue)',   csv: 'Extras' },
+  cardio:   { label: 'Cardio',            color: 'var(--amber)',  csv: 'Cardio' },
+  cooldown: { label: 'Elongación',        color: 'var(--purple)', csv: 'Cooldown' },
+  sport:    { label: 'Otras actividades', color: 'var(--blue)',   csv: 'Sport' }
 };
-function phaseIcon(ph, size = 14) {
-  const pm = PHASE_META[ph] || PHASE_META.main;
-  return svgIcon(pm.iconKey, size, pm.color);
-}
 function getEffectiveSetDisplayNum(sets, sIdx) {
   if (!Array.isArray(sets) || sIdx < 0 || sIdx >= sets.length) return (sIdx || 0) + 1;
   let eff = 0;
@@ -536,7 +499,6 @@ function defaultSettings() {
     oledDimOpacity: 0.22,
     oledWeightStep: 2.5,
     soundEnabled: true,
-    vibrateEnabled: true,
     restNotifyEnabled: false,
     chainRestAfterExTimer: true,
     groupWarmupStretch: true,
@@ -547,8 +509,8 @@ function defaultSettings() {
     driveCsvId: '',
     driveJsonId: '',
     lastDriveSync: null,
-    lastWeeklyBackupTs: null,
-    lastBackupDate: ''
+    lastBackupDate: '',
+    prSchemaVersion: PR_SCHEMA_VERSION
   };
 }
 
@@ -682,10 +644,13 @@ function migrateState(loaded) {
   if (!Array.isArray(loaded.bodyMetrics)) loaded.bodyMetrics = [];
   delete loaded.intervalPresets;
   ensureDeletedMap(loaded);
-  delete loaded.settings.bgTimerKeepalive;
-  delete loaded.settings.supersetRestAtEnd;
-  delete loaded.settings.driveFolderName;
-  delete loaded.settings.cooldownTransitionSec;
+  if (loaded.settings.prSchemaVersion == null) {
+    loaded.settings.prSchemaVersion = loaded.settings._v230UniPrCleaned ? 230 : 0;
+  }
+  ['bgTimerKeepalive', 'supersetRestAtEnd', 'driveFolderName', 'cooldownTransitionSec',
+   'vibrateEnabled', 'lastWeeklyBackupTs', '_v212ElongRestMigrated',
+   '_v218PrCleaned', '_v221PrCleaned', '_v2211PrCleaned', '_v229PrNo1rmCleaned', '_v230UniPrCleaned'
+  ].forEach(k => delete loaded.settings[k]);
   if (!loaded.settings.volumeTargets || typeof loaded.settings.volumeTargets !== 'object') {
     loaded.settings.volumeTargets = {};
   }
@@ -735,16 +700,11 @@ function migrateState(loaded) {
       delete ex.ivRestSec;
       delete ex.ivRounds;
     }
-    if (!loaded.settings._v212ElongRestMigrated) {
-      const isElong = ex.defaultPhase === 'cooldown' || ex.cat === 'Estiramiento';
-      if (isElong && (ex.rest === 30 || ex.rest == null)) ex.rest = 5;
-    }
     delete ex.autoSeq;
-    ex.wUnit = 'kgs';
+    delete ex.wUnit;
     if (ex.cat) ensureCatPresent(ex.cat);
     (ex.sec || []).forEach(sm => ensureCatPresent(sm));
   });
-  loaded.settings._v212ElongRestMigrated = true;
   Object.keys(loaded.workouts).forEach(dt => {
     const blocks = loaded.workouts[dt];
     if (!Array.isArray(blocks)) return;
@@ -850,9 +810,8 @@ function addDaysISO(iso, delta) {
 }
 function formatDateLong(iso) {
   const d = parseISO(iso);
-  const dows = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
   const mons = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
-  return `${dows[d.getDay()]} ${d.getDate()} ${mons[d.getMonth()]} ${d.getFullYear()}`;
+  return `${DOW_SUN[d.getDay()]} ${d.getDate()} ${mons[d.getMonth()]} ${d.getFullYear()}`;
 }
 function formatDateDM(iso) {
   if (!iso || iso.length < 10) return iso || '';
@@ -1333,7 +1292,7 @@ function preserveLocalDeviceSettings(prevSettings, nextState) {
   if (!prevSettings || !nextState?.settings) return;
   const localKeys = [
     'themeMode', 'contrastLevel', 'wakeLockEnabled', 'oledDimOpacity',
-    'soundEnabled', 'vibrateEnabled', 'restNotifyEnabled',
+    'soundEnabled', 'restNotifyEnabled',
     'driveAutoSync', 'driveEmail', 'driveClientId',
     'driveFolderId', 'driveJsonId', 'driveJsonIdFolder', 'driveCsvId', 'driveCsvIdFolder'
   ];
@@ -1865,7 +1824,7 @@ function fallbackCopyText(text, okMsg = 'Copiado ✓', modalTitle = 'Copiar text
     document.body.removeChild(ta);
     if (ok) { showToast(okMsg); return; }
   } catch (e) {}
-  openModal(modalTitle, `<textarea rows="12" style="width:100%;font-size:12px" onfocus="this.select()">${esc(text)}</textarea>`, { icon: 'copy' });
+  openModal(modalTitle, `<textarea rows="12" style="width:100%;font-size:12px" onfocus="this.select()">${esc(text)}</textarea>`);
 }
 
 function copyTextToClipboard(text, okMsg = 'Copiado ✓', modalTitle = 'Copiar texto') {
@@ -1963,10 +1922,10 @@ function _updateModalBackBtn() {
   if (b) b.style.display = _modalStack.length > 0 ? 'inline-flex' : 'none';
 }
 
-function _renderModalTitle(title, icon = null, iconColor = null) {
+function _renderModalTitle(title) {
   const el = document.getElementById('modalTitle');
   if (!el) return;
-  el.innerHTML = `${icon ? svgIcon(icon, 16, iconColor) : ''}<span>${esc(title)}</span>`;
+  el.innerHTML = `<span>${esc(title)}</span>`;
 }
 
 function _collectModalScrollState(sheet, bodyEl) {
@@ -2010,8 +1969,8 @@ function openModal(title, html, opts = {}) {
   }
   _modalNavBack = false;
   const wasOpen = isOpen;
-  _currentModalEntry = { title, html, key, icon: opts.icon || null, iconColor: opts.iconColor || null, reopen: opts.reopen || null };
-  _renderModalTitle(title, opts.icon || null, opts.iconColor || null);
+  _currentModalEntry = { title, html, key, reopen: opts.reopen || null };
+  _renderModalTitle(title);
   bodyEl.innerHTML = html;
   bg.classList.add('open');
   if (!wasOpen) _pushOverlayHistory('modal');
@@ -2033,7 +1992,7 @@ function modalGoBack() {
     prev.reopen();
   } else if (prev) {
     _currentModalEntry = prev;
-    _renderModalTitle(prev.title, prev.icon || null, prev.iconColor || null);
+    _renderModalTitle(prev.title);
     document.getElementById('modalBody').innerHTML = prev.html;
     document.getElementById('modalBg').classList.add('open');
     _updateModalBackBtn();
@@ -2090,7 +2049,7 @@ function closeModal(e, opts = {}) {
   if (wasOpen && !opts.fromPop) _popOverlayHistoryQuiet();
 }
 
-function openConfirmModal({ title = 'Confirmar', icon = null, message = '', confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger = true, onConfirm }) {
+function openConfirmModal({ title = 'Confirmar', message = '', confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger = true, onConfirm }) {
   _oledConfirmCb = onConfirm;
   const hasBack = document.getElementById('modalBg').classList.contains('open');
   openModal(title, `
@@ -2099,7 +2058,7 @@ function openConfirmModal({ title = 'Confirmar', icon = null, message = '', conf
       <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="${hasBack ? 'modalGoBack()' : 'closeModal()'}">${esc(cancelLabel)}</button>
       <button class="chip-btn ${danger ? 'red' : 'green'}" style="flex:1.4;justify-content:center;padding:10px" onclick="runOledConfirm()">${esc(confirmLabel)}</button>
     </div>
-  `, { key: 'oledConfirm_' + Date.now(), icon, push: hasBack });
+  `, { key: 'oledConfirm_' + Date.now(), push: hasBack });
 }
 function runOledConfirm() {
   const cb = _oledConfirmCb;
@@ -2108,7 +2067,7 @@ function runOledConfirm() {
   if (cb) cb();
 }
 
-function openPromptModal({ title = 'Ingresar valor', icon = null, label = '', help = '', unit = '', placeholder = '', defaultValue = '', inputType = 'text', inputMode = 'text', confirmLabel = 'Guardar', cancelLabel = 'Cancelar', reopenAfter = null, onConfirm }) {
+function openPromptModal({ title = 'Ingresar valor', label = '', help = '', unit = '', placeholder = '', defaultValue = '', inputType = 'text', inputMode = 'text', confirmLabel = 'Guardar', cancelLabel = 'Cancelar', reopenAfter = null, onConfirm }) {
   _oledPromptCb = onConfirm;
   _oledPromptCancelCb = reopenAfter;
   const hasBack = document.getElementById('modalBg').classList.contains('open');
@@ -2123,7 +2082,7 @@ function openPromptModal({ title = 'Ingresar valor', icon = null, label = '', he
       <button class="chip-btn" style="flex:1;justify-content:center;padding:10px" onclick="cancelOledPrompt()">${esc(cancelLabel)}</button>
       <button class="chip-btn green" style="flex:1.5;justify-content:center;padding:10px" onclick="runOledPrompt()">${esc(confirmLabel)}</button>
     </div>
-  `, { key: 'oledPrompt_' + Date.now(), icon, push: hasBack });
+  `, { key: 'oledPrompt_' + Date.now(), push: hasBack });
   setTimeout(() => {
     const inp = document.getElementById('oledPromptInput');
     if (inp) { inp.focus(); inp.select(); }
@@ -2191,7 +2150,7 @@ function showToast(msg, action = null, durationMs = null) {
     _toastActionCb = action.onClick;
     const existingSpan = el.classList.contains('has-action') ? el.querySelector('span') : null;
     const existingBtn = el.classList.contains('has-action') ? el.querySelector('button.toast-action-btn') : null;
-    const btnHtml = `${action.icon ? svgIcon(action.icon, 13, 'current') : ''}<span>${esc(action.label)}</span>`;
+    const btnHtml = `<span>${esc(action.label)}</span>`;
     if (existingSpan && existingBtn) {
       existingSpan.textContent = msg;
       existingBtn.innerHTML = btnHtml;
@@ -2232,13 +2191,9 @@ async function boot() {
         }
       } catch (bkErr) {}
       let needBootSave = _fullWorkoutsDirty;
-      if (!state.settings._v218PrCleaned || !state.settings._v221PrCleaned || !state.settings._v2211PrCleaned || !state.settings._v229PrNo1rmCleaned || !state.settings._v230UniPrCleaned) {
+      if ((state.settings.prSchemaVersion || 0) < PR_SCHEMA_VERSION) {
         recalculateAllExercisePRs(state);
-        state.settings._v218PrCleaned = true;
-        state.settings._v221PrCleaned = true;
-        state.settings._v2211PrCleaned = true;
-        state.settings._v229PrNo1rmCleaned = true;
-        state.settings._v230UniPrCleaned = true;
+        state.settings.prSchemaVersion = PR_SCHEMA_VERSION;
         needBootSave = true;
       }
       if (needBootSave) {

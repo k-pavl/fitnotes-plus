@@ -1,4 +1,4 @@
-/* FitNotes+ v2.30.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.31.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -106,7 +106,7 @@ function renderWorkoutView() {
         <div style="font-size:14px;font-weight:800;margin-bottom:8px;">FitNotes+ · Datos locales</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <label class="chip-btn green" style="cursor:pointer;padding:9px 12px">
-            ${svgIcon('upload', 14)} Cargar mi historial (.json)
+            Cargar mi historial (.json)
             <input type="file" accept=".json,application/json" style="display:none" onchange="restoreBackupJSON(this)" />
           </label>
           <button class="chip-btn blue" style="padding:9px 12px" onclick="openAddExerciseModal('auto')">+ Iniciar desde cero</button>
@@ -128,8 +128,8 @@ function renderWorkoutView() {
               <span>Sin actividad registrada</span>
             </div>
             <div class="ds-foot-bar" style="margin-top:0">
-              <button class="chip-btn blue ds-foot-btn" onclick="openSessionMenu()">Sesión</button>
-              ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<button class="chip-btn ds-foot-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota del día</button>` : ''}
+              <button class="chip-btn blue ds-foot-btn" onclick="openSessionMenu()">Agregar / Rutinas</button>
+              ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<button class="chip-btn ds-foot-btn" onclick="openDayNoteModal('${currentDate}')">Nota del día</button>` : ''}
             </div>
           </div>
         `;
@@ -146,7 +146,7 @@ function renderWorkoutView() {
     html += `
       <div class="card lock-guard" style="padding:14px">
         <div class="card-title" style="margin-bottom:6px">
-          <span>Día libre · Iniciar sesión</span>
+          <span>Elegir rutina</span>
         </div>
         ${activeRts.length ? `
           <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px">Cargá una rutina en 1 toque:</div>
@@ -167,11 +167,11 @@ function renderWorkoutView() {
           </div>
         ` : `<div style="font-size:12px;color:var(--muted);margin-bottom:8px">No tenés rutinas activas todavía. Podés crear una en Rutinas o empezar con ejercicios sueltos.</div>`}
         ${hasPastWorkouts ? `
-          <button class="chip-btn" style="width:100%;justify-content:center;margin-top:8px" onclick="openCopyDayModal()">${svgIcon('copy', 14)} Copiar un día anterior</button>
+          <button class="chip-btn" style="width:100%;justify-content:center;margin-top:8px" onclick="openCopyDayModal()">Copiar un día anterior</button>
         ` : ''}
         <div class="ds-foot-bar" style="margin-top:10px">
-          <button class="chip-btn blue ds-foot-btn" onclick="openSessionMenu()">Sesión</button>
-          ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<button class="chip-btn ds-foot-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota del día</button>` : ''}
+          <button class="chip-btn blue ds-foot-btn" onclick="openSessionMenu()">Agregar / Rutinas</button>
+          ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<button class="chip-btn ds-foot-btn" onclick="openDayNoteModal('${currentDate}')">Nota del día</button>` : ''}
         </div>
       </div>
     `;
@@ -202,7 +202,7 @@ function renderWorkoutView() {
       <div class="day-summary bottom-summary bottom-actions-only lock-guard">
         <div class="ds-foot-bar" style="margin-top:0">
           <button class="chip-btn blue ds-foot-btn" onclick="openSessionMenu()">Editar sesión</button>
-          ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<button class="chip-btn ds-foot-btn" onclick="openDayNoteModal('${currentDate}')">${svgIcon('note', 14)} Nota del día</button>` : ''}
+          ${!String(state.dayMeta?.[currentDate]?.note || '').trim() ? `<button class="chip-btn ds-foot-btn" onclick="openDayNoteModal('${currentDate}')">Nota del día</button>` : ''}
         </div>
       </div>
     `;
@@ -257,14 +257,14 @@ function openSessionMenu() {
   if (hasBlocks) {
     routineBtns.push(`
       <button class="menu-sheet-btn" onclick="closeModal();openLoadRoutineModal();">
-        <span>${svgIcon('routines', 15)} Cargar otra rutina en este día</span>
+        <span>Cargar otra rutina en este día</span>
         <span style="color:var(--muted)">›</span>
       </button>
     `);
     if (totalSets && hasUpdatableRt) {
       routineBtns.push(`
         <button class="menu-sheet-btn" onclick="closeModal();openUpdateTemplateModal();">
-          <span>${svgIcon('refresh', 15)} Actualizar rutina${linkedRt ? ` (${esc(linkedRt.name)})` : ' existente'}</span>
+          <span>Actualizar rutina${linkedRt ? ` (${esc(linkedRt.name)})` : ' existente'}</span>
           <span style="color:var(--muted)">›</span>
         </button>
       `);
@@ -272,7 +272,7 @@ function openSessionMenu() {
     if (totalSets) {
       routineBtns.push(`
         <button class="menu-sheet-btn" onclick="closeModal();saveDayAsRoutine();">
-          <span>${svgIcon('star', 15)} Guardar sesión como nueva rutina</span>
+          <span>Guardar sesión como nueva rutina</span>
           <span style="color:var(--muted)">›</span>
         </button>
       `);
@@ -280,20 +280,20 @@ function openSessionMenu() {
   } else if (isPast && (activeRts.length || archivedRts.length)) {
     routineBtns.push(`
       <button class="menu-sheet-btn" onclick="closeModal();openLoadRoutineModal();">
-        <span>${svgIcon('routines', 15)} Cargar una rutina</span>
+        <span>Cargar una rutina</span>
         <span style="color:var(--muted)">›</span>
       </button>
     `);
   } else if (!isPast && archivedRts.length > 0) {
     routineBtns.push(`
       <button class="menu-sheet-btn" onclick="closeModal();openLoadRoutineModal();">
-        <span>${svgIcon('routines', 15)} Cargar rutina archivada</span>
+        <span>Cargar rutina archivada</span>
         <span style="color:var(--muted)">›</span>
       </button>
     `);
   }
 
-  openModal(hasBlocks ? 'Editar sesión' : 'Sesión', `
+  openModal(hasBlocks ? 'Editar sesión' : 'Agregar / Rutinas', `
     <div class="sec-sub-hdr" style="margin-top:0">Ejercicios</div>
     <button class="menu-sheet-btn" onclick="closeModal();openAddExerciseModal('auto');">
       <span>+ Agregar ejercicio</span>
@@ -301,13 +301,13 @@ function openSessionMenu() {
     </button>
     ${hasPending ? `
       <button class="menu-sheet-btn" onclick="closeModal();openPendingToExtrasModal();">
-        <span>${svgIcon('pending_pull', 15)} Traer pendientes</span>
+        <span>Traer pendientes</span>
         <span style="color:var(--muted)">›</span>
       </button>
     ` : ''}
     ${showCopyDayInside ? `
       <button class="menu-sheet-btn" onclick="closeModal();openCopyDayModal();">
-        <span>${svgIcon('copy', 15)} Copiar un día anterior</span>
+        <span>Copiar un día anterior</span>
         <span style="color:var(--muted)">›</span>
       </button>
     ` : ''}
@@ -318,7 +318,7 @@ function openSessionMenu() {
     ${hasBlocks ? `
       <div class="menu-sheet-sep"></div>
       <button class="menu-sheet-btn danger" onclick="confirmClearDayWorkouts('${currentDate}')">
-        <span>${svgIcon('trash', 15)} Eliminar ejercicios del día</span>
+        <span>Eliminar ejercicios del día</span>
         <span>✕</span>
       </button>
     ` : ''}
@@ -332,7 +332,6 @@ function confirmClearDayWorkouts(iso = currentDate) {
   blocks.forEach(b => totalSets += (b.sets || []).length);
   openConfirmModal({
     title: 'Eliminar ejercicios del día',
-    icon: 'trash',
     message: `¿Eliminar todo lo registrado el ${formatDateDMY4(iso)} (${blocks.length} ${blocks.length === 1 ? 'ejercicio' : 'ejercicios'}, ${totalSets} ${totalSets === 1 ? 'serie' : 'series'}, vínculo de rutina, horarios y nota del día)?`,
     confirmLabel: 'Eliminar ejercicios del día',
     danger: true,
@@ -364,7 +363,7 @@ function clearDayWorkouts(iso = currentDate) {
   invalidatePrevCache();
   persistState();
   renderAll();
-  showToast(`Día ${formatDateDMY4(iso)} eliminado`, { label: 'Deshacer', icon: 'undo', onClick: () => restoreUndoSnapshot() }, 6000);
+  showToast(`Día ${formatDateDMY4(iso)} eliminado`, { label: 'Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
 }
 
 function renderPhaseSection(pKey, indices, blocks) {
@@ -387,7 +386,7 @@ function renderPhaseSection(pKey, indices, blocks) {
       <div class="phase-head" data-phase="${pKey}" style="--phase-color:${pm.color}">
         <button class="phase-head-btn" onclick="togglePhaseCollapse('${pKey}', ${isCol ? 'true' : 'false'})">
           <span>${isCol ? '▸' : '▾'}</span>
-          ${phaseIcon(pKey, 15)}<span>${pm.label}</span>
+          <span>${pm.label}</span>
           <span class="phase-badge" style="color:${allSecDone ? 'var(--ink-green)' : 'var(--muted)'}">${indices.length ? `${dn}/${tot}${allSecDone ? ' ✓' : ''}` : '0'}</span>
         </button>
         ${hasPendingHandsFree ? `
@@ -415,7 +414,7 @@ function renderInlinePhaseChips(curPhase, mode, targetVal) {
           const attr = mode === 'ss'
             ? `onclick="setSupersetPhase(${jsArg(targetVal)},'${p}')"`
             : `onclick="setBlockPhase(${Number(targetVal)},'${p}')"`;
-          return `<button class="phase-chip-btn ${active ? 'active' : ''}" style="--ph-col:${pm.color}" ${attr}>${phaseIcon(p, 13)}<span>${pm.label}</span></button>`;
+          return `<button class="phase-chip-btn ${active ? 'active' : ''}" style="--ph-col:${pm.color}" ${attr}><span>${pm.label}</span></button>`;
         }).join('')}
       </div>
     </div>
@@ -453,7 +452,7 @@ function openSetTypesHelpModal() {
 }
 
 function openEffortHelpModal() {
-  openModal('Escala de esfuerzo: RIR vs RPE', `
+  openModal('Escala de esfuerzo · RIR vs RPE', `
     <div style="font-size:12.5px;color:var(--muted);line-height:1.48">
       <div class="card" style="padding:10px;background:var(--surface2);margin-bottom:8px">
         <div style="font-weight:800;color:var(--text);margin-bottom:4px">RIR (repeticiones en reserva)</div>
@@ -623,38 +622,38 @@ function openCardActionsModal(bIdx) {
     ` : ''}
     ${!allDone ? `
       <button class="menu-sheet-btn" onclick="closeModal();toggleInlineCardPanel('skip',${bIdx});">
-        <span>${svgIcon('tag', 15)} ${block.skipReason ? 'Cambiar motivo pendiente' : 'Motivo pendiente'}</span>
+        <span>${block.skipReason ? 'Cambiar motivo pendiente' : 'Motivo pendiente'}</span>
         <span style="color:var(--muted)">›</span>
       </button>
     ` : ''}
     <button class="menu-sheet-btn" onclick="openSmartSwapModal(${bIdx})">
-      <span>${svgIcon('swap', 15, 'var(--blue)')} Reemplazar ejercicio</span>
+      <span>Reemplazar ejercicio</span>
       <span style="color:var(--muted)">›</span>
     </button>
     ${inSS ? `
       <button class="menu-sheet-btn" onclick="unlinkFromSuperset(${bIdx})">
-        <span>${svgIcon('unlink', 15)} Quitar de la superserie (dejar suelto)</span>
+        <span>Quitar de la superserie (dejar suelto)</span>
         <span style="color:var(--muted)">›</span>
       </button>
     ` : `
       <button class="menu-sheet-btn" onclick="openSupersetModal(${bIdx})">
-        <span>${svgIcon('link', 15)} Armar superserie</span>
+        <span>Armar superserie</span>
         <span style="color:var(--muted)">›</span>
       </button>
       ${renderInlinePhaseChips(ph, 'block', bIdx)}
     `}
     ${(!cfg.note || isBlockCollapsed(block)) ? `
       <button class="menu-sheet-btn" onclick="openExerciseNoteModal(${jsArg(block.ex)})">
-        <span>${svgIcon('pin', 15)} ${cfg.note ? 'Editar ajuste de máquina / nota' : 'Agregar ajuste de máquina / nota'}</span>
+        <span>${cfg.note ? 'Editar ajuste de máquina / nota' : 'Agregar ajuste de máquina / nota'}</span>
         <span style="color:var(--muted)">›</span>
       </button>
     ` : ''}
     <button class="menu-sheet-btn" onclick="openExerciseFormModal(${jsArg(block.ex)})">
-      <span>${svgIcon('edit', 15)} Editar ejercicio en catálogo</span>
+      <span>Editar ejercicio en catálogo</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn danger" onclick="closeModal();removeBlock(${bIdx});">
-      <span>${svgIcon('trash', 15)} Quitar del día</span>
+      <span>Quitar del día</span>
       <span>✕</span>
     </button>
   `, { key: `cardAct_${bIdx}`, reopen: () => openCardActionsModal(bIdx) });
@@ -672,7 +671,7 @@ function openExerciseNoteModal(exName) {
         <button type="submit" class="chip-btn green" style="flex:2;justify-content:center;padding:10px">Guardar ajuste</button>
       </div>
     </form>
-  `, { icon: 'pin' });
+  `);
   setTimeout(() => {
     const inp = document.getElementById('exQuickNoteIn');
     if (inp) {
@@ -779,14 +778,14 @@ function openSupersetGroupMenu(ssKey) {
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn" onclick="dissolveSuperset(${jsArg(ssKey)})">
-      <span>${svgIcon('unlink', 15)} Desarmar superserie (dejar sueltos)</span>
+      <span>Desarmar superserie (dejar sueltos)</span>
       <span style="color:var(--muted)">›</span>
     </button>
     <button class="menu-sheet-btn danger" onclick="removeSupersetGroup(${jsArg(ssKey)})">
-      <span>${svgIcon('trash', 15)} Quitar superserie completa</span>
+      <span>Quitar superserie completa</span>
       <span>✕</span>
     </button>
-  `, { key: `ssGroup_${ssKey}`, icon: 'link', iconColor: col, reopen: () => openSupersetGroupMenu(ssKey) });
+  `, { key: `ssGroup_${ssKey}`, reopen: () => openSupersetGroupMenu(ssKey) });
 }
 
 let _ssAddShowAll = false;
@@ -802,7 +801,7 @@ function openSupersetAddMemberModal(ssKey) {
         <div style="max-height:150px;overflow-y:auto">
           ${looseToday.map(({ b, i }) => `
             <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 2px;border-bottom:1px solid var(--line-hair)">
-              <span style="font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(b.ex)} ${b.ss ? `<span class="mini-tag">SS-${esc(b.ss)}</span>` : ''}</span>
+              <span style="font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(b.ex)} ${b.ss ? `<span class="mini-tag">Superserie ${esc(b.ss)}</span>` : ''}</span>
               <button class="chip-btn blue" style="padding:4px 9px;font-size:11.5px;flex-shrink:0" onclick="addIdxToSuperset(${i},${jsArg(ssKey)})">+ Agregar</button>
             </div>
           `).join('')}
@@ -849,7 +848,7 @@ function renderSupersetCatalogList() {
     <div class="list-item" style="padding:8px 10px">
       <div style="min-width:0;flex:1">
         <div style="font-weight:700;font-size:12.5px"><span class="cat-dot" style="background:${getCatColor(e.cat)};margin-right:6px"></span>${esc(e.name)}</div>
-        <div style="font-size:11.5px;color:var(--muted)">${esc(e.cat)} · ${svgIcon('stopwatch', 11)} ${formatSec(resolveRestSec(e.rest, 90))}</div>
+        <div style="font-size:11.5px;color:var(--muted)">${esc(e.cat)} · ${formatSec(resolveRestSec(e.rest, 90))}</div>
       </div>
       <button class="chip-btn blue" style="padding:4px 9px;font-size:11.5px" onclick="addCatalogExToSuperset(${jsArg(e.name)},${jsArg(ssKey)})">+ Agregar</button>
     </div>
@@ -910,7 +909,7 @@ function removeSupersetGroup(ssKey) {
     closeModal();
     renderAll();
     if (!hasDone) {
-      showToast(`Superserie ${ssKey} quitada`, { label: 'Deshacer', icon: 'undo', onClick: () => restoreUndoSnapshot() }, 6000);
+      showToast(`Superserie ${ssKey} quitada`, { label: 'Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
     } else {
       showToast(`Superserie ${ssKey} quitada`);
     }
@@ -920,7 +919,6 @@ function removeSupersetGroup(ssKey) {
   } else {
     openConfirmModal({
       title: `Quitar superserie ${ssKey}`,
-      icon: 'trash',
       message: `¿Quitar los ${members.length} ejercicios de la superserie ${ssKey} del ${formatDateDMY4(currentDate)}? Tiene series ya marcadas como completadas.`,
       confirmLabel: 'Quitar superserie',
       danger: true,
@@ -1151,7 +1149,7 @@ function renderExHistoryFooterHtml(exName, cfg, blockPhase = 'main') {
   if (minimal) {
     return `
       <button class="ex-hist-foot ex-hist-btn" onclick="openExerciseHistoryModal(${jsArg(exName)})" title="Ver historial y progreso">
-        <span class="ex-hist-min">${svgIcon('history', 13)}<span>Historial</span></span>
+        <span class="ex-hist-min">Historial</span>
         <span class="ex-hist-chev">›</span>
       </button>
     `;
@@ -1161,7 +1159,7 @@ function renderExHistoryFooterHtml(exName, cfg, blockPhase = 'main') {
   const bodyHtml = (!prevBest && !allMax)
     ? `<span style="color:var(--dim)">Sin historial previo</span>`
     : `${prevBest ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Última (${formatDateSmartYear(prevBest.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(prevBest.set, cfg, { date: prevBest.date }))}</span></div>` : ''}
-       ${allMax ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Máximo (${formatDateSmartYear(allMax.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(allMax.set, cfg, { date: allMax.date }))}</span></div>` : ''}`;
+       ${allMax ? `<div class="ex-hist-row"><span class="ex-hist-lbl">Máxima (${formatDateSmartYear(allMax.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(allMax.set, cfg, { date: allMax.date }))}</span></div>` : ''}`;
   return `
     <button class="ex-hist-foot ex-hist-btn" onclick="openExerciseHistoryModal(${jsArg(exName)})" title="Ver historial y progreso">
       <div class="ex-hist-btn-body">${bodyHtml}</div>
@@ -1216,7 +1214,7 @@ function renderInlineCardPanelHtml(bIdx, onlyKind = null) {
           <button class="ex-tbtn" style="width:24px;height:24px;font-size:11.5px" onclick="toggleInlineCardPanel('skip',${bIdx})">✕</button>
         </div>
         <div class="inline-pop-chips">
-          ${SKIP_REASONS.map(r => `<button class="chip-btn" style="${cur===r.key?`border-color:${r.bd};background:${r.bg};color:${r.color}`:''}" onclick="setBlockSkipReason(${bIdx},'${r.key}')">${svgIcon(r.icon, 12, r.iconCol)}<span>${esc(r.label)}</span></button>`).join('')}
+          ${SKIP_REASONS.map(r => `<button class="chip-btn" style="${cur===r.key?`border-color:${r.bd};background:${r.bg};color:${r.color}`:''}" onclick="setBlockSkipReason(${bIdx},'${r.key}')">${esc(r.label)}</button>`).join('')}
           ${cur ? `<button class="chip-btn red" onclick="setBlockSkipReason(${bIdx},'')">✕ Quitar</button>` : ''}
         </div>
       </div>
@@ -1246,7 +1244,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
           <button class="ex-collapsed-bar" onclick="toggleSupersetCollapse(${jsArg(ssKey)})" title="Tocá para desplegar">
             <div class="ex-collapsed-left">
               ${allDone ? '<span style="color:var(--ink-green);font-weight:900">✓</span>' : '<span class="ex-chev">▸</span>'}
-              <span class="mini-tag ss-tag" style="--ss-color:${col}">SS-${esc(ssKey)}</span>
+              <span class="mini-tag ss-tag" style="--ss-color:${col}">Superserie ${esc(ssKey)}</span>
               <span class="ex-collapsed-title">${esc(titleNames)}</span>
             </div>
             <span class="ex-collapsed-meta">${allDone ? '✓ ' : ''}${dn}/${tot}</span>
@@ -1312,7 +1310,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
           ${(!pb && !am)
             ? '<div style="color:var(--dim);padding-left:14px">Sin historial previo</div>'
             : `${pb ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Última (${formatDateSmartYear(pb.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(pb.set, m.cfg, { date: pb.date }))}</span></div>` : ''}
-               ${am ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Máximo (${formatDateSmartYear(am.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(am.set, m.cfg, { date: am.date }))}</span></div>` : ''}`
+               ${am ? `<div class="ex-hist-row" style="padding-left:14px"><span class="ex-hist-lbl">Máxima (${formatDateSmartYear(am.date)}):</span><span class="ex-hist-val">${esc(formatSetBrief(am.set, m.cfg, { date: am.date }))}</span></div>` : ''}`
           }
         </div>
         <span class="ex-hist-chev">›</span>
@@ -1327,7 +1325,7 @@ function renderSupersetCard(ssKey, groupIdxs, dayBlocks) {
           <div class="ex-title-wrap">
             <button class="ex-head-toggle" onclick="toggleSupersetCollapse(${jsArg(ssKey)})" title="Tocá para colapsar">
               <div class="ex-title">
-                <span class="mini-tag ss-tag" style="--ss-color:${col}">${svgIcon('link', 12, col)} Superserie ${esc(ssKey)}</span>
+                <span class="mini-tag ss-tag" style="--ss-color:${col}">Superserie ${esc(ssKey)}</span>
                 <span class="ex-chev">▾</span>
                 <span class="mini-tag">${dn}/${tot} ✓</span>
               </div>
@@ -1404,7 +1402,7 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
     const curTotStr = getBlockActivityTotalTimeStr(block, cfg);
     sportTurnHtml = `
       <div class="sport-turn-bar activity-total-bar lock-guard">
-        <span style="display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-weight:700">${svgIcon('clock', 13)} Tiempo total</span>
+        <span style="color:var(--muted);font-weight:700">Tiempo total</span>
         <div style="display:flex;align-items:center;gap:5px">
           <input class="num-in time-in compact" style="height:30px;width:68px" type="text" inputmode="decimal" value="${esc(curTotStr)}" placeholder="0:55"
             oninput="liveUpdateBlockTotalTime(${bIdx}, this.value)"
@@ -1447,9 +1445,9 @@ function renderExerciseCard(block, bIdx, totalBlocks) {
   const setsHtml = block.sets.map((s, sIdx) => renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, { showExLabel: false })).join('');
 
   const isTimedCard = isTimedExercise(cfg, blockPhase);
-  const openOledOnTimer = isBlockContinuousTimed(block, cfg);
+  const openOledOnTimer = isTimedCard;
   const badgeItems = [];
-  if (ssMeta) badgeItems.push(`<button class="mini-tag ss-tag lock-guard" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">${svgIcon('link', 11, ssMeta.color)} ${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>`);
+  if (ssMeta) badgeItems.push(`<button class="mini-tag ss-tag lock-guard" style="--ss-color:${ssMeta.color}" onclick="openSupersetModal(${bIdx})">${ssMeta.label} ${esc(ssMeta.ss)} · ${ssMeta.pos + 1}/${ssMeta.size}</button>`);
   if (bwMode === 'weighted') badgeItems.push(`<span class="mini-tag bw">Lastre · ${fmtDec(bwKg)}kg</span>`);
   if (bwMode === 'assisted') badgeItems.push(`<span class="mini-tag bw">Asistido · ${fmtDec(bwKg)}kg</span>`);
   getExerciseGoalLabels(cfg).forEach(lbl => badgeItems.push(`<span class="mini-tag">${esc(lbl)}</span>`));
@@ -1756,7 +1754,7 @@ function restoreUndoSnapshot() {
   renderAll();
   if (undoStack.length > 0) {
     const prevLbl = undoStack[undoStack.length - 1]?.label;
-    showToast(`Restaurado (${snap.label || 'cambio'}) ✓`, { label: 'Deshacer anterior', icon: 'undo', onClick: () => restoreUndoSnapshot() }, 6000);
+    showToast(`Restaurado (${snap.label || 'cambio'}) ✓`, { label: 'Deshacer anterior', onClick: () => restoreUndoSnapshot() }, 6000);
   } else {
     showToast(`Restaurado (${snap.label || 'cambio'}) ✓`);
   }
@@ -2372,7 +2370,7 @@ function removeBlock(bIdx) {
     persistState();
     renderAll();
     if (!hasDone) {
-      showToast(`"${exName}" quitado`, { label: 'Deshacer', icon: 'undo', onClick: () => restoreUndoSnapshot() }, 6000);
+      showToast(`"${exName}" quitado`, { label: 'Deshacer', onClick: () => restoreUndoSnapshot() }, 6000);
     } else {
       showToast(`"${exName}" quitado`);
     }
@@ -2382,7 +2380,6 @@ function removeBlock(bIdx) {
   } else {
     openConfirmModal({
       title: 'Quitar ejercicio',
-      icon: 'trash',
       message: `¿Quitar "${exName}" del ${formatDateDMY4(currentDate)}? Tiene series ya completadas.`,
       confirmLabel: 'Quitar del día',
       danger: true,
