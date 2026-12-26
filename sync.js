@@ -1,4 +1,4 @@
-/* FitNotes+ v2.31.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
+/* FitNotes+ v2.32.0 — sync.js (Settings, Changelog, CSV/JSON Backup & Google Drive FitNotes+ Folder Merge) */
 /* -------------------- VIEW 5: SETTINGS, CSV EXPORT & GOOGLE DRIVE SYNC -------------------- */
 function renderSettingsView() {
   const el = document.getElementById('view-settings');
@@ -124,7 +124,7 @@ function renderSettingsView() {
       <div class="card">
         <div class="card-title">
           <span>Aplicación</span>
-          <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.31.0</span>
+          <span class="mini-tag" style="color:var(--ink-blue)">FitNotes+ v2.32.0</span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
           <button class="chip-btn blue" onclick="checkAppUpdateNow()">Buscar actualización</button>
@@ -249,6 +249,15 @@ function setSettingsSub(sub) {
 
 function openChangelogModal() {
   const releases = [
+    {
+      v: 'v2.32.0',
+      items: [
+        'Modo enfoque, Modo inactivo y Elongación: el acceso superior pasa a «Modo enfoque» (sin rayo); durante el descanso se suma el botón gris «Modo inactivo» que detiene la cuenta regresiva y las alertas manteniendo un cronómetro ascendente silencioso que acumula el descanso previo (o arranca en 00:00 si no había descanso activo). Al tocar Temporizador en Elongación, abre en espera hasta que toques Iniciar (y ahí corre la preparación).',
+        'Tarjetas más compactas y formularios: en superseries el nombre ocupa todo el ancho arriba con «•••» a la derecha y se oculta la sublínea vacía cuando no hay nota ni PR; el PR aparece siempre en su propia línea debajo de la nota; corrección del doble salto/rebote al auto-colapsar tarjetas y superseries; auto-formato de tiempo al salir del campo y sección «Qué registra» plegable en Editar ejercicio.',
+        'Exportación para IA y CSV por período: «Copiar para la IA» incluye rutinas activas completas (con superseries, descansos, metas y series W), horarios habituales, alertas de progresión, ejercicios incompletos/omitidos con motivo, comentarios deduplicados y notas del día, con casilla opcional para catálogo completo (apagada por defecto cuando hay historial) y nombres reales de secciones. Se suma «Exportar CSV» filtrado por el mismo período y 7 columnas nuevas (RoutineName, DayNote, ExerciseNote, RestSec, SecondaryMuscles, PR y RescheduledFrom).',
+        'Semanas D–S en toda la app y auditoría técnica: Calendario, Volumen semanal, Diagnóstico y exportaciones unificados de domingo a sábado; protección de «Sin subir» si editás mientras sube a Drive, preservación segura de RIR 0 en JSON/Drive, corrección del badge al cancelar descarga de Drive, reinicio de alerta al sumar +15s en descanso vencido, limpieza de Modo enfoque al cruzar medianoche, colapso completo de superseries por temporizador, sellos de fecha local en archivos exportados y PR Carga habilitado desde 0 kg previos.'
+      ]
+    },
     {
       v: 'v2.31.0',
       items: [
@@ -453,11 +462,24 @@ function csvEsc(v) {
   return s;
 }
 
-function buildCSVString() {
+function formatLocalFileStamp(withTime = true) {
+  const d = new Date();
+  const p = n => String(n).padStart(2, '0');
+  const datePart = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  return withTime ? `${datePart}_${p(d.getHours())}_${p(d.getMinutes())}` : datePart;
+}
+
+function buildCSVString(opts = {}) {
   const lines = [
-    'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment,Completed,SetType,Effort,EffortScale,LeftReps,RightReps,Partials,BodyweightAddedKg,SupersetGroup,SupersetOrder,SupersetRound,Phase,InclinePct,SpeedKmh,SportDetail,SkipReason,SessionStart,SessionEnd,BodyWeightKg,BodyMMEKg,BodyFatPct,ActivityTotalTime,LeftTime,RightTime,SpeedUnit'
+    'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment,Completed,SetType,Effort,EffortScale,LeftReps,RightReps,Partials,BodyweightAddedKg,SupersetGroup,SupersetOrder,SupersetRound,Phase,InclinePct,SpeedKmh,SportDetail,SkipReason,SessionStart,SessionEnd,BodyWeightKg,BodyMMEKg,BodyFatPct,ActivityTotalTime,LeftTime,RightTime,SpeedUnit,RoutineName,DayNote,ExerciseNote,RestSec,SecondaryMuscles,PR,RescheduledFrom'
   ];
-  Object.keys(state.workouts).sort().forEach(dt => {
+  const months = Number(opts?.months) || 0;
+  const today = todayISO();
+  const cutoff = months > 0 ? addDaysISO(today, -Math.round(months * 30.4)) : null;
+  const dates = Object.keys(state.workouts || {}).filter(dt => !cutoff || (dt >= cutoff && dt <= today)).sort();
+  const rtNameById = new Map((state.routines || []).map(r => [r.id, r.name]));
+
+  dates.forEach(dt => {
     const bm = getBodyMetricsForDate(dt);
     const bwKg = bm && Number(bm.weight) > 0 ? Number(bm.weight) : (Number(state.settings.bodyweightKg) || 70);
     const bmWeightCol = bm && bm.weight != null ? bm.weight : bwKg;
@@ -466,6 +488,8 @@ function buildCSVString() {
     const dm = state.dayMeta?.[dt] || {};
     const mainStart = dm.sessionStartTs ? formatClockHHMM(dm.sessionStartTs) : '';
     const mainEnd = dm.sessionEndTs ? formatClockHHMM(dm.sessionEndTs) : '';
+    const routineNameCol = dm.routineId ? (rtNameById.get(dm.routineId) || '') : '';
+    const dayNoteCol = dm.note || '';
     const dayBlocks = state.workouts[dt] || [];
     const ssByIdx = getDaySupersetMeta(dayBlocks).byIdx;
     getOrderedDayBlocks(dayBlocks).forEach(({ block: b, idx: bIdx }) => {
@@ -482,6 +506,10 @@ function buildCSVString() {
       const rowStart = ph === 'sport' ? (b.startTs ? formatClockHHMM(b.startTs) : '') : mainStart;
       const rowEnd = ph === 'sport' ? (b.endTs ? formatClockHHMM(b.endTs) : '') : mainEnd;
       const actTotCol = isActivityTotalTimeBlock(cfg, b) ? getBlockActivityTotalTimeStr(b, cfg) : '';
+      const exNoteCol = cfg.note || '';
+      const restSecCol = (ph === 'cooldown' || ph === 'sport') ? '' : getBlockRestSec(b);
+      const secMusclesCol = Array.isArray(cfg.sec) && cfg.sec.length ? cfg.sec.join(' | ') : '';
+      const reschedFromCol = b.fromDate || '';
       b.sets.forEach((s, sIdx) => {
         const w = m.w && s.w != null ? s.w : (cfg.type === 'wr' ? '0.0' : '');
         const wUnit = w !== '' ? wu : '';
@@ -496,13 +524,15 @@ function buildCSVString() {
           s.routes != null && s.routes !== '' ? `Bloques:${s.routes}` : '',
           s.style ? `Estilo:${s.style}` : ''
         ].filter(Boolean).join(' | ');
-        const effScale = (s.rir !== '' && s.rir != null) ? (getSetEffortScale(s) || 'RIR') : '';
+        const hasRir = s.rir !== '' && s.rir != null;
+        const effScale = hasRir ? (getSetEffortScale(s) || 'RIR') : '';
         const skipVal = !s.done && b.skipReason ? (getSkipReasonMeta(b.skipReason)?.label || b.skipReason) : '';
+        const prCol = (s.done && s.pr) ? s.pr : '';
         const row = [
           dt, b.ex, cfg.cat, w, wUnit, reps, dist, dUnit, tm, s.com || '',
           s.done ? 'YES' : 'NO',
           s.st || 'E',
-          s.rir || '',
+          hasRir ? s.rir : '',
           effScale,
           s.rL != null ? s.rL : '',
           s.rR != null ? s.rR : '',
@@ -524,7 +554,14 @@ function buildCSVString() {
           sIdx === 0 ? actTotCol : '',
           s.tL || '',
           s.tR || '',
-          (s.spd != null && s.spd !== '') ? getExSpeedUnit(cfg) : ''
+          (s.spd != null && s.spd !== '') ? getExSpeedUnit(cfg) : '',
+          routineNameCol,
+          dayNoteCol,
+          exNoteCol,
+          restSecCol,
+          secMusclesCol,
+          prCol,
+          reschedFromCol
         ];
         lines.push(row.map(csvEsc).join(','));
       });
@@ -591,22 +628,24 @@ async function checkAppUpdateNow() {
       await Promise.all(keys.map(k => caches.delete(k)));
     }
     const url = new URL(location.href);
-    url.searchParams.set('v', '2.31.0_' + Date.now());
+    url.searchParams.set('v', '2.32.0_' + Date.now());
     location.replace(url.toString());
   } catch (e) {
     location.reload();
   }
 }
 
-function exportCSV(silent = false) {
-  const csv = buildCSVString();
-  const stamp = new Date().toISOString().slice(0,16).replace(/[:T]/g,'_');
-  downloadFile(`FitNotesPlus_Export_${stamp}.csv`, csv, 'text/csv;charset=utf-8');
-  if (!silent) showToast('CSV exportado (series completas y superseries) ✓');
+function exportCSV(silent = false, months = 0) {
+  const m = Number(months) || 0;
+  const csv = buildCSVString({ months: m });
+  const stamp = formatLocalFileStamp(true);
+  const tag = m > 0 ? `${m}M_` : '';
+  downloadFile(`FitNotesPlus_Export_${tag}${stamp}.csv`, csv, 'text/csv;charset=utf-8');
+  if (!silent) showToast(m > 0 ? `CSV exportado (últimos ${m} ${m === 1 ? 'mes' : 'meses'}) ✓` : 'CSV exportado (historial completo) ✓');
 }
 
 function exportBackupJSON() {
-  const stamp = new Date().toISOString().slice(0,10);
+  const stamp = formatLocalFileStamp(false);
   downloadFile(`FitNotesPlus_Backup_${stamp}.json`, serializeStateCompact(state), 'application/json');
   showToast('Copia de seguridad JSON descargada ✓');
 }
@@ -861,7 +900,7 @@ function serializeStateCompact(st) {
           if (s.com) cs.com = s.com;
           if (s.done) cs.done = 1;
           if (s.st && s.st !== 'E') cs.st = s.st;
-          if (s.rir) { cs.rir = s.rir; if (s.effScale) cs.effScale = s.effScale; }
+          if (s.rir !== '' && s.rir != null) { cs.rir = s.rir; if (s.effScale) cs.effScale = s.effScale; }
           if (s.pr) cs.pr = s.pr;
           return cs;
         })
@@ -1280,6 +1319,7 @@ async function syncPushToDrive(interactive = false) {
       if (String(preMergeErr?.message || '').includes('vencida')) throw preMergeErr;
       console.warn('Pre-push merge check skipped:', preMergeErr);
     }
+    const pushStartUpdatedAt = Number(state.updatedAt) || 0;
     const csvStr = buildCSVString();
     const jsonStr = serializeStateCompact(state);
     const totalKB = Math.round((csvStr.length + jsonStr.length) / 1024);
@@ -1299,12 +1339,14 @@ async function syncPushToDrive(interactive = false) {
         console.warn('Periodic backup skipped:', snapErr);
       }
     }
+    const editedDuringPush = (Number(state.updatedAt) || 0) !== pushStartUpdatedAt;
     state.settings.lastDriveSync = Date.now();
-    hasDrivePendingChanges = false;
+    if (!editedDuringPush) hasDrivePendingChanges = false;
     await idbSet(IDB_KEY, state);
     saveLocalMeta();
     const secs = ((Date.now() - t0) / 1000).toFixed(1);
-    updateSyncBadge('ok', 'Drive OK');
+    if (editedDuringPush) updateSyncBadge();
+    else updateSyncBadge('ok', 'Drive OK');
     setDriveLog(`✓ Guardado en Drive/${DRIVE_FOLDER_NAME}${weeklyNote} en ${secs}s (${totalKB} KB) · ${formatTimeAR(Date.now())}`);
     if (interactive) showToast(`Guardado en Drive/${DRIVE_FOLDER_NAME}${weeklyNote} en ${secs}s ✓`);
   } catch (e) {
@@ -1553,7 +1595,8 @@ async function syncPullFromDrive(interactive = false) {
         replaceLabel: 'Reemplazar'
       });
     }
-    updateSyncBadge('ok', 'Drive OK');
+    if (!interactive) updateSyncBadge('ok', 'Drive OK');
+    else updateSyncBadge();
   } catch (e) {
     if (!interactive) {
       // Silent open check failed (normal when token expired) -> stay quietly ready without error badge

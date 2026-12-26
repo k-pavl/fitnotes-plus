@@ -277,6 +277,17 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   background: #17090b; border-color: #4f1d22; color: #c77b82;
 }
 #oledSleep .sleep-btn:active { opacity: .8; }
+#oledSleep.oled-inactive .sleep-time { color: #64748b; }
+#oledSleep.oled-inactive .sleep-status { color: #64748b; font-size: 18px; font-weight: 700; }
+#oledSleep.oled-standby .sleep-time { color: #6fb596; }
+#oledSleep.oled-standby .sleep-status { color: #8b9bb0; font-size: 18px; font-weight: 700; }
+#oledSleep .sleep-inactive-btn {
+  display: none; align-items: center; justify-content: center;
+  margin-top: 14px; padding: 8px 16px; border-radius: 999px;
+  background: #0d121a; border: 1px solid #1f2937; color: #7c8b9e;
+  font-size: 12.5px; font-weight: 700;
+}
+#oledSleep .sleep-inactive-btn:active { background: #1a2433; color: #cbd5e1; }
 
 /* Header */
 .topbar {
@@ -507,10 +518,18 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 
 .set-sub {
   grid-column: 2 / -1;
-  display: flex; align-items: center; gap: 6px; flex-wrap: nowrap;
+  display: flex; align-items: flex-start; gap: 6px; flex-wrap: nowrap;
   min-width: 0; font-size: 11.5px; color: var(--dim);
 }
-.set-sub-tags { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; }
+.set-sub.ss-sub-empty { display: none; }
+.set-sub-tags { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; flex: 1; min-width: 0; }
+.ss-ex-top {
+  grid-column: 1 / -1;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  min-width: 0; margin-bottom: 1px;
+}
+.ss-ex-top .ss-ex-mini { margin-bottom: 0; flex: 1; min-width: 0; line-height: 1.25; }
+.ss-ex-top .ss-top-detail { padding: 1px 6px; }
 .set-detail-btn {
   color: var(--dim); font-size: 11.5px; padding: 2px 6px; margin-left: auto;
   flex-shrink: 0; border-radius: 6px; line-height: 1.1;
@@ -1443,6 +1462,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
 .extra-metrics-det > summary::-webkit-details-marker { display: none; }
 .extra-metrics-det > summary::after { content: '▾'; font-size: 11.5px; }
 .extra-metrics-det[open] > summary::after { content: '▴'; }
+.form-sec-det > summary {
+  cursor: pointer; list-style: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.form-sec-det > summary::-webkit-details-marker { display: none; }
+.form-sec-det > summary::after { content: '▾'; font-size: 12px; color: var(--muted); flex-shrink: 0; }
+.form-sec-det[open] > summary::after { content: '▴'; }
+.form-sec-det-sum { font-size: 11.5px; color: var(--dim); font-weight: 600; margin-top: 2px; }
+.form-sec-det[open] .form-sec-det-sum { display: none; }
 
 .arch-details {
   margin-top: 10px; background: var(--surface); border: 1px solid var(--border);

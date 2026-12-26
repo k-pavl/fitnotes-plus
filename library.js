@@ -1,4 +1,4 @@
-/* FitNotes+ v2.31.0 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
+/* FitNotes+ v2.32.0 — library.js (Routines, Catalog, Categories, Importer & Exercise Modals) */
 /* -------------------- Modals: Set Detail, Rest, Ex Config, Reemplazar ejercicio, Add Ex -------------------- */
 function openSetDetailModal(bIdx, sIdx) {
   const block = (state.workouts[currentDate] || [])[bIdx];
@@ -115,7 +115,8 @@ function openExerciseFormModal(exName, addToPhaseAfterCreate = null, prefillName
     distGoal: isEdit ? (orig.distGoal || '') : '',
     note: isEdit ? (orig.note || '') : '',
     ignoreDiagProg: isEdit ? !!orig.ignoreDiagProg : false,
-    sec: isEdit ? [...(orig.sec || [])] : []
+    sec: isEdit ? [...(orig.sec || [])] : [],
+    _regOpen: !isEdit
   };
   renderExerciseFormModal();
 }
@@ -203,73 +204,88 @@ function renderExerciseFormModal() {
     </div>
 
     <div class="form-sec-box">
-      <div class="sec-sub-hdr" style="margin-top:0">2. Qué registra</div>
-      <div class="metric-grid">
-        ${mainMetricDefs.map(([k, lbl]) => `
-          <label class="metric-chk ${m[k] ? 'on' : ''}">
-            <input type="checkbox" ${m[k] ? 'checked' : ''} onchange="toggleDraftMetric('${k}')" />
-            <span>${lbl}</span>
-          </label>
-        `).join('')}
-      </div>
-      <details class="extra-metrics-det" ${showExtraMetricsOpen ? 'open' : ''}>
-        <summary>Más métricas (cardio / deporte)</summary>
-        <div class="metric-grid" style="margin-top:8px">
-          ${extraMetricDefs.map(([k, lbl]) => `
-            <label class="metric-chk ${m[k] ? 'on' : ''}">
-              <input type="checkbox" ${m[k] ? 'checked' : ''} onchange="toggleDraftMetric('${k}')" />
-              <span>${lbl}</span>
-            </label>
-          `).join('')}
+      <details class="form-sec-det" ${d._regOpen ? 'open' : ''} ontoggle="_exFormDraft._regOpen=this.open">
+        <summary>
+          <div>
+            <div class="sec-sub-hdr" style="margin:0">2. Qué registra</div>
+            <div class="form-sec-det-sum">${esc([
+              ...METRIC_DEFS.filter(([k]) => !!m[k]).map(([, lbl]) => lbl),
+              d.uni && (m.r || m.t) ? 'Unilateral' : '',
+              m.w && d.bwMode === 'weighted' ? '+ Lastre' : (m.w && d.bwMode === 'assisted' ? '− Asistencia' : ''),
+              m.d ? d.dUnit : '',
+              m.spd ? d.spdUnit : ''
+            ].filter(Boolean).join(' · ') || 'Sin métricas')}</div>
+          </div>
+        </summary>
+        <div style="margin-top:8px">
+          <div class="metric-grid">
+            ${mainMetricDefs.map(([k, lbl]) => `
+              <label class="metric-chk ${m[k] ? 'on' : ''}">
+                <input type="checkbox" ${m[k] ? 'checked' : ''} onchange="toggleDraftMetric('${k}')" />
+                <span>${lbl}</span>
+              </label>
+            `).join('')}
+          </div>
+          <details class="extra-metrics-det" ${showExtraMetricsOpen ? 'open' : ''}>
+            <summary>Más métricas (cardio / deporte)</summary>
+            <div class="metric-grid" style="margin-top:8px">
+              ${extraMetricDefs.map(([k, lbl]) => `
+                <label class="metric-chk ${m[k] ? 'on' : ''}">
+                  <input type="checkbox" ${m[k] ? 'checked' : ''} onchange="toggleDraftMetric('${k}')" />
+                  <span>${lbl}</span>
+                </label>
+              `).join('')}
+            </div>
+          </details>
+          ${m.w ? `
+            <div class="field-row" style="margin-top:4px">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <div class="field-lbl">Peso corporal (${fmtDec(getBodyweightForDate(currentDate))} kg)</div>
+                <button type="button" class="chip-btn blue" style="padding:3px 7px;font-size:11.5px" onclick="openAddBodyMetricModal()">Actualizar</button>
+              </div>
+              <select onchange="_exFormDraft.bwMode=this.value;renderExerciseFormModal();">
+                <option value="none" ${d.bwMode==='none'?'selected':''}>No aplica</option>
+                <option value="weighted" ${d.bwMode==='weighted'?'selected':''}>+ Lastre (peso corporal + carga)</option>
+                <option value="assisted" ${d.bwMode==='assisted'?'selected':''}>− Asistencia (peso corporal − ayuda)</option>
+              </select>
+            </div>
+          ` : ''}
+          ${(m.r || m.t) ? `
+            <div class="field-row">
+              <div class="field-lbl">Unilateral (izq / der)</div>
+              <button class="switch ${d.uni?'on':''}" onclick="_exFormDraft.uni=!_exFormDraft.uni;renderExerciseFormModal();"></button>
+            </div>
+          ` : ''}
+          ${m.d ? `
+            <div class="field-row">
+              <div class="field-lbl">Unidad de distancia</div>
+              <select onchange="_exFormDraft.dUnit=this.value;renderExerciseFormModal();">
+                <option value="m" ${d.dUnit==='m'?'selected':''}>Metros (m)</option>
+                <option value="km" ${d.dUnit==='km'?'selected':''}>Kilómetros (km)</option>
+              </select>
+            </div>
+          ` : ''}
+          ${m.spd ? `
+            <div class="field-row">
+              <div class="field-lbl">Unidad de velocidad</div>
+              <select onchange="_exFormDraft.spdUnit=this.value;renderExerciseFormModal();">
+                <option value="km/h" ${d.spdUnit==='km/h'?'selected':''}>Kilómetros/hora (km/h)</option>
+                <option value="esc/min" ${d.spdUnit==='esc/min'?'selected':''}>Escalones/min (esc/min)</option>
+                <option value="nivel" ${d.spdUnit==='nivel'?'selected':''}>Nivel</option>
+                <option value="rpm" ${d.spdUnit==='rpm'?'selected':''}>RPM</option>
+              </select>
+            </div>
+          ` : ''}
         </div>
       </details>
-      ${m.w ? `
-        <div class="field-row" style="margin-top:4px">
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-            <div class="field-lbl">Peso corporal (${fmtDec(getBodyweightForDate(currentDate))} kg)</div>
-            <button type="button" class="chip-btn blue" style="padding:3px 7px;font-size:11.5px" onclick="openAddBodyMetricModal()">Actualizar</button>
-          </div>
-          <select onchange="_exFormDraft.bwMode=this.value;">
-            <option value="none" ${d.bwMode==='none'?'selected':''}>No aplica</option>
-            <option value="weighted" ${d.bwMode==='weighted'?'selected':''}>+ Lastre (peso corporal + carga)</option>
-            <option value="assisted" ${d.bwMode==='assisted'?'selected':''}>− Asistencia (peso corporal − ayuda)</option>
-          </select>
-        </div>
-      ` : ''}
-      ${(m.r || m.t) ? `
-        <div class="field-row">
-          <div class="field-lbl">Unilateral (izq / der)</div>
-          <button class="switch ${d.uni?'on':''}" onclick="_exFormDraft.uni=!_exFormDraft.uni;renderExerciseFormModal();"></button>
-        </div>
-      ` : ''}
-      ${m.d ? `
-        <div class="field-row">
-          <div class="field-lbl">Unidad de distancia</div>
-          <select onchange="_exFormDraft.dUnit=this.value;renderExerciseFormModal();">
-            <option value="m" ${d.dUnit==='m'?'selected':''}>Metros (m)</option>
-            <option value="km" ${d.dUnit==='km'?'selected':''}>Kilómetros (km)</option>
-          </select>
-        </div>
-      ` : ''}
-      ${m.spd ? `
-        <div class="field-row">
-          <div class="field-lbl">Unidad de velocidad</div>
-          <select onchange="_exFormDraft.spdUnit=this.value;renderExerciseFormModal();">
-            <option value="km/h" ${d.spdUnit==='km/h'?'selected':''}>Kilómetros/hora (km/h)</option>
-            <option value="esc/min" ${d.spdUnit==='esc/min'?'selected':''}>Escalones/min (esc/min)</option>
-            <option value="nivel" ${d.spdUnit==='nivel'?'selected':''}>Nivel</option>
-            <option value="rpm" ${d.spdUnit==='rpm'?'selected':''}>RPM</option>
-          </select>
-        </div>
-      ` : ''}
     </div>
 
     <div class="form-sec-box">
-      <div class="sec-sub-hdr" style="margin-top:0">3. Ejecución y ajuste</div>
+      <div class="sec-sub-hdr" style="margin-top:0">3. Ejecución y metas</div>
       ${m.t ? `
         <div class="field-row">
           <div class="field-lbl">Duración inicial</div>
-          <input type="text" style="width:95px;text-align:center" value="${esc(d.defaultDuration)}" placeholder="0:30" oninput="_exFormDraft.defaultDuration=this.value" />
+          <input type="text" style="width:95px;text-align:center" value="${esc(d.defaultDuration ? formatTimeForInput(d.defaultDuration) : '')}" placeholder="0:30" oninput="_exFormDraft.defaultDuration=this.value" onblur="if(this.value.trim()){const _s=parseSmartTimeInput(this.value);this.value=formatTimeForInput(secToFitNotesTime(_s));_exFormDraft.defaultDuration=this.value;}" />
         </div>
       ` : ''}
       ${(!isSwimOrClimb && !isCooldownEx) ? `
@@ -2306,118 +2322,356 @@ function deleteRoutineById(rtId) {
   });
 }
 
-/* -------------------- Unified AI Text Importer & Exporter (v2.21 — Plain Text Only) -------------------- */
+/* -------------------- Unified AI Text Importer & Exporter (v2.32 — Complete Context + Filtered CSV) -------------------- */
+let _importIncludeCatalog = false;
+
+function _fmtAvgClockMin(minsList) {
+  if (!minsList || !minsList.length) return '';
+  const avg = Math.round(minsList.reduce((a, b) => a + b, 0) / minsList.length);
+  const h = Math.floor(avg / 60) % 24;
+  const m = avg % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+function _formatRoutineItemForAI(it) {
+  const cfg = state.exercises[it.ex] || { name: it.ex, cat: '', type: 'wr' };
+  const ph = PHASE_META[it.phase] ? it.phase : (cfg.defaultPhase || 'main');
+  const phLbl = PHASE_META[ph]?.label || 'Entrenamiento';
+  const sets = Array.isArray(it.sets) ? it.sets : [];
+  const wCnt = sets.filter(s => (s.st || 'E') === 'W').length;
+  const effSets = sets.filter(s => (s.st || 'E') !== 'W');
+  const eCnt = effSets.length || sets.length || 3;
+  const m = getExMetrics(cfg);
+
+  let targetSpec = '';
+  if (m.r) {
+    const repGoal = (cfg.repRange || '').trim();
+    const firstRep = effSets[0]?.r ?? sets[0]?.r ?? 10;
+    targetSpec = `${eCnt}x${repGoal || firstRep}`;
+  } else if (m.t) {
+    const firstT = effSets[0]?.t || effSets[0]?.tL || cfg.defaultDuration || '0:00:30';
+    const tSec = parseTimeToSec(firstT) || 30;
+    const tTok = tSec >= 60 && tSec % 60 === 0 ? `${tSec / 60}m` : (tSec >= 60 ? formatTimeForInput(secToFitNotesTime(tSec)) : `${tSec}s`);
+    targetSpec = `${eCnt}x${tTok}`;
+  } else {
+    targetSpec = `${eCnt}x1`;
+  }
+  const setsTok = wCnt > 0 ? `${wCnt}W + ${targetSpec}` : targetSpec;
+
+  const restSec = it.rest != null ? resolveRestSec(it.rest, 90) : resolveRestSec(cfg.rest, 90);
+  const parts = [`[${phLbl}] ${it.ex}${cfg.cat ? ` (${cfg.cat})` : ''}`, setsTok];
+  if (ph !== 'cooldown' && ph !== 'sport') parts.push(`${restSec}s`);
+  if (it.ss) parts.push(`SS-${it.ss}`);
+  if (cfg.uni) parts.push('izq/der');
+  const bwMode = getExBwMode(cfg);
+  if (bwMode === 'weighted') parts.push('Lastre');
+  else if (bwMode === 'assisted') parts.push('Asistido');
+  if ((cfg.timeGoal || '').trim() && m.t && !m.r) parts.push(`meta: ${cfg.timeGoal.trim()}`);
+  if ((cfg.distGoal || '').trim() && m.d) parts.push(`meta: ${cfg.distGoal.trim()}${getExDistUnit(cfg)}`);
+  if ((cfg.note || '').trim()) parts.push(`nota: ${cfg.note.trim()}`);
+  return '  ' + parts.join(' | ');
+}
+
 function buildCondensedHistoryForAI(months = 3) {
   if (!months || months <= 0) return '';
   const today = todayISO();
   const daysBack = Math.round(months * 30.4);
   const cutoff = addDaysISO(today, -daysBack);
   const dates = Object.keys(state.workouts || {}).filter(d => d >= cutoff && d <= today).sort();
-  if (!dates.length) return `HISTORIAL (${months}M): Sin sesiones registradas en este período.`;
-
   const activeRts = (state.routines || []).filter(r => !r.archived);
+
+  const lines = [
+    `CONTEXTO DE ENTRENAMIENTO (Últimos ${months} ${months===1?'mes':'meses'}: ${formatDateDMY4(cutoff)} a ${formatDateDMY4(today)} · ${dates.length} días con registro):`
+  ];
+
+  // 1. Rutinas activas completas (en formato estructurado)
+  if (activeRts.length) {
+    lines.push('');
+    lines.push('RUTINAS ACTIVAS (estructura completa):');
+    activeRts.forEach(r => {
+      lines.push(`Rutina: ${r.name}`);
+      getOrderedRoutineItems(r.items || []).forEach(it => {
+        lines.push(_formatRoutineItemForAI(it));
+      });
+    });
+  }
+
+  if (!dates.length) {
+    lines.push('');
+    lines.push(`HISTORIAL (${months}M): Sin sesiones registradas en este período.`);
+    return lines.join('\n');
+  }
+
+  // Collect detailed stats across period
   const exHist = {};
-  const skipReasons = {};
+  const dayNotes = [];
+  const rtClockMap = {};
+  const sportClockMap = { Natación: { starts: [], ends: [], dows: new Set() }, Boulder: { starts: [], ends: [], dows: new Set() } };
   let swimSessions = 0, swimMin = 0, swimM = 0, climbSessions = 0, climbMin = 0;
 
   dates.forEach(dt => {
+    const dm = state.dayMeta?.[dt] || {};
+    if ((dm.note || '').trim()) {
+      dayNotes.push({ dt, note: dm.note.trim() });
+    }
+    if (dm.sessionStartTs && dm.sessionEndTs && dm.sessionEndTs > dm.sessionStartTs) {
+      const durMin = Math.round((dm.sessionEndTs - dm.sessionStartTs) / 60000);
+      if (durMin >= 5 && durMin <= 360) {
+        const rtObj = dm.routineId ? state.routines.find(r => r.id === dm.routineId) : null;
+        const rtKey = rtObj ? rtObj.id : '__free__';
+        const rtName = rtObj ? (rtObj.name + (rtObj.archived ? ' (archivada)' : '')) : 'Sesión libre';
+        if (!rtClockMap[rtKey]) rtClockMap[rtKey] = { name: rtName, starts: [], ends: [] };
+        const dS = new Date(dm.sessionStartTs), dE = new Date(dm.sessionEndTs);
+        rtClockMap[rtKey].starts.push(dS.getHours() * 60 + dS.getMinutes());
+        rtClockMap[rtKey].ends.push(dE.getHours() * 60 + dE.getMinutes());
+      }
+    }
+
     const blocks = state.workouts[dt] || [];
+    const dowLbl = DOW_SUN[parseISO(dt).getDay()];
     blocks.forEach(b => {
       const cfg = state.exercises[b.ex] || { name: b.ex, cat: '', type: 'wr' };
       const doneSets = (b.sets || []).filter(s => s.done);
+      const wDoneCnt = doneSets.filter(s => (s.st || 'E') === 'W').length;
       const effDone = doneSets.filter(s => (s.st || 'E') !== 'W');
-      const undoneCnt = (b.sets || []).filter(s => !s.done && (s.st || 'E') !== 'W').length;
-      if (undoneCnt > 0 && b.skipReason && b.skipReason !== 'imprevisto') {
-        const lbl = getSkipReasonMeta(b.skipReason)?.label || b.skipReason;
-        skipReasons[lbl] = (skipReasons[lbl] || 0) + 1;
-      }
+
       if (isSwimmingEx(cfg, b) && doneSets.length) {
         swimSessions++;
         swimMin += getBlockActivityMinutes(b, cfg);
         const du = getExDistUnit(cfg);
         doneSets.forEach(s => { const dv = Number(s.d)||0; swimM += (du==='km'?dv*1000:dv); });
+        sportClockMap.Natación.dows.add(dowLbl);
+        if (b.startTs && b.endTs && b.endTs > b.startTs) {
+          const dS = new Date(b.startTs), dE = new Date(b.endTs);
+          sportClockMap.Natación.starts.push(dS.getHours() * 60 + dS.getMinutes());
+          sportClockMap.Natación.ends.push(dE.getHours() * 60 + dE.getMinutes());
+        }
         return;
       }
       if (isClimbingEx(cfg, b) && doneSets.length) {
         climbSessions++;
         climbMin += getBlockActivityMinutes(b, cfg);
+        sportClockMap.Boulder.dows.add(dowLbl);
+        if (b.startTs && b.endTs && b.endTs > b.startTs) {
+          const dS = new Date(b.startTs), dE = new Date(b.endTs);
+          sportClockMap.Boulder.starts.push(dS.getHours() * 60 + dS.getMinutes());
+          sportClockMap.Boulder.ends.push(dE.getHours() * 60 + dE.getMinutes());
+        }
         return;
       }
       if (!effDone.length || !isEffectiveWorkBlock(b, cfg)) return;
       const top = getBestEffectiveSet(effDone, cfg, dt);
       const brief = top ? formatSetBrief(top, cfg, { date: dt }) : '';
+      const effVals = [];
+      const specialTypes = new Set();
+      const setComments = [];
+      effDone.forEach(s => {
+        if (s.st && s.st !== 'E' && s.st !== 'W') specialTypes.add(s.st);
+        if (s.rir !== '' && s.rir != null) {
+          const sc = getSetEffortScale(s) || (state?.settings?.effortMode || 'RIR');
+          const num = parseFloat(String(s.rir).replace('+', ''));
+          if (!isNaN(num)) effVals.push({ sc, num });
+        }
+        if ((s.com || '').trim()) setComments.push(s.com.trim());
+      });
       if (!exHist[b.ex]) exHist[b.ex] = [];
-      exHist[b.ex].push({ dt, top, brief, cfg });
+      exHist[b.ex].push({
+        dt, top, brief, cfg,
+        effCount: effDone.length,
+        wCount: wDoneCnt,
+        effVals,
+        specialTypes: Array.from(specialTypes),
+        comments: setComments
+      });
     });
   });
 
+  const diag = typeof computeDiagnosticsData === 'function' ? computeDiagnosticsData(months) : null;
   const muscles = getVolumeMuscles();
   const weeksInRange = Math.max(1, daysBack / 7);
   const { done: rangeVol } = computeRangeFractionalVolume(cutoff, today, muscles);
   const end28 = state.dayMeta?.[today]?.sessionEndTs ? today : addDaysISO(today, -1);
   const start28 = addDaysISO(end28, -27);
   const { done: vol28 } = computeRangeFractionalVolume(start28, end28, muscles);
+  const lastBm = (state.bodyMetrics || []).slice(-1)[0];
 
-  const lines = [
-    `RESUMEN DE HISTORIAL (Últimos ${months} ${months===1?'mes':'meses'}: ${formatDateDMY4(cutoff)} a ${formatDateDMY4(today)} · ${dates.length} días activos):`
-  ];
-  if (activeRts.length) {
-    lines.push('• Rutinas activas: ' + activeRts.map(r => `${r.name} (${r.items.map(it=>it.ex).join(', ')})`).join(' | '));
+  // 2. Panorama del período y horarios
+  lines.push('');
+  lines.push('PANORAMA, HÁBITOS Y HORARIOS:');
+  if (diag) {
+    lines.push(`• Sesiones: ${diag.activeSessionDays} · Adherencia efectiva: ${diag.totalDone}/${diag.totalPlanned} (${diag.adhPct}%)`);
+    lines.push(`• Frecuencia D–S: ${diag.dowStats.map(d => `${d.label}:${d.sessions}`).join(' | ')}`);
+    const sc = diag.schedule;
+    if (sc.timedSessionsCount) {
+      lines.push(`• Duración promedio: ${sc.avgMin} min (${sc.timedSessionsCount} ${sc.timedSessionsCount===1?'sesión':'sesiones'} con horario)${sc.densitySetsPerHr ? ` · Densidad ${fmtDec(sc.densitySetsPerHr, 1)} series/h` : ''}`);
+    }
+    if (sc.routineDurations.length) {
+      lines.push('• Por rutina (duración y horario habitual): ' + sc.routineDurations.map(r => {
+        const clk = rtClockMap[r.id];
+        const hSpan = (clk && clk.starts.length) ? ` · ~${_fmtAvgClockMin(clk.starts)}–${_fmtAvgClockMin(clk.ends)}` : '';
+        return `${r.name} ~${r.avgMin} min${hSpan} (${r.count})`;
+      }).join('; '));
+    }
+    if (sc.slots.length) {
+      lines.push('• Por franja horaria: ' + sc.slots.map(s => `${s.label}: ${s.sessions} ${s.sessions===1?'sesión':'sesiones'} (${s.planned?Math.round(s.done/s.planned*100):0}%)`).join(' | '));
+    }
   }
+  if (lastBm) {
+    lines.push(`• Composición corporal (${formatDateDMY4(lastBm.date)}): Peso ${fmtDec(lastBm.weight, 1)} kg${lastBm.mme!=null?` · MME ${fmtDec(lastBm.mme, 1)} kg`:''}${lastBm.fatPct!=null?` · Grasa ${fmtDec(lastBm.fatPct, 1)}%`:''}`);
+  }
+
+  // 3. Volumen semanal + carga cruzada y deportes
+  lines.push('');
+  lines.push('VOLUMEN SEMANAL Y CARGA CRUZADA:');
   lines.push('• Volumen semanal por músculo (promedio período / últimas 4 semanas): ' +
     muscles.map(m => `${m} ${fmtDec(rangeVol[m]/weeksInRange, 1)}/${fmtDec(vol28[m]/4, 1)}`).join(', '));
   if (swimSessions || climbSessions) {
     const aParts = [];
-    if (swimSessions) aParts.push(`Natación ${swimSessions} ${swimSessions===1?'sesión':'sesiones'} (${swimMin} min, ${Math.round(swimM)} m)`);
-    if (climbSessions) aParts.push(`Boulder ${climbSessions} ${climbSessions===1?'sesión':'sesiones'} (${climbMin} min)`);
+    if (swimSessions) {
+      const sm = sportClockMap.Natación;
+      const hSpan = sm.starts.length ? ` · ~${_fmtAvgClockMin(sm.starts)}–${_fmtAvgClockMin(sm.ends)}` : '';
+      const dTxt = sm.dows.size ? ` · ${Array.from(sm.dows).join('/')}` : '';
+      aParts.push(`Natación ${swimSessions} ${swimSessions===1?'sesión':'sesiones'} (${swimMin} min, ${Math.round(swimM)} m${dTxt}${hSpan})`);
+    }
+    if (climbSessions) {
+      const bm = sportClockMap.Boulder;
+      const hSpan = bm.starts.length ? ` · ~${_fmtAvgClockMin(bm.starts)}–${_fmtAvgClockMin(bm.ends)}` : '';
+      const dTxt = bm.dows.size ? ` · ${Array.from(bm.dows).join('/')}` : '';
+      aParts.push(`Boulder ${climbSessions} ${climbSessions===1?'sesión':'sesiones'} (${climbMin} min${dTxt}${hSpan})`);
+    }
     lines.push('• Actividades: ' + aParts.join(' | '));
   }
-  const skipEntries = Object.entries(skipReasons).sort((a, b) => b[1] - a[1]);
-  if (skipEntries.length) {
-    lines.push('• Motivos de pendientes frecuentes: ' + skipEntries.map(([k, n]) => `${k}×${n}`).join(', '));
+  if (diag?.cross) {
+    const c = diag.cross;
+    lines.push(`• Carga cruzada últimos 7 días: tirón/agarre ${c.pullGripSets} series${c.baseline.calibrated?` (prom ${fmtDec(c.baseline.avgPullGripSets,1)})`:''} + boulder ${c.climbMin} min${c.baseline.calibrated?` (prom ${fmtDec(c.baseline.avgClimbMin)})`:''} | empuje/hombros ${c.pushShoulderSets} series${c.baseline.calibrated?` (prom ${fmtDec(c.baseline.avgPushShoulderSets,1)})`:''} + natación ${c.swimMin} min${c.baseline.calibrated?` (prom ${fmtDec(c.baseline.avgSwimMin)})`:''} (${c.swimM} m)`);
   }
-  const diagForAi = typeof computeDiagnosticsData === 'function' ? computeDiagnosticsData(months) : null;
-  if (diagForAi?.rescheduledFrequent?.length) {
-    lines.push('• Ejercicios pasados de día (Pendientes): ' + diagForAi.rescheduledFrequent.map(x => `${x.ex} (${x.count} veces${x.topDow ? ` · desde ${x.topDow}` : ''} · ${x.pct}% cumplido después)`).join('; '));
+
+  // 4. Alertas de progresión
+  if (diag && (diag.readyUp.length || diag.stagnant.length || diag.asymmetries.length)) {
+    lines.push('');
+    lines.push('ALERTAS DE PROGRESIÓN:');
+    if (diag.readyUp.length) lines.push('• Listos para subir carga: ' + diag.readyUp.map(x => `${x.ex} (${x.lastBrief} · ${x.effTxt})`).join('; '));
+    if (diag.stagnant.length) lines.push('• Estancados (≥3 sesiones): ' + diag.stagnant.map(x => `${x.ex} (${x.lastBrief})`).join('; '));
+    if (diag.asymmetries.length) lines.push('• Asimetrías izq / der: ' + diag.asymmetries.map(x => `${x.ex} izq ${x.avgL} vs der ${x.avgR} (−${x.pct}% ${x.weak})`).join('; '));
   }
+
+  // 5. Incompletos, omitidos, pasados de día e imprevistos
+  if (diag && (diag.skippedRanking.length || diag.rescheduledFrequent?.length || diag.imprevisto.blocks)) {
+    lines.push('');
+    lines.push('INCOMPLETOS, OMITIDOS Y PENDIENTES:');
+    if (diag.skippedRanking.length) {
+      lines.push('• Ejercicios incompletos/omitidos (sin imprevistos): ' + diag.skippedRanking.map(x => `${x.ex} (${x.skipped} pendientes · ${x.pct}% · máx ${x.topDow}${x.reasonTxt?' · '+x.reasonTxt:''})`).join('; '));
+    }
+    if (diag.rescheduledFrequent?.length) {
+      lines.push('• Ejercicios pasados de día (Pendientes): ' + diag.rescheduledFrequent.map(x => `${x.ex} (${x.count} veces${x.topDow ? ` · desde ${x.topDow}` : ''} · ${x.pct}% cumplido después)`).join('; '));
+    }
+    if (diag.imprevisto.blocks) {
+      lines.push(`• Interrupciones por imprevisto (aparte): ${diag.imprevisto.days} día(s), ${diag.imprevisto.blocks} ${diag.imprevisto.blocks===1?'ejercicio':'ejercicios'} (${diag.imprevisto.sets} series)`);
+    }
+  }
+
+  // 6. Progresión por ejercicio (enriquecida)
   const exEntries = Object.entries(exHist).sort((a, b) => b[1].length - a[1].length);
   if (exEntries.length) {
-    lines.push('• Progresión por ejercicio (sesiones · inicio → mejor → últimas 2):');
+    lines.push('');
+    lines.push('PROGRESIÓN POR EJERCICIO (sesiones · series · inicio → máximo → últimas 2):');
     exEntries.forEach(([exName, list]) => {
+      const cfg = state.exercises[exName] || list[0].cfg || {};
       const first = list[0];
       let best = list[0];
       list.forEach(item => {
         if (item.top && best.top && compareEffectiveSets(item.top, best.top, item.cfg, item.dt, best.dt) > 0) best = item;
       });
       const rec = list.slice(-2).map(x => `${formatDateDM(x.dt)} ${x.brief}`).join(' ; ');
-      lines.push(`  - ${exName} (${list.length} ${list.length===1?'sesión':'sesiones'}): inicio ${first.brief} | máximo ${best.brief} | últimas: ${rec}`);
+
+      const recentList = list.slice(-4);
+      const eCounts = recentList.map(x => x.effCount);
+      const minE = Math.min(...eCounts), maxE = Math.max(...eCounts);
+      const eTxt = minE === maxE ? `${minE}s` : `${minE}–${maxE}s`;
+      const wSessions = recentList.filter(x => x.wCount > 0);
+      const wAvg = wSessions.length ? Math.round(wSessions.reduce((a, x) => a + x.wCount, 0) / wSessions.length) : 0;
+      const setsSummary = wAvg > 0 ? `${eTxt} + ${wAvg}W` : eTxt;
+
+      const recEff = recentList.flatMap(x => x.effVals);
+      let effAvgTxt = '';
+      if (recEff.length) {
+        const lastScale = recEff[recEff.length - 1].sc;
+        const sameScale = recEff.filter(x => x.sc === lastScale);
+        if (sameScale.length) {
+          const avg = sameScale.reduce((a, x) => a + x.num, 0) / sameScale.length;
+          effAvgTxt = ` | ${lastScale} prom ${fmtDec(avg, 1)}`;
+        }
+      }
+
+      const spSet = new Set(list.flatMap(x => x.specialTypes));
+      const spTxt = spSet.size ? ` | tipos: ${Array.from(spSet).join(',')}` : '';
+
+      const notesBits = [];
+      if ((cfg.note || '').trim()) notesBits.push(`ajuste: ${cfg.note.trim()}`);
+      const seenCom = new Set();
+      const uniqComs = [];
+      for (let i = list.length - 1; i >= 0 && uniqComs.length < 3; i--) {
+        for (let j = list[i].comments.length - 1; j >= 0 && uniqComs.length < 3; j--) {
+          const c = list[i].comments[j];
+          const key = c.toLowerCase();
+          if (!seenCom.has(key)) {
+            seenCom.add(key);
+            uniqComs.push(c);
+          }
+        }
+      }
+      if (uniqComs.length) notesBits.push(`notas: ${uniqComs.join(' / ')}`);
+      const noteSuffix = notesBits.length ? ` | ${notesBits.join(' · ')}` : '';
+
+      lines.push(`  - ${exName} (${list.length} ${list.length===1?'sesión':'sesiones'}, ${setsSummary}): inicio ${first.brief} | máximo ${best.brief} | últimas: ${rec}${effAvgTxt}${spTxt}${noteSuffix}`);
     });
   }
+
+  // 7. Notas del día recientes
+  if (dayNotes.length) {
+    lines.push('');
+    lines.push('NOTAS DEL DÍA RECIENTES:');
+    dayNotes.slice(-12).forEach(x => {
+      lines.push(`  - ${formatDateDM(x.dt)}: ${x.note}`);
+    });
+  }
+
   return lines.join('\n');
 }
 
-function buildGeminiUnifiedPrompt(months = _importHistMonths) {
+function buildGeminiUnifiedPrompt(months = _importHistMonths, includeCatalog = (months === 0 ? true : _importIncludeCatalog)) {
   const cats = getCategoryNames();
   const muscles = getVolumeMuscles();
-  const byCat = {};
-  cats.forEach(c => { byCat[c] = []; });
-  Object.values(state.exercises).sort((a, b) => a.name.localeCompare(b.name)).forEach(e => {
-    const k = e.cat || 'Otros';
-    if (!byCat[k]) byCat[k] = [];
-    byCat[k].push(e.name);
-  });
-  const catalogLines = Object.entries(byCat)
-    .filter(([, arr]) => arr.length > 0)
-    .map(([c, arr]) => `  ${c}: ${arr.join(', ')}`);
+  const showCatalog = months === 0 || !!includeCatalog;
+  let catalogSection = [];
+  if (showCatalog) {
+    const byCat = {};
+    cats.forEach(c => { byCat[c] = []; });
+    Object.values(state.exercises).sort((a, b) => a.name.localeCompare(b.name)).forEach(e => {
+      const k = e.cat || 'Otros';
+      if (!byCat[k]) byCat[k] = [];
+      byCat[k].push(e.name);
+    });
+    const catalogLines = Object.entries(byCat)
+      .filter(([, arr]) => arr.length > 0)
+      .map(([c, arr]) => `  ${c}: ${arr.join(', ')}`);
+    catalogSection = [
+      `MI CATÁLOGO ACTUAL (${Object.keys(state.exercises).length} ejercicios):`,
+      ...catalogLines
+    ];
+  }
 
   const histBlock = months > 0 ? ('\n\n' + buildCondensedHistoryForAI(months)) : '';
+  const nameRefRule = showCatalog
+    ? '- Si un ejercicio ya existe en mi catálogo o historial de abajo, usá SU NOMBRE EXACTO para no partir mi historial.'
+    : '- Si un ejercicio ya existe en mis rutinas activas o mi historial de abajo, usá SU NOMBRE EXACTO para no partir mi historial.';
 
   return [
     'Necesito que redactes rutinas y/o ejercicios nuevos en el formato exacto de texto plano importable por FitNotes+.',
     '',
-    'REGLAS SOBRE MI CATÁLOGO:',
-    '- Si un ejercicio ya existe en mi catálogo de abajo, usá SU NOMBRE EXACTO para no partir mi historial.',
-    '- NO te limites a usar solo los ejercicios que ya tengo: si considerás que conviene sumar un ejercicio nuevo o reemplazo que no figura en mi catálogo, agregalo libremente especificando su categoría principal y, si corresponde, sus músculos secundarios (sec:) y métricas.',
+    'REGLAS SOBRE MIS EJERCICIOS:',
+    nameRefRule,
+    '- NO te limites a usar solo los ejercicios que ya tengo: si considerás que conviene sumar un ejercicio nuevo o reemplazo que no figura abajo, agregalo libremente en el bloque Ejercicios: especificando su categoría principal y, si corresponde, sus músculos secundarios (sec:) y métricas.',
     '',
     'FORMATO OBLIGATORIO (un único bloque de texto plano):',
     '1. Para crear o definir ejercicios nuevos (sueltos o con especificación completa antes de una rutina), usá el encabezado:',
@@ -2427,26 +2681,24 @@ function buildGeminiUnifiedPrompt(months = _importHistMonths) {
     '   Rutina: Nombre del día',
     '   [Sección] Nombre (Categoría) | SeriesxReps o SeriesxTiempo | Descanso | Opcionales',
     '   (Podés incluir ambos bloques juntos: primero Ejercicios: para los nuevos y luego Rutina: para los días, o solo Ejercicios:, o solo Rutina:).',
-    '3. Secciones válidas: [Calor], [Sesión], [Extras], [Cardio], [Elongación], [Otras].',
+    '3. Secciones válidas: [Entrada en calor], [Entrenamiento], [Extras], [Cardio], [Elongación], [Otras actividades].',
     `4. Categorías válidas en mi app: ${cats.join(', ')}.`,
     `5. Músculos válidos para sec: (0,5 serie c/u, solo en ejercicios de grupos musculares): ${muscles.join(', ')}.`,
     '6. Métricas válidas (solo en Ejercicios: o ejercicios nuevos): Peso, Reps, Tiempo, Distancia, Pendiente, Velocidad, Grado, Estilo. Opcional: unidad: m o km, vel: km/h, esc/min, nivel o rpm, dur: 45s.',
-    '7. Series y reps/tiempo en Rutina: usá "4x8", "3x8-12", "3x45s" o "2x1m". Descanso: "120s", "90s", "1m30s", "0s".',
+    '7. Series y reps/tiempo en Rutina: usá "4x8", "3x8-12", "3x45s" o "2x1m". Si lleva aproximación, anteponé "2W + " (ej. "2W + 4x8-10"). Descanso: "120s", "90s", "1m30s", "0s".',
     '8. Superseries en Rutina: líneas consecutivas con "| SS-A", "| SS-B", ... hasta SS-H.',
     '9. Otros opcionales separados por "|": izq/der (unilateral), Lastre, Asistido, nota: ajuste breve.',
     '',
     'EJEMPLO (podés responder solo con Ejercicios:, solo con Rutina:, o ambos):',
     'Ejercicios:',
-    '[Sesión] Face Pull en Polea (Espalda) | sec: Hombros | métricas: Peso, Reps | meta: 12-15 | 75s | nota: polea alta',
+    '[Entrenamiento] Face Pull en Polea (Espalda) | sec: Hombros | métricas: Peso, Reps | meta: 12-15 | 75s | nota: polea alta',
     '',
     'Rutina: Día 1 · Empuje + Tirón',
-    '[Calor] Movilidad Articular (Movilidad) | 2x10 | 30s',
-    '[Sesión] Dominadas (Espalda) | 4x6-8 | 150s | SS-A | Lastre',
-    '[Sesión] Press Inclinado con Mancuernas (Pecho) | 4x8-10 | 120s | SS-A',
-    '[Sesión] Face Pull en Polea (Espalda) | 3x12-15 | 75s',
-    '',
-    `MI CATÁLOGO ACTUAL (${Object.keys(state.exercises).length} ejercicios):`,
-    ...catalogLines,
+    '[Entrada en calor] Movilidad Articular (Movilidad) | 2x10 | 30s',
+    '[Entrenamiento] Dominadas (Espalda) | 1W + 4x6-8 | 150s | SS-A | Lastre',
+    '[Entrenamiento] Press Inclinado con Mancuernas (Pecho) | 1W + 4x8-10 | 120s | SS-A',
+    '[Entrenamiento] Face Pull en Polea (Espalda) | 3x12-15 | 75s',
+    ...(catalogSection.length ? ['', ...catalogSection] : []),
     histBlock,
     '',
     'IMPORTANTE: Devolveme ÚNICAMENTE el bloque de texto plano listo para copiar y pegar (NO generes archivos descargables ni agregues texto introductorio ni explicaciones).'
@@ -2459,10 +2711,17 @@ function setImportHistMonths(m) {
   openImportRoutineModal(curText);
 }
 
+function toggleImportIncludeCatalog(checked) {
+  _importIncludeCatalog = !!checked;
+  const curText = document.getElementById('rtImportBox')?.value || '';
+  openImportRoutineModal(curText);
+}
+
 function copyGeminiRoutinePrompt() {
-  const txt = buildGeminiUnifiedPrompt(_importHistMonths);
+  const incCat = _importHistMonths === 0 ? true : _importIncludeCatalog;
+  const txt = buildGeminiUnifiedPrompt(_importHistMonths, incCat);
   const lbl = _importHistMonths > 0
-    ? `Prompt + catálogo + historial (${_importHistMonths}M) copiado ✓`
+    ? `Contexto para IA (${_importHistMonths}M${incCat ? ' + catálogo' : ''}) copiado ✓`
     : 'Prompt + catálogo copiado ✓';
   copyTextToClipboard(txt, lbl, 'Prompt para la IA');
 }
@@ -2492,8 +2751,9 @@ function openImportRoutineModal(prefillText = '') {
     [3, '3M'],
     [6, '6M']
   ];
+  const exCount = Object.keys(state.exercises || {}).length;
   const copyBtnLbl = _importHistMonths > 0
-    ? `Copiar para la IA (catálogo + ${_importHistMonths}M)`
+    ? `Copiar para la IA (${_importHistMonths}M${_importIncludeCatalog ? ' + catálogo' : ''})`
     : 'Copiar para la IA (solo catálogo)';
 
   openModal('Importar con IA', `
@@ -2502,9 +2762,20 @@ function openImportRoutineModal(prefillText = '') {
       <div class="range-bar" style="margin-bottom:8px">
         ${opts.map(([m, lbl]) => `<button class="range-btn ${_importHistMonths===m?'active':''}" onclick="setImportHistMonths(${m})">${lbl}</button>`).join('')}
       </div>
+      ${_importHistMonths > 0 ? `
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-bottom:8px;cursor:pointer">
+          <input type="checkbox" ${_importIncludeCatalog ? 'checked' : ''} onchange="toggleImportIncludeCatalog(this.checked)" />
+          <span>Incluir catálogo completo (${exCount} ejercicios)</span>
+        </label>
+      ` : ''}
       <button class="chip-btn blue" style="width:100%;justify-content:center;padding:9px" onclick="copyGeminiRoutinePrompt()">
         ${copyBtnLbl}
       </button>
+      ${_importHistMonths > 0 ? `
+        <button class="chip-btn" style="width:100%;justify-content:center;padding:8px;margin-top:6px" onclick="exportCSV(false, ${_importHistMonths})">
+          Exportar CSV (${_importHistMonths}M)
+        </button>
+      ` : ''}
     </div>
 
     <div class="imp-step-box" style="margin-bottom:0">
@@ -2514,7 +2785,7 @@ function openImportRoutineModal(prefillText = '') {
       </div>
       <textarea id="rtImportBox" rows="7" style="width:100%;font-size:11.5px;font-family:monospace"
         oninput="debounceFn('rtImpPrev', updateRoutineImportPreview, 200)"
-        placeholder="Ejercicios:&#10;[Sesión] Face Pull (Espalda) | sec: Hombros | métricas: Peso, Reps | 75s&#10;&#10;Rutina: Día 1 · Empuje&#10;[Sesión] Press Plano (Pecho) | 4x6-8 | 150s">${esc(prefillText)}</textarea>
+        placeholder="Ejercicios:&#10;[Entrenamiento] Face Pull (Espalda) | sec: Hombros | métricas: Peso, Reps | 75s&#10;&#10;Rutina: Día 1 · Empuje&#10;[Entrenamiento] Press Plano (Pecho) | 1W + 4x6-8 | 150s">${esc(prefillText)}</textarea>
       <div id="rtImportPreview" class="rt-import-preview" style="display:none"></div>
     </div>
 
@@ -2688,13 +2959,20 @@ function parseRoutineImportText(rawText) {
     if (!exRaw) return;
 
     let hasSetsSpec = false;
-    let count = 3, reps = 10, repRange = '', restSec = 90, ss = null, timeStr = null, note = '';
+    let warmupCount = 0, count = 3, reps = 10, repRange = '', restSec = 90, ss = null, timeStr = null, note = '';
     let isUni = false, bwMode = 'none';
     let secList = [], explicitMetrics = null, dUnit = 'm', spdUnit = 'km/h', defaultDuration = '';
 
     parts.slice(1).forEach(p => {
-      const srClockM = p.match(/^(\d+)\s*[x×]\s*(\d+):(\d{2})$/i);
-      const srM = p.match(/^(\d+)\s*[x×]\s*(\d+(?:\s*[-–]\s*\d+)?)\s*(s|seg|m|min)?$/i);
+      let pEff = p;
+      const wPrefixM = pEff.match(/^(\d+)\s*W\s*\+\s*(.+)$/i);
+      if (wPrefixM) {
+        warmupCount = Math.min(6, Math.max(0, parseInt(wPrefixM[1], 10) || 0));
+        pEff = wPrefixM[2].trim();
+      }
+      const wOnlyM = !wPrefixM ? pEff.match(/^(\d+)\s*W$/i) : null;
+      const srClockM = pEff.match(/^(\d+)\s*[x×]\s*(\d+):(\d{2})$/i);
+      const srM = pEff.match(/^(\d+)\s*[x×]\s*(\d+(?:\s*[-–]\s*\d+)?)\s*(s|seg|m|min)?$/i);
       const ssM = p.match(/^SS[-\s]?([A-H])$/i);
       const restMinSecM = p.match(/^(?:desc(?:anso)?\s*:?\s*)?(\d+)\s*m(?:in)?\s*(\d+)\s*s(?:eg)?$/i);
       const restM = p.match(/^(?:desc(?:anso)?\s*:?\s*)?(\d+)\s*(s|seg|m|min)$/i);
@@ -2707,7 +2985,9 @@ function parseRoutineImportText(rawText) {
       const spdUnitM = p.match(/^(?:vel(?:ocidad)?|unidad_?vel)\s*[:=]\s*(km\/h|esc\/min|nivel|rpm)$/i);
       const pLow = p.toLowerCase();
 
-      if (srClockM) {
+      if (wOnlyM) {
+        warmupCount = Math.min(6, Math.max(0, parseInt(wOnlyM[1], 10) || 0));
+      } else if (srClockM) {
         hasSetsSpec = true;
         count = parseInt(srClockM[1], 10) || 3;
         const totSec = (parseInt(srClockM[2], 10) || 0) * 60 + (parseInt(srClockM[3], 10) || 0);
@@ -2803,16 +3083,20 @@ function parseRoutineImportText(rawText) {
     const finalName = matchedName || exRaw;
     const exKnown = state.exercises[finalName] || newExMap[finalName];
     const useUni = exKnown ? !!exKnown.uni : isUni;
-    const sets = Array.from({ length: count }, () => ({
-      w: timeStr ? null : 0,
-      r: reps,
-      rL: (useUni && reps != null) ? reps : null,
-      rR: (useUni && reps != null) ? reps : null,
+    const mkSet = (stCode) => ({
+      w: timeStr ? null : (stCode === 'W' ? null : 0),
+      r: stCode === 'W' ? null : reps,
+      rL: (stCode !== 'W' && useUni && reps != null) ? reps : null,
+      rR: (stCode !== 'W' && useUni && reps != null) ? reps : null,
       t: timeStr,
       tL: (useUni && timeStr) ? timeStr : null,
       tR: (useUni && timeStr) ? timeStr : null,
-      d: null, st: 'E', com: ''
-    }));
+      d: null, st: stCode, com: ''
+    });
+    const sets = [
+      ...Array.from({ length: warmupCount }, () => mkSet('W')),
+      ...Array.from({ length: count }, () => mkSet('E'))
+    ];
     curRt.items.push({ ex: finalName, phase, rest: restSec, ss, sets });
   });
 

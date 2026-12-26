@@ -1,8 +1,17 @@
-/* FitNotes+ v2.31.0 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
+/* FitNotes+ v2.32.0 — timers.js (OLED Training Mode, Hands-Free, Rest, Session & Sport Turns) */
 /* -------------------- Wake Lock & Continuous OLED Sleep Mode (v2.10) -------------------- */
-let oledActiveSet = null; // { bIdx, sIdx, startTs } while performing a set without exiting OLED Sleep
+let oledActiveSet = null; // { bIdx, sIdx, startTs, date } while performing a set without exiting Modo enfoque
 let oledPreferBlockIdx = null;
+let oledInactiveStartTs = null; // timestamp when Modo inactivo started (carries over elapsed rest)
+let oledPendingPhaseSeq = null; // { pKey, queue, date } when cooldown timer opens in standby
 let oledLoopId = null;
+
+function clearOledTransientState() {
+  oledActiveSet = null;
+  oledPreferBlockIdx = null;
+  oledInactiveStartTs = null;
+  oledPendingPhaseSeq = null;
+}
 
 function isEffectiveDarkTheme() {
   const t = document.documentElement.dataset.theme;
@@ -315,10 +324,23 @@ function buildHandsFreeQueue(dt, startBIdx, startSIdx, restrictPhase = null) {
 function enterOledSleep() {
   const el = document.getElementById('oledSleep');
   const wasActive = el.classList.contains('active');
+  if (timer.mode === 'idle' && !oledActiveSet && !oledPendingPhaseSeq && !oledInactiveStartTs) {
+    oledInactiveStartTs = Date.now();
+  }
   el.classList.add('active');
   if (!wasActive && typeof _pushOverlayHistory === 'function') _pushOverlayHistory('oled');
   acquireOledWakeLock();
   if (!oledLoopId) oledLoopId = setInterval(updateOledSleepDisplay, 250);
+  updateOledSleepDisplay();
+}
+
+function enterOledInactiveMode() {
+  const nowTs = timer.paused ? timer.pausedAt : Date.now();
+  const carryMs = timer.mode === 'rest' ? Math.max(0, nowTs - timer.startTs) : 0;
+  if (timer.blockIdx != null) oledPreferBlockIdx = timer.blockIdx;
+  oledPendingPhaseSeq = null;
+  oledInactiveStartTs = Date.now() - carryMs;
+  if (timer.mode !== 'idle') stopTimer();
   updateOledSleepDisplay();
 }
 
@@ -328,6 +350,8 @@ function wakeFromOledSleep(opts = {}) {
   if (el) el.classList.remove('active');
   oledActiveSet = null;
   oledPreferBlockIdx = null;
+  oledInactiveStartTs = null;
+  oledPendingPhaseSeq = null;
   if (oledLoopId) { clearInterval(oledLoopId); oledLoopId = null; }
   if (!timer.seqActive) releaseOledWakeLock();
   if (wasActive && !opts?.fromPop && typeof _popOverlayHistoryQuiet === 'function') _popOverlayHistoryQuiet();
@@ -398,6 +422,16 @@ function stepHandsFreePhase(dir) {
 
 function onOledSleepActionBtn() {
   unlockAudioCtx();
+  if (oledPendingPhaseSeq) {
+    const pending = oledPendingPhaseSeq;
+    oledPendingPhaseSeq = null;
+    oledInactiveStartTs = null;
+    if (pending.date === currentDate) {
+      startPhaseHandsFreeSequence(pending.pKey, true, { standby: false });
+    }
+    updateOledSleepDisplay();
+    return;
+  }
   if (timer.mode === 'prep' || timer.mode === 'switch_side' || timer.mode === 'seq_gap') {
     skipExercisePrep();
     updateOledSleepDisplay();
@@ -411,28 +445,34 @@ function onOledSleepActionBtn() {
   }
 
   if (oledActiveSet) {
-    const { bIdx, sIdx } = oledActiveSet;
-    oledActiveSet = null;
-    const dayBlocks = state.workouts[currentDate] || [];
-    const blk = dayBlocks[bIdx];
-    const nextInRnd = getNextInSameSupersetRound(dayBlocks, bIdx, sIdx);
-    oledPreferBlockIdx = bIdx;
-    if (blk && blk.sets[sIdx] && !blk.sets[sIdx].done) {
-      toggleSetDone(bIdx, sIdx, { fromOled: true });
-    }
-    if (nextInRnd && !nextInRnd.set.done) {
-      if (isTimedExercise(nextInRnd.cfg, nextInRnd.block)) {
-        startExerciseTimer(nextInRnd.bIdx, { sIdx: nextInRnd.sIdx, date: currentDate, openTrainingMode: true });
-      } else {
-        oledActiveSet = { bIdx: nextInRnd.bIdx, sIdx: nextInRnd.sIdx, startTs: Date.now() };
-        vibrate([60]);
+    if (oledActiveSet.date && oledActiveSet.date !== currentDate) {
+      oledActiveSet = null;
+    } else {
+      const { bIdx, sIdx } = oledActiveSet;
+      oledActiveSet = null;
+      oledInactiveStartTs = null;
+      const dayBlocks = state.workouts[currentDate] || [];
+      const blk = dayBlocks[bIdx];
+      const nextInRnd = getNextInSameSupersetRound(dayBlocks, bIdx, sIdx);
+      oledPreferBlockIdx = bIdx;
+      if (blk && blk.sets[sIdx] && !blk.sets[sIdx].done) {
+        toggleSetDone(bIdx, sIdx, { fromOled: true });
       }
+      if (nextInRnd && !nextInRnd.set.done) {
+        if (isTimedExercise(nextInRnd.cfg, nextInRnd.block)) {
+          startExerciseTimer(nextInRnd.bIdx, { sIdx: nextInRnd.sIdx, date: currentDate, openTrainingMode: true });
+        } else {
+          oledActiveSet = { bIdx: nextInRnd.bIdx, sIdx: nextInRnd.sIdx, startTs: Date.now(), date: currentDate };
+          vibrate([60]);
+        }
+      }
+      updateOledSleepDisplay();
+      return;
     }
-    updateOledSleepDisplay();
-    return;
   }
 
   const preferBIdx = timer.blockIdx ?? oledPreferBlockIdx;
+  oledInactiveStartTs = null;
   if (timer.mode === 'rest') stopTimer();
   const next = getNextPendingSetForOled(preferBIdx);
   if (!next) {
@@ -443,14 +483,14 @@ function onOledSleepActionBtn() {
   oledPreferBlockIdx = next.bIdx;
   if (isTimedExercise(next.cfg, next.block)) {
     if (getBlockPhase(next.block) === 'cooldown') {
-      startPhaseHandsFreeSequence('cooldown', true);
+      startPhaseHandsFreeSequence('cooldown', true, { standby: false });
     } else {
       startExerciseTimer(next.bIdx, { sIdx: next.sIdx, date: currentDate, openTrainingMode: true });
     }
     updateOledSleepDisplay();
     return;
   }
-  oledActiveSet = { bIdx: next.bIdx, sIdx: next.sIdx, startTs: Date.now() };
+  oledActiveSet = { bIdx: next.bIdx, sIdx: next.sIdx, startTs: Date.now(), date: currentDate };
   vibrate([60]);
   updateOledSleepDisplay();
 }
@@ -498,13 +538,16 @@ function updateOledSleepDisplay() {
   const timeAdj = document.getElementById('sleepTimeAdj');
   const hfCtrls = document.getElementById('sleepHfControls');
   const hfPauseBtn = document.getElementById('sleepHfPauseBtn');
-  el.classList.remove('overtime', 'active-set', 'oled-rest', 'handsfree', 'hf-prep', 'hf-work', 'hf-rest', 'hf-switch', 'hf-paused');
+  const inactiveBtn = document.getElementById('sleepInactiveBtn');
+  el.classList.remove('overtime', 'active-set', 'oled-rest', 'oled-inactive', 'oled-standby', 'handsfree', 'hf-prep', 'hf-work', 'hf-rest', 'hf-switch', 'hf-paused');
   if (progWrap) progWrap.classList.remove('open');
   if (timeAdj) timeAdj.classList.remove('open');
   if (hfCtrls) hfCtrls.classList.remove('open');
+  if (inactiveBtn) inactiveBtn.style.display = 'none';
 
   if (oledActiveSet) {
-    const blk = (state.workouts[currentDate] || [])[oledActiveSet.bIdx];
+    const sameDay = !oledActiveSet.date || oledActiveSet.date === currentDate;
+    const blk = sameDay ? (state.workouts[currentDate] || [])[oledActiveSet.bIdx] : null;
     const setObj = blk?.sets?.[oledActiveSet.sIdx];
     if (!blk || !setObj || setObj.done) {
       oledActiveSet = null;
@@ -616,6 +659,42 @@ function updateOledSleepDisplay() {
     return;
   }
 
+  if (oledPendingPhaseSeq && timer.mode === 'idle') {
+    if (oledPendingPhaseSeq.date !== currentDate) {
+      oledPendingPhaseSeq = null;
+    } else {
+      const q = oledPendingPhaseSeq.queue || [];
+      const first = q[0];
+      const fBlk = first ? (state.workouts[currentDate] || [])[first.bIdx] : null;
+      const fSet = fBlk?.sets?.[first.sIdx];
+      if (!fBlk || !fSet || fSet.done) {
+        oledPendingPhaseSeq = null;
+      } else {
+        clearEditRow();
+        const fCfg = state.exercises[fBlk.ex] || {};
+        const durSec = fCfg.uni
+          ? Math.max(3, parseTimeToSec(fSet.tL || fSet.tR || fSet.t) || 30)
+          : Math.max(3, parseTimeToSec(fSet.t) || 30);
+        const phLabel = PHASE_META[oledPendingPhaseSeq.pKey]?.label || 'Temporizador';
+        el.classList.add('oled-standby');
+        clk.textContent = formatSec(durSec);
+        st.textContent = `${phLabel} · Listo para iniciar`;
+        const ctxNote = buildOledContextNote(fBlk, fSet, fCfg);
+        const briefCore = formatSetBrief(fSet, fCfg, { hideEffort: true });
+        nxt.innerHTML = `<div class="sleep-ex-line">${esc(`Primero: ${fBlk.ex}`)}</div><div class="sleep-set-line">${esc(`${briefCore} · ${q.length} ${q.length === 1 ? 'serie' : 'series'}`)}</div>${ctxNote ? `<div class="sleep-ctx-note">${esc(ctxNote)}</div>` : ''}`;
+        if (btn) {
+          btn.style.display = 'inline-flex';
+          btn.className = 'sleep-btn';
+          if (btn.dataset.state !== 'start_standby') {
+            btn.dataset.state = 'start_standby';
+            btn.innerHTML = `${svgIcon('play', 14, 'current')}<span>Iniciar</span>`;
+          }
+        }
+        return;
+      }
+    }
+  }
+
   if (timer.mode === 'rest') {
     const elapsed = Math.max(0, (nowTs - timer.startTs) / 1000);
     const rem = timer.targetSec - elapsed;
@@ -624,6 +703,7 @@ function updateOledSleepDisplay() {
       if (progFill) progFill.style.width = Math.min(100, (elapsed / timer.targetSec) * 100) + '%';
     }
     if (timeAdj) timeAdj.classList.add('open');
+    if (inactiveBtn) inactiveBtn.style.display = 'inline-flex';
     if (rem <= 0) {
       el.classList.add('overtime');
       clk.textContent = '+' + formatSec(Math.abs(rem));
@@ -634,9 +714,11 @@ function updateOledSleepDisplay() {
       st.textContent = timer.isWarmupRest ? 'Descanso (½)' : 'Descanso';
     }
   } else {
-    const now = new Date();
-    clk.textContent = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-    st.textContent = 'Modo entrenamiento';
+    if (!oledInactiveStartTs) oledInactiveStartTs = Date.now();
+    const idleElapsed = Math.max(0, (Date.now() - oledInactiveStartTs) / 1000);
+    el.classList.add('oled-inactive');
+    clk.textContent = formatElapsedClock(idleElapsed);
+    st.textContent = 'Modo inactivo';
   }
 
   if (nextInfo) {
@@ -715,6 +797,8 @@ function vibrate(pattern) {
 function startRestTimer(sec, exName, blockIdx = null, isWarmupRest = false) {
   const target = resolveRestSec(sec, resolveRestSec(state.settings.defaultRestSec, 90));
   if (target <= 0) return;
+  oledInactiveStartTs = null;
+  oledPendingPhaseSeq = null;
   unlockAudioCtx();
   timer.mode = 'rest';
   timer.startTs = Date.now();
@@ -760,12 +844,22 @@ function startHandsFreeSequence(startBIdx, opts = {}) {
   showToast(`Temporizador iniciado (${queue.length} ${queue.length === 1 ? 'serie' : 'series'})`);
 }
 
-function startPhaseHandsFreeSequence(pKey, openTrainingMode = true) {
+function startPhaseHandsFreeSequence(pKey, openTrainingMode = true, opts = {}) {
   const queue = buildHandsFreeQueue(currentDate, null, null, pKey);
   if (!queue.length) {
     showToast(`No hay series con temporizador pendientes en ${PHASE_META[pKey]?.label || pKey}`);
     return;
   }
+  if (opts.standby) {
+    if (timer.mode !== 'idle') stopTimer();
+    oledActiveSet = null;
+    oledInactiveStartTs = null;
+    oledPendingPhaseSeq = { pKey, queue, date: currentDate };
+    enterOledSleep();
+    return;
+  }
+  oledPendingPhaseSeq = null;
+  oledInactiveStartTs = null;
   unlockAudioCtx();
   acquireOledWakeLock();
   timer.seqActive = true;
@@ -780,6 +874,8 @@ function startExerciseTimer(bIdx, opts = {}) {
   const blocks = state.workouts[dt] || [];
   const block = blocks[bIdx];
   if (!block) return;
+  oledInactiveStartTs = null;
+  oledPendingPhaseSeq = null;
   const cfg = state.exercises[block.ex] || {};
   unlockAudioCtx();
   let sIdx = (opts.sIdx != null) ? opts.sIdx : block.sets.findIndex(s => !s.done);
@@ -953,6 +1049,11 @@ function finishTimedExerciseSet() {
         recalculateExercisePRs(blk.ex);
       }
       if (blk.sets.every(x => x.done)) { blk._expanded = false; delete blk.skipReason; }
+      const ssMetaFin = getDaySupersetMeta(dayBlocks).byIdx[bIdx] || null;
+      if (ssMetaFin && ssMetaFin.size >= 2) {
+        const ssAllFin = ssMetaFin.idxs.every(i => dayBlocks[i]?.sets?.length > 0 && dayBlocks[i].sets.every(x => x.done));
+        if (ssAllFin) ssMetaFin.idxs.forEach(i => { if (dayBlocks[i]) dayBlocks[i]._expanded = false; });
+      }
       checkAutoCollapsePhase(dt, ph);
       if (!isLastInSupersetRound(dayBlocks, bIdx, sIdx)) {
         canChainRest = false;
@@ -1117,10 +1218,10 @@ function restorePersistedTimer() {
       seqActive: !!saved.seqActive,
       seqQueue: Array.isArray(saved.seqQueue) ? saved.seqQueue : [],
       seqPos: saved.seqPos || 0,
-      readyAlerted: false,
-      overtimeAlerted: false,
+      readyAlerted: saved.mode === 'rest' && ageSec >= (saved.targetSec || 90),
+      overtimeAlerted: saved.mode === 'rest' && ageSec >= (saved.targetSec || 90) + (state?.settings?.overtimeGraceSec || 30),
       prepLastBeep: -1,
-      lastBeepTs: 0
+      lastBeepTs: (saved.mode === 'rest' && ageSec >= (saved.targetSec || 90)) ? Date.now() : 0
     });
     ensureTimerLoop();
     tickTimer();
@@ -1153,6 +1254,7 @@ function adjustTimer(delta) {
   timer.targetSec = Math.max(3, timer.targetSec + delta);
   const nowTs = timer.paused ? timer.pausedAt : Date.now();
   if (timer.mode === 'rest' && (timer.targetSec - (nowTs - timer.startTs) / 1000) > 0) {
+    timer.readyAlerted = false;
     timer.overtimeAlerted = false;
   }
   persistActiveTimer();
@@ -1170,7 +1272,7 @@ function renderRestBarHtml() {
   return `
     <div id="restTimerBar" class="rest-bar">
       <div class="rb-top">
-        <button class="rb-open-oled" onclick="enterOledSleep()" title="Abrir Modo entrenamiento">
+        <button class="rb-open-oled" onclick="enterOledSleep()" title="Abrir Modo enfoque">
           <div class="rb-clock" id="rbClock">00:00</div>
           <div class="rb-info">
             <div class="rb-title" id="rbTitle">Descanso</div>

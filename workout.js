@@ -1,4 +1,4 @@
-/* FitNotes+ v2.31.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
+/* FitNotes+ v2.32.0 — workout.js (Session View, Sections, Cards, Supersets, Mutations & Drag-Drop) */
 /* -------------------- Rendering: Date Strip & Workout View -------------------- */
 function isPhaseCollapsed(pKey, tot, dn) {
   const ov = sectionOverridesByDate[currentDate];
@@ -220,7 +220,7 @@ function renderWorkoutView() {
     const scrollMode = pendingScrollMode || 'row';
     pendingScrollBlockIdx = null;
     pendingScrollMode = 'row';
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    const doFocusTarget = (behavior) => {
       const cardEl = container.querySelector(`.ex-card[data-bidx="${targetBIdx}"]`);
       const rowEl = container.querySelector(`.set-row[data-bidx="${targetBIdx}"]:not(.done)`)
         || container.querySelector(`.set-row[data-bidx="${targetBIdx}"]`);
@@ -230,11 +230,16 @@ function renderWorkoutView() {
         const headerH = topbar ? Math.ceil(topbar.getBoundingClientRect().height) : 0;
         const rect = targetEl.getBoundingClientRect();
         const desiredTop = Math.max(0, window.scrollY + rect.top - headerH - 10);
-        window.scrollTo({ top: desiredTop, behavior: 'smooth' });
+        window.scrollTo({ top: desiredTop, behavior });
         targetEl.classList.add('ss-jump-target');
         setTimeout(() => targetEl.classList.remove('ss-jump-target'), 1600);
       }
-    }));
+    };
+    if (scrollMode === 'card') {
+      doFocusTarget('auto');
+    } else {
+      requestAnimationFrame(() => requestAnimationFrame(() => doFocusTarget('smooth')));
+    }
   }
 }
 
@@ -391,7 +396,7 @@ function renderPhaseSection(pKey, indices, blocks) {
         </button>
         ${hasPendingHandsFree ? `
           <div style="display:flex;gap:5px;align-items:center" class="lock-guard">
-            <button class="phase-add-btn accent-green" onclick="startPhaseHandsFreeSequence('${pKey}', true)" title="Correr ejercicios con temporizador pendientes de esta sección">${svgIcon('play', 12, 'current')}<span>Temporizador</span></button>
+            <button class="phase-add-btn accent-green" onclick="startPhaseHandsFreeSequence('${pKey}', true, { standby: ${pKey === 'cooldown' ? 'true' : 'false'} })" title="Correr ejercicios con temporizador pendientes de esta sección">${svgIcon('play', 12, 'current')}<span>Temporizador</span></button>
           </div>
         ` : ''}
       </div>
@@ -1036,11 +1041,13 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
         <span class="unit-lbl">I</span>
         <input class="num-in sm" type="text" inputmode="decimal" value="${esc(uniTimeVal('tL'))}" placeholder="0:30"
           oninput="liveUpdateUniTime(${bIdx},${sIdx},'tL',this.value)"
-          onchange="updateUniTime(${bIdx},${sIdx},'tL',this.value,this)" />
+          onchange="updateUniTime(${bIdx},${sIdx},'tL',this.value,this)"
+          onblur="blurUniTimeField(${bIdx},${sIdx},'tL',this)" />
         <span class="unit-lbl">D</span>
         <input class="num-in sm" type="text" inputmode="decimal" value="${esc(uniTimeVal('tR'))}" placeholder="0:30"
           oninput="liveUpdateUniTime(${bIdx},${sIdx},'tR',this.value)"
-          onchange="updateUniTime(${bIdx},${sIdx},'tR',this.value,this)" />
+          onchange="updateUniTime(${bIdx},${sIdx},'tR',this.value,this)"
+          onblur="blurUniTimeField(${bIdx},${sIdx},'tR',this)" />
       `;
     } else {
       const tSecVal = parseTimeToSec(s.t || '0:00:30');
@@ -1049,7 +1056,8 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
       timeInputHtml = `
         <input class="${tCls}" type="text" inputmode="decimal" value="${esc(s.t===''?'':formatTimeForInput(s.t||'0:00:30'))}" placeholder="0:30"
           oninput="liveUpdateSetTime(${bIdx},${sIdx},this.value)"
-          onchange="updateSetTime(${bIdx},${sIdx},this.value,this)" />
+          onchange="updateSetTime(${bIdx},${sIdx},this.value,this)"
+          onblur="blurSetTimeField(${bIdx},${sIdx},this)" />
         ${styleInline ? '' : `<span class="unit-lbl" data-tunit="${bIdx}_${sIdx}">${tUnitLbl}</span>`}
       `;
     }
@@ -1118,27 +1126,36 @@ function renderSingleSetRowHtml(block, bIdx, s, sIdx, cfg, opts = {}) {
   const rowScale = (s.rir !== '' && s.rir != null) ? (getSetEffortScale(s) || effMode) : effMode;
   const rirOptions = rowScale === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '6', '7', '8', '9', '10'];
 
+  const isSSRow = !!opts.showExLabel;
+  const hasSubContent = !!(swimPaceSubTxt || s.com || (s.done && s.pr));
+  const hasRirVal = s.rir !== '' && s.rir != null;
+
   return `
-    <div class="set-row ${showRir ? '' : 'no-rir'} ${s.done ? 'done' : ''} ${st === 'W' ? 'warmup' : ''}" data-bidx="${bIdx}" data-sidx="${sIdx}">
+    <div class="set-row ${isSSRow ? 'ss-set-row' : ''} ${showRir ? '' : 'no-rir'} ${s.done ? 'done' : ''} ${st === 'W' ? 'warmup' : ''}" data-bidx="${bIdx}" data-sidx="${sIdx}">
+      ${isSSRow ? `
+        <div class="ss-ex-top">
+          <div class="ss-ex-mini"><span class="cat-dot" style="background:${getCatColor(cfg.cat)}"></span><span>${esc(block.ex)}</span></div>
+          <button class="set-detail-btn ss-top-detail" onclick="openSetDetailModal(${bIdx},${sIdx})" title="Detalles / eliminar serie">•••</button>
+        </div>
+      ` : ''}
       <button class="stype-btn ${st}" onclick="cycleSetType(${bIdx},${sIdx})" title="${SET_TYPE_INFO[st].label}">${st === 'E' ? getEffectiveSetDisplayNum(block.sets, sIdx) : st}</button>
       <div class="set-main">
-        ${opts.showExLabel ? `<div class="ss-ex-mini"><span class="cat-dot" style="background:${getCatColor(cfg.cat)}"></span><span>${esc(block.ex)}</span></div>` : ''}
         <div class="set-inputs">${rowParts.join('')}</div>
         ${extraInputsHtml}
       </div>
       ${showRir ? `
-        <select class="rir-select ${s.rir ? 'has-val' : ''}" onchange="updateSetField(${bIdx},${sIdx},'rir',this.value,this)" title="${rowScale}">
-          ${rirOptions.map(v => `<option value="${v}" ${String(s.rir||'')===v?'selected':''}>${v==='' ? rowScale : v}</option>`).join('')}
+        <select class="rir-select ${hasRirVal ? 'has-val' : ''}" onchange="updateSetField(${bIdx},${sIdx},'rir',this.value,this)" title="${rowScale}">
+          ${rirOptions.map(v => `<option value="${v}" ${String(s.rir ?? '')===v?'selected':''}>${v==='' ? rowScale : v}</option>`).join('')}
         </select>
       ` : ''}
       <button class="check-btn ${s.done ? 'done' : ''}" onclick="toggleSetDone(${bIdx},${sIdx})" title="Marcar completada">${s.done ? '✓' : '○'}</button>
-      <div class="set-sub">
+      <div class="set-sub ${isSSRow ? 'ss-sub' : ''} ${(isSSRow && !hasSubContent) ? 'ss-sub-empty' : ''}">
         <div class="set-sub-tags">
           ${swimPaceSubTxt ? `<span class="bw-tot">${swimPaceSubTxt}</span>` : ''}
-          ${s.done && s.pr ? `<span class="pr-badge">${svgIcon('trophy', 11)} PR ${esc(s.pr)}</span>` : ''}
           ${s.com ? `<span class="comment-chip" onclick="openSetDetailModal(${bIdx},${sIdx})">${svgIcon('comment', 12)} <span>${esc(s.com)}</span></span>` : ''}
+          ${s.done && s.pr ? `<span class="pr-badge">${svgIcon('trophy', 11)} PR ${esc(s.pr)}</span>` : ''}
         </div>
-        <button class="set-detail-btn" onclick="openSetDetailModal(${bIdx},${sIdx})" title="Detalles / eliminar serie">•••</button>
+        ${isSSRow ? '' : `<button class="set-detail-btn" onclick="openSetDetailModal(${bIdx},${sIdx})" title="Detalles / eliminar serie">•••</button>`}
       </div>
     </div>
   `;
@@ -1563,11 +1580,13 @@ function syncBlockPrBadgesDom(bIdx) {
         const sp = document.createElement('span');
         sp.className = 'pr-badge';
         sp.innerHTML = html;
-        tags.prepend(sp);
+        tags.append(sp);
       }
     } else if (oldBadge) {
       oldBadge.remove();
     }
+    const sub = row.querySelector('.set-sub.ss-sub');
+    if (sub) sub.classList.toggle('ss-sub-empty', tags.children.length === 0);
   });
 }
 function blurSetNumField(bIdx, sIdx, field, inputEl) {
@@ -1870,7 +1889,7 @@ function updateSetField(bIdx, sIdx, field, val, selectEl = null) {
   if (field === 'rir') {
     s.effScale = (val !== '' && val != null) ? (parseFloat(val) >= 6 ? 'RPE' : 'RIR') : '';
     if (selectEl) {
-      selectEl.classList.toggle('has-val', !!val);
+      selectEl.classList.toggle('has-val', val !== '' && val != null);
       if (val === '') {
         const effMode = state.settings.effortMode || 'RIR';
         const opts = effMode === 'RIR' ? ['', '0', '1', '2', '3', '4+'] : ['', '6', '7', '8', '9', '10'];
@@ -1958,6 +1977,37 @@ function updateSetTime(bIdx, sIdx, val, inputEl = null) {
   markDayUpdated(currentDate, bIdx);
   persistState();
   offerPropagateIfRemaining(bIdx, sIdx, 't', formatted);
+}
+function blurSetTimeField(bIdx, sIdx, inputEl) {
+  if (!inputEl) return;
+  const trimmed = String(inputEl.value || '').trim();
+  if (!trimmed) return;
+  const sec = parseSmartTimeInput(trimmed);
+  const formatted = secToFitNotesTime(sec);
+  const disp = formatTimeForInput(formatted);
+  if (inputEl.value !== disp) inputEl.value = disp;
+  const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
+  if (s && s.t !== formatted) {
+    s.t = formatted;
+    updateInlineTimeUnit(bIdx, sIdx, sec);
+    markDayUpdated(currentDate, bIdx);
+    persistState();
+  }
+}
+function blurUniTimeField(bIdx, sIdx, side, inputEl) {
+  if (!inputEl) return;
+  const trimmed = String(inputEl.value || '').trim();
+  if (!trimmed) return;
+  const formatted = secToFitNotesTime(parseSmartTimeInput(trimmed));
+  const disp = formatTimeForInput(formatted);
+  if (inputEl.value !== disp) inputEl.value = disp;
+  const s = state.workouts[currentDate]?.[bIdx]?.sets?.[sIdx];
+  if (s && s[side] !== formatted) {
+    s[side] = formatted;
+    s.t = s.tL || s.tR || '';
+    markDayUpdated(currentDate, bIdx);
+    persistState();
+  }
 }
 function cycleSetType(bIdx, sIdx) {
   const blk = state.workouts[currentDate]?.[bIdx];

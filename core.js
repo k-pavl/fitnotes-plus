@@ -1,4 +1,4 @@
-/* FitNotes+ v2.31.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
+/* FitNotes+ v2.32.0 — core.js (State, SVG Duotone Icons, Persistence, Migration, Helpers, Modals, Boot) */
 /* ============================================================================
    FITNOTES+ v2 — Persistent, Offline-First Mobile PWA
    Storage guarantees:
@@ -8,7 +8,7 @@
 ============================================================================ */
 
 const SCHEMA_VERSION = 2;
-const PR_SCHEMA_VERSION = 230;
+const PR_SCHEMA_VERSION = 232;
 const DOW_SUN = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
 const DOW_MON = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
 const LS_META_KEY = 'fitnotes_plus_meta_v2';
@@ -841,12 +841,13 @@ function formatTimeAR(ts) {
     hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
   });
 }
-function getMondayOfWeek(iso) {
+function getSundayOfWeek(iso) {
   const d = parseISO(iso);
-  const day = d.getDay();
-  const diff = (day === 0 ? -6 : 1 - day);
-  d.setDate(d.getDate() + diff);
+  d.setDate(d.getDate() - d.getDay());
   return toISO(d);
+}
+function getMondayOfWeek(iso) {
+  return getSundayOfWeek(iso);
 }
 function formatSec(s) {
   const neg = s < 0;
@@ -1418,7 +1419,7 @@ function recalculateExercisePRs(exName, st = state) {
   const evalAgainst = (rec, curLoad, curReps, curSec) => {
     if (rec.priorDays < 1) return '';
     if (m.w) {
-      if (curLoad > rec.bestLoad + 0.01 && rec.bestLoad > 0) return 'Carga';
+      if (curLoad > rec.bestLoad + 0.01 && curLoad > 0) return 'Carga';
       if (m.r) {
         let bestRepsAtLoad = 0;
         for (let i = 0; i < rec.priorLoadReps.length; i++) {
@@ -2295,6 +2296,8 @@ async function boot() {
       if (nowToday !== prevToday) {
         window._lastKnownTodayISO = nowToday;
         if (currentDate === prevToday) {
+          if (typeof resetDayTransientViewState === 'function') resetDayTransientViewState(prevToday);
+          if (typeof clearOledTransientState === 'function') clearOledTransientState();
           currentDate = nowToday;
           unlockedPastDates = {};
           const nd = parseISO(nowToday);

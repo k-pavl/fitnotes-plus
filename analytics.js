@@ -1,4 +1,4 @@
-/* FitNotes+ v2.31.0 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
+/* FitNotes+ v2.32.0 — analytics.js (Calendar, Volume, Progress, Body/Femmto & Diagnostics) */
 /* -------------------- VIEW 2: CALENDAR -------------------- */
 function isCalendarExcludedCat(catName) {
   if (!catName) return true;
@@ -17,13 +17,13 @@ function renderCalendarView() {
   const el = document.getElementById('view-calendar');
   const prevScrollY = window.scrollY || 0;
   const mons = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-  const firstDow = (new Date(calYear, calMonth, 1).getDay() + 6) % 7;
+  const firstDow = new Date(calYear, calMonth, 1).getDay();
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
   const today = todayISO();
   if (!calPreviewDate) calPreviewDate = currentDate;
   let monthSessions = 0;
 
-  let cells = ['L','M','X','J','V','S','D'].map(d => `<div class="cal-dow">${d}</div>`).join('');
+  let cells = ['D','L','M','X','J','V','S'].map(d => `<div class="cal-dow">${d}</div>`).join('');
   for (let i = 0; i < firstDow; i++) cells += `<div class="cal-cell empty"></div>`;
 
   for (let d = 1; d <= daysInMonth; d++) {
@@ -468,7 +468,7 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
     .filter(d => d >= cutoff && (todayClosed ? d <= today : d < today))
     .sort();
 
-  const dowStats = DOW_MON.map(l => ({ label: l, sessions: 0, planned: 0, done: 0 }));
+  const dowStats = DOW_SUN.map(l => ({ label: l, sessions: 0, planned: 0, done: 0 }));
   const exAdh = {};
   let totalPlanned = 0, totalDone = 0, activeSessionDays = 0;
   const maxDiagDate = todayClosed ? today : addDaysISO(today, -1);
@@ -508,7 +508,7 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
   allDates.forEach(dt => {
     const blocks = state.workouts[dt] || [];
     if (!blocks.length) return;
-    const dow = (parseISO(dt).getDay() + 6) % 7;
+    const dow = parseISO(dt).getDay();
     const dayHasAnyDone = blocks.some(b => (b.sets || []).some(s => s.done));
     if (dayHasAnyDone) {
       dowStats[dow].sessions++;
@@ -531,7 +531,7 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
       if (b.fromDate && b.fromBlockId && countForAdh) {
         const rs = reschedStats[b.ex] || (reschedStats[b.ex] = { count: 0, doneSets: 0, totalSets: 0, fromDow: [0,0,0,0,0,0,0] });
         rs.count++;
-        const fDow = (parseISO(b.fromDate).getDay() + 6) % 7;
+        const fDow = parseISO(b.fromDate).getDay();
         rs.fromDow[fDow]++;
         b.sets.forEach(s => {
           if ((s.st || 'E') === 'W') return;
@@ -798,7 +798,7 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
     .map(([ex, v]) => {
       let topDow = '';
       const maxD = Math.max(...v.dowSkip);
-      if (maxD > 0) topDow = DOW_MON[v.dowSkip.indexOf(maxD)];
+      if (maxD > 0) topDow = DOW_SUN[v.dowSkip.indexOf(maxD)];
       const reasonTxt = Object.entries(v.reasons).map(([k, n]) => `${getSkipReasonMeta(k)?.label || k}×${n}`).join(', ');
       return {
         ex,
@@ -817,7 +817,7 @@ function computeDiagnosticsData(monthsBack = diagMonths) {
     .filter(([, v]) => v.count >= 2)
     .map(([ex, v]) => {
       const maxD = Math.max(...v.fromDow);
-      const topDow = maxD > 0 ? DOW_MON[v.fromDow.indexOf(maxD)] : '';
+      const topDow = maxD > 0 ? DOW_SUN[v.fromDow.indexOf(maxD)] : '';
       return {
         ex,
         count: v.count,
@@ -872,7 +872,7 @@ function copyDiagnosticSummary() {
   const lines = [
     `RESUMEN FITNOTES+ (Últimos ${diag.monthsBack} ${diag.monthsBack===1?'mes':'meses'}: ${formatDateDMY4(diag.cutoff)} a ${formatDateDMY4(diag.today)})`,
     `• Sesiones: ${diag.activeSessionDays} · Adherencia efectiva: ${diag.totalDone}/${diag.totalPlanned} (${diag.adhPct}%)`,
-    `• Frecuencia L–D: ${diag.dowStats.map(d => `${d.label}:${d.sessions}`).join(' | ')}`,
+    `• Frecuencia D–S: ${diag.dowStats.map(d => `${d.label}:${d.sessions}`).join(' | ')}`,
     sc.timedSessionsCount ? `• Duración promedio: ${sc.avgMin} min (${sc.timedSessionsCount} ${sc.timedSessionsCount===1?'sesión':'sesiones'} con horario)${sc.densitySetsPerHr ? ` · Densidad ${fmtDec(sc.densitySetsPerHr, 1)} series/h` : ''}` : '',
     sc.routineDurations.length ? `• Por rutina: ${sc.routineDurations.map(r => `${r.name} ~${r.avgMin} min (${r.count})`).join('; ')}` : '',
     sc.slots.length > 1 ? `• Por franja horaria: ${sc.slots.map(s => `${s.label}: ${s.sessions} ${s.sessions===1?'sesión':'sesiones'} (${s.planned?Math.round(s.done/s.planned*100):0}%)`).join(' | ')}` : '',
@@ -1059,14 +1059,14 @@ function computeRangeFractionalVolume(startIso, endIso, muscles) {
   return { done, pend };
 }
 
-function computeWeekFractionalVolume(monIso, muscles) {
+function computeWeekFractionalVolume(sunIso, muscles) {
   const done = {}, pend = {}, details = {};
-  const dows = DOW_MON;
+  const dows = DOW_SUN;
   muscles.forEach(m => { done[m] = 0; pend[m] = 0; details[m] = []; });
-  const sunIso = addDaysISO(monIso, 6);
-  const transferred = getTransferredPendingMap(monIso, sunIso);
+  const satIso = addDaysISO(sunIso, 6);
+  const transferred = getTransferredPendingMap(sunIso, satIso);
   for (let i = 0; i < 7; i++) {
-    const iso = addDaysISO(monIso, i);
+    const iso = addDaysISO(sunIso, i);
     const blocks = state.workouts[iso] || [];
     blocks.forEach(b => {
       const cfg = state.exercises[b.ex];
@@ -1337,8 +1337,8 @@ function jumpToVolumeMuscle(muscleName) {
 function renderAnalyticsVolumeTab() {
   const muscles = getVolumeMuscles();
   const today = todayISO();
-  const baseMon = getMondayOfWeek(today);
-  const mon = addDaysISO(baseMon, analyticsWeekOffset * 7);
+  const baseSun = getSundayOfWeek(today);
+  const mon = addDaysISO(baseSun, analyticsWeekOffset * 7);
   const sun = addDaysISO(mon, 6);
   const { done: volDone, pend: volPend, details: volDetails } = computeWeekFractionalVolume(mon, muscles);
   const weekTotalEff = computeWeekTotalEffectiveSets(mon);
